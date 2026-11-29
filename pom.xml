@@ -9,7 +9,7 @@
   <packaging>pom</packaging>
 
   <!-- please run mvn tidy:pom once in a while -->
-  <name>OpenPDF - Free and Open PDF</name>
+  <name>OpenPDF parent - Free and Open PDF</name>
   <description>Open and Free PDF library.</description>
   <url>https://github.com/LibrePDF/OpenPDF</url>
 
