@@ -10,6 +10,7 @@
   </parent>
 
   <artifactId>pdf-toolbox</artifactId>
+  <name>OpenPDF Toolbox</name>
 
   <properties>
     <java-module-name>com.github.librepdf.pdfToolbox</java-module-name>
