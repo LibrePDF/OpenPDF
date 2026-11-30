@@ -111,12 +111,7 @@ import java.util.logging.Logger;
  * OutputStreams listening to it
  * <STRONG>document.close();</STRONG>
  * </PRE></BLOCKQUOTE>
- *
- * @deprecated
- *
  */
-
-@Deprecated(since = "2.1.0")
 public class HtmlWriter extends DocWriter {
 
     private static final Logger LOGGER = Logger.getLogger(HtmlWriter.class.getName());
