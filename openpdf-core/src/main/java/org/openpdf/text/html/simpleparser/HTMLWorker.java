@@ -578,8 +578,7 @@ public class HTMLWorker implements SimpleXMLDocHandler, DocListener {
                     document.add(currentParagraph);
                 } else {
                     Object obj = stack.pop();
-                    if (obj instanceof TextElementArray) {
-                        TextElementArray current = (TextElementArray) obj;
+                    if (obj instanceof TextElementArray current) {
                         current.add(currentParagraph);
                     }
                     stack.push(obj);
@@ -691,11 +690,11 @@ public class HTMLWorker implements SimpleXMLDocHandler, DocListener {
                 IncTable table;
                 while (true) {
                     Object obj = stack.pop();
-                    if (obj instanceof IncCell) {
-                        cells.add(((IncCell) obj).getCell());
+                    if (obj instanceof IncCell incCell) {
+                        cells.add(incCell.getCell());
                     }
-                    if (obj instanceof IncTable) {
-                        table = (IncTable) obj;
+                    if (obj instanceof IncTable incTable) {
+                        table = incTable;
                         break;
                     }
                 }
@@ -739,24 +738,25 @@ public class HTMLWorker implements SimpleXMLDocHandler, DocListener {
         boolean newline = false;
         for (int i = 0; i < len; i++) {
             switch (character = content.charAt(i)) {
-                case ' ':
+                case ' ' -> {
                     if (!newline) {
                         buf.append(character);
                     }
-                    break;
-                case '\n':
+                }
+                case '\n' -> {
                     if (i > 0) {
                         newline = true;
                         buf.append(' ');
                     }
-                    break;
-                case '\r':
-                    break;
-                case '\t':
-                    break;
-                default:
+                }
+                case '\r' -> {
+                }
+                case '\t' -> {
+                }
+                default -> {
                     newline = false;
                     buf.append(character);
+                }
             }
         }
         if (currentParagraph == null) {

@@ -288,64 +288,53 @@ public class MetaDo {
             recordEnd = lenMarker + 2L * tsize;
             function = in.readWord();
             switch (function) {
-                case 0:
-                    break;
-                case META_CREATEPALETTE:
-                case META_CREATEREGION:
-                case META_DIBCREATEPATTERNBRUSH:
+                case 0 -> {
+                }
+                case META_CREATEPALETTE, META_CREATEREGION, META_DIBCREATEPATTERNBRUSH -> {
                     state.addMetaObject(new MetaObject());
-                    break;
-                case META_CREATEPENINDIRECT: {
+                }
+                case META_CREATEPENINDIRECT -> {
                     MetaPen pen = new MetaPen();
                     pen.init(in);
                     state.addMetaObject(pen);
-                    break;
                 }
-                case META_CREATEBRUSHINDIRECT: {
+                case META_CREATEBRUSHINDIRECT -> {
                     MetaBrush brush = new MetaBrush();
                     brush.init(in);
                     state.addMetaObject(brush);
-                    break;
                 }
-                case META_CREATEFONTINDIRECT: {
+                case META_CREATEFONTINDIRECT -> {
                     MetaFont font = new MetaFont();
                     font.init(in);
                     state.addMetaObject(font);
-                    break;
                 }
-                case META_SELECTOBJECT: {
+                case META_SELECTOBJECT -> {
                     int idx = in.readWord();
                     state.selectMetaObject(idx, cb);
-                    break;
                 }
-                case META_DELETEOBJECT: {
+                case META_DELETEOBJECT -> {
                     int idx = in.readWord();
                     state.deleteMetaObject(idx);
-                    break;
                 }
-                case META_SAVEDC:
-                    state.saveState(cb);
-                    break;
-                case META_RESTOREDC: {
+                case META_SAVEDC -> state.saveState(cb);
+                case META_RESTOREDC -> {
                     int idx = in.readShort();
                     state.restoreState(idx, cb);
-                    break;
                 }
-                case META_SETWINDOWORG:
+                case META_SETWINDOWORG -> {
                     state.setOffsetWy(in.readShort());
                     state.setOffsetWx(in.readShort());
-                    break;
-                case META_SETWINDOWEXT:
+                }
+                case META_SETWINDOWEXT -> {
                     state.setExtentWy(in.readShort());
                     state.setExtentWx(in.readShort());
-                    break;
-                case META_MOVETO: {
+                }
+                case META_MOVETO -> {
                     int y = in.readShort();
                     Point p = new Point(in.readShort(), y);
                     state.setCurrentPoint(p);
-                    break;
                 }
-                case META_LINETO: {
+                case META_LINETO -> {
                     int y = in.readShort();
                     int x = in.readShort();
                     Point p = state.getCurrentPoint();
@@ -353,9 +342,8 @@ public class MetaDo {
                     cb.lineTo(state.transformX(x), state.transformY(y));
                     cb.stroke();
                     state.setCurrentPoint(new Point(x, y));
-                    break;
                 }
-                case META_POLYLINE: {
+                case META_POLYLINE -> {
                     state.setLineJoinPolygon(cb);
                     int len = readPointCount();
                     int x = in.readShort();
@@ -367,9 +355,8 @@ public class MetaDo {
                         cb.lineTo(state.transformX(x), state.transformY(y));
                     }
                     cb.stroke();
-                    break;
                 }
-                case META_POLYGON: {
+                case META_POLYGON -> {
                     if (isNullStrokeFill(false)) {
                         break;
                     }
@@ -384,9 +371,8 @@ public class MetaDo {
                     }
                     cb.lineTo(state.transformX(sx), state.transformY(sy));
                     strokeAndFill();
-                    break;
                 }
-                case META_POLYPOLYGON: {
+                case META_POLYPOLYGON -> {
                     if (isNullStrokeFill(false)) {
                         break;
                     }
@@ -409,9 +395,8 @@ public class MetaDo {
                         cb.lineTo(state.transformX(sx), state.transformY(sy));
                     }
                     strokeAndFill();
-                    break;
                 }
-                case META_ELLIPSE: {
+                case META_ELLIPSE -> {
                     if (isNullStrokeFill(state.getLineNeutral())) {
                         break;
                     }
@@ -421,9 +406,8 @@ public class MetaDo {
                     int l = in.readShort();
                     cb.arc(state.transformX(l), state.transformY(b), state.transformX(r), state.transformY(t), 0, 360);
                     strokeAndFill();
-                    break;
                 }
-                case META_ARC: {
+                case META_ARC -> {
                     if (isNullStrokeFill(state.getLineNeutral())) {
                         break;
                     }
@@ -445,9 +429,8 @@ public class MetaDo {
                     }
                     cb.arc(l, b, r, t, arc1, arc2);
                     cb.stroke();
-                    break;
                 }
-                case META_PIE: {
+                case META_PIE -> {
                     if (isNullStrokeFill(state.getLineNeutral())) {
                         break;
                     }
@@ -480,9 +463,8 @@ public class MetaDo {
                     }
                     cb.lineTo(cx, cy);
                     strokeAndFill();
-                    break;
                 }
-                case META_CHORD: {
+                case META_CHORD -> {
                     if (isNullStrokeFill(state.getLineNeutral())) {
                         break;
                     }
@@ -516,9 +498,8 @@ public class MetaDo {
                     }
                     cb.lineTo(cx, cy);
                     strokeAndFill();
-                    break;
                 }
-                case META_RECTANGLE: {
+                case META_RECTANGLE -> {
                     if (isNullStrokeFill(true)) {
                         break;
                     }
@@ -528,9 +509,8 @@ public class MetaDo {
                     float l = state.transformX(in.readShort());
                     cb.rectangle(l, b, r - l, t - b);
                     strokeAndFill();
-                    break;
                 }
-                case META_ROUNDRECT: {
+                case META_ROUNDRECT -> {
                     if (isNullStrokeFill(true)) {
                         break;
                     }
@@ -542,9 +522,8 @@ public class MetaDo {
                     float l = state.transformX(in.readShort());
                     cb.roundRectangle(l, b, r - l, t - b, (h + w) / 4);
                     strokeAndFill();
-                    break;
                 }
-                case META_INTERSECTCLIPRECT: {
+                case META_INTERSECTCLIPRECT -> {
                     float b = state.transformY(in.readShort());
                     float r = state.transformX(in.readShort());
                     float t = state.transformY(in.readShort());
@@ -552,9 +531,8 @@ public class MetaDo {
                     cb.rectangle(l, b, r - l, t - b);
                     cb.eoClip();
                     cb.newPath();
-                    break;
                 }
-                case META_EXTTEXTOUT: {
+                case META_EXTTEXTOUT -> {
                     int y = in.readShort();
                     int x = in.readShort();
                     int count = in.readWord();
@@ -585,9 +563,8 @@ public class MetaDo {
                         s = new String(text, 0, k);
                     }
                     outputText(x, y, flag, x1, y1, x2, y2, s);
-                    break;
                 }
-                case META_TEXTOUT: {
+                case META_TEXTOUT -> {
                     int count = in.readWord();
                     byte[] text = new byte[count];
                     int k;
@@ -609,24 +586,13 @@ public class MetaDo {
                     int y = in.readShort();
                     int x = in.readShort();
                     outputText(x, y, 0, 0, 0, 0, 0, s);
-                    break;
                 }
-                case META_SETBKCOLOR:
-                    state.setCurrentBackgroundColor(in.readColor());
-                    break;
-                case META_SETTEXTCOLOR:
-                    state.setCurrentTextColor(in.readColor());
-                    break;
-                case META_SETTEXTALIGN:
-                    state.setTextAlign(in.readWord());
-                    break;
-                case META_SETBKMODE:
-                    state.setBackgroundMode(in.readWord());
-                    break;
-                case META_SETPOLYFILLMODE:
-                    state.setPolyFillMode(in.readWord());
-                    break;
-                case META_SETPIXEL: {
+                case META_SETBKCOLOR -> state.setCurrentBackgroundColor(in.readColor());
+                case META_SETTEXTCOLOR -> state.setCurrentTextColor(in.readColor());
+                case META_SETTEXTALIGN -> state.setTextAlign(in.readWord());
+                case META_SETBKMODE -> state.setBackgroundMode(in.readWord());
+                case META_SETPOLYFILLMODE -> state.setPolyFillMode(in.readWord());
+                case META_SETPIXEL -> {
                     Color color = in.readColor();
                     int y = in.readShort();
                     int x = in.readShort();
@@ -635,11 +601,9 @@ public class MetaDo {
                     cb.rectangle(state.transformX(x), state.transformY(y), .2f, .2f);
                     cb.fill();
                     cb.restoreState();
-                    break;
                 }
-                case META_DIBSTRETCHBLT:
-                case META_STRETCHDIB:
-                    break;
+                case META_DIBSTRETCHBLT, META_STRETCHDIB -> {
+                }
 
             }
             in.skip((tsize * 2) - (in.getLength() - lenMarker));

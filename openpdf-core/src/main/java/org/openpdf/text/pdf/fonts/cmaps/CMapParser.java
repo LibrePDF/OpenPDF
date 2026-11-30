@@ -92,10 +92,9 @@ public class CMapParser {
         Object previousToken = null;
         Object token = null;
         while ((token = parseNextToken(cmapStream)) != null) {
-            if (token instanceof Operator) {
-                Operator op = (Operator) token;
+            if (token instanceof Operator op) {
                 switch (op.op) {
-                    case BEGIN_CODESPACE_RANGE: {
+                    case BEGIN_CODESPACE_RANGE -> {
                         Number cosCount = (Number) previousToken;
                         for (int j = 0; j < cosCount.intValue(); j++) {
                             byte[] startRange = (byte[]) parseRequiredToken(cmapStream);
@@ -105,28 +104,25 @@ public class CMapParser {
                             range.setEnd(endRange);
                             result.addCodespaceRange(range);
                         }
-                        break;
                     }
-                    case BEGIN_BASE_FONT_CHAR: {
+                    case BEGIN_BASE_FONT_CHAR -> {
                         Number cosCount = (Number) previousToken;
                         for (int j = 0; j < cosCount.intValue(); j++) {
                             byte[] inputCode = (byte[]) parseRequiredToken(cmapStream);
                             Object nextToken = parseRequiredToken(cmapStream);
-                            if (nextToken instanceof byte[]) {
-                                byte[] bytes = (byte[]) nextToken;
+                            if (nextToken instanceof byte[] bytes) {
                                 String value = createStringFromBytes(bytes);
                                 result.addMapping(inputCode, value);
-                            } else if (nextToken instanceof LiteralName) {
-                                result.addMapping(inputCode, ((LiteralName) nextToken).name);
+                            } else if (nextToken instanceof LiteralName literalName) {
+                                result.addMapping(inputCode, literalName.name);
                             } else {
                                 throw new IOException(MessageLocalization.getComposedMessage(
                                         "error.parsing.cmap.beginbfchar.expected.cosstring.or.cosname.and.not.1",
                                         nextToken));
                             }
                         }
-                        break;
                     }
-                    case BEGIN_BASE_FONT_RANGE: {
+                    case BEGIN_BASE_FONT_RANGE -> {
                         Number cosCount = (Number) previousToken;
 
                         for (int j = 0; j < cosCount.intValue(); j++) {
@@ -164,7 +160,6 @@ public class CMapParser {
                                 }
                             }
                         }
-                        break;
                     }
                 }
             }
@@ -243,16 +238,15 @@ public class CMapParser {
             nextByte = is.read();
         }
         switch (nextByte) {
-            case '%': {
+            case '%' -> {
                 //header operations, for now return the entire line
                 //may need to smarter in the future
                 StringBuffer buffer = new StringBuffer();
                 buffer.append((char) nextByte);
                 readUntilEndOfLine(is, buffer);
                 retval = buffer.toString();
-                break;
             }
-            case '(': {
+            case '(' -> {
                 StringBuilder buffer = new StringBuilder();
                 int stringByte = is.read();
 
@@ -261,9 +255,8 @@ public class CMapParser {
                     stringByte = is.read();
                 }
                 retval = buffer.toString();
-                break;
             }
-            case '>': {
+            case '>' -> {
                 int secondCloseBrace = is.read();
                 if (secondCloseBrace == '>') {
                     retval = MARK_END_OF_DICTIONARY;
@@ -271,17 +264,14 @@ public class CMapParser {
                     throw new IOException(
                             MessageLocalization.getComposedMessage("error.expected.the.end.of.a.dictionary"));
                 }
-                break;
             }
-            case ']': {
+            case ']' -> {
                 retval = MARK_END_OF_ARRAY;
-                break;
             }
-            case '[': {
+            case '[' -> {
                 retval = parseArray(is);
-                break;
             }
-            case '<': {
+            case '<' -> {
                 int theNextByte = is.read();
                 if (theNextByte == '<') {
                     //we are reading a dictionary
@@ -322,9 +312,8 @@ public class CMapParser {
                     System.arraycopy(tokenParserByteBuffer, 0, finalResult, 0, bufferIndex + 1);
                     retval = finalResult;
                 }
-                break;
             }
-            case '/': {
+            case '/' -> {
                 StringBuilder buffer = new StringBuilder();
                 int stringByte = is.read();
 
@@ -333,22 +322,11 @@ public class CMapParser {
                     stringByte = is.read();
                 }
                 retval = new LiteralName(buffer.toString());
-                break;
             }
-            case -1: {
+            case -1 -> {
                 //EOF return null;
-                break;
             }
-            case '0':
-            case '1':
-            case '2':
-            case '3':
-            case '4':
-            case '5':
-            case '6':
-            case '7':
-            case '8':
-            case '9': {
+            case '0', '1', '2', '3', '4', '5', '6', '7', '8', '9' -> {
                 StringBuilder buffer = new StringBuilder();
                 buffer.append((char) nextByte);
                 nextByte = is.read();
@@ -366,9 +344,8 @@ public class CMapParser {
                 } else {
                     retval = Integer.valueOf(buffer.toString());
                 }
-                break;
             }
-            default: {
+            default -> {
                 StringBuilder buffer = new StringBuilder();
                 buffer.append((char) nextByte);
                 nextByte = is.read();
@@ -379,7 +356,6 @@ public class CMapParser {
                 }
                 retval = new Operator(buffer.toString());
 
-                break;
             }
         }
         return retval;

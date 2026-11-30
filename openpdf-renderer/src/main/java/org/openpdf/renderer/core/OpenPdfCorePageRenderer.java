@@ -588,14 +588,18 @@ final class OpenPdfCorePageRenderer {
             return null;
         }
         switch (components) {
-            case 1:
+            case 1 -> {
                 return buildGrayImage(decoded, width, height);
-            case 3:
+            }
+            case 3 -> {
                 return buildRgbImage(decoded, width, height);
-            case 4:
+            }
+            case 4 -> {
                 return buildCmykImage(decoded, width, height);
-            default:
+            }
+            default -> {
                 return null;
+            }
         }
     }
 
@@ -635,34 +639,21 @@ final class OpenPdfCorePageRenderer {
 
         private static void applyHeaderEntry(InlineImageHeader h, String key, String value) {
             switch (key) {
-                case "W":
-                case "Width":
-                    h.width = parseIntSafe(value);
-                    break;
-                case "H":
-                case "Height":
-                    h.height = parseIntSafe(value);
-                    break;
-                case "BPC":
-                case "BitsPerComponent":
-                    h.bitsPerComponent = parseIntSafe(value);
-                    break;
-                case "CS":
-                case "ColorSpace":
-                    h.components = componentsForAbbreviatedColorSpace(value);
-                    break;
-                case "F":
-                case "Filter":
+                case "W", "Width" -> h.width = parseIntSafe(value);
+                case "H", "Height" -> h.height = parseIntSafe(value);
+                case "BPC", "BitsPerComponent" -> h.bitsPerComponent = parseIntSafe(value);
+                case "CS", "ColorSpace" -> h.components = componentsForAbbreviatedColorSpace(value);
+                case "F", "Filter" -> {
                     h.filter = stripLeadingSlash(value);
                     if ("DCT".equals(h.filter) || "DCTDecode".equals(h.filter)
                             || "JPXDecode".equals(h.filter)) {
                         h.jpeg = true;
                         h.components = 0; // signals "let ImageIO decide"
                     }
-                    break;
-                default:
+                }
+                default -> {
                     // Ignored: Decode, Mask, ImageMask, Interpolate, DecodeParms, ...
-                    break;
+                }
             }
         }
 
@@ -681,19 +672,18 @@ final class OpenPdfCorePageRenderer {
         private static int componentsForAbbreviatedColorSpace(String value) {
             String name = stripLeadingSlash(value);
             switch (name) {
-                case "G":
-                case "DeviceGray":
-                case "CalGray":
+                case "G", "DeviceGray", "CalGray" -> {
                     return 1;
-                case "RGB":
-                case "DeviceRGB":
-                case "CalRGB":
+                }
+                case "RGB", "DeviceRGB", "CalRGB" -> {
                     return 3;
-                case "CMYK":
-                case "DeviceCMYK":
+                }
+                case "CMYK", "DeviceCMYK" -> {
                     return 4;
-                default:
+                }
+                default -> {
                     return 0;
+                }
             }
         }
     }
@@ -838,145 +828,131 @@ final class OpenPdfCorePageRenderer {
         }
         switch (op) {
             // --- Graphics state ---
-            case "q":
+            case "q" -> {
                 stateStack.push(state);
                 ctmStack.push(g2.getTransform());
                 clipStack.push(g2.getClip());
                 state = new GState(state);
-                break;
-            case "Q":
+            }
+            case "Q" -> {
                 if (!stateStack.isEmpty()) {
                     state = stateStack.pop();
                     g2.setTransform(ctmStack.pop());
                     g2.setClip(clipStack.pop());
                 }
-                break;
-            case "cm":
+            }
+            case "cm" -> {
                 concatCtm(num(operands, 0), num(operands, 1), num(operands, 2),
                         num(operands, 3), num(operands, 4), num(operands, 5));
-                break;
+            }
 
             // --- Line style ---
-            case "w":
-                state.lineWidth = num(operands, 0);
-                break;
-            case "J":
-                state.lineCap = (int) num(operands, 0);
-                break;
-            case "j":
-                state.lineJoin = (int) num(operands, 0);
-                break;
-            case "M":
-                state.miterLimit = Math.max(num(operands, 0), 1f);
-                break;
-            case "d":
-                applyDashPattern((PdfArray) operands.get(0), num(operands, 1));
-                break;
-            case "i":
+            case "w" -> state.lineWidth = num(operands, 0);
+            case "J" -> state.lineCap = (int) num(operands, 0);
+            case "j" -> state.lineJoin = (int) num(operands, 0);
+            case "M" -> state.miterLimit = Math.max(num(operands, 0), 1f);
+            case "d" -> applyDashPattern((PdfArray) operands.get(0), num(operands, 1));
+            case "i" -> {
                 // Flatness tolerance: Java2D handles flattening internally.
-                break;
+            }
 
             // --- Extended graphics state ---
-            case "gs":
+            case "gs" -> {
                 if (operands.get(0) instanceof PdfName extName) {
                     applyExtGState(extName.toString().substring(1));
                 }
-                break;
+            }
 
             // --- Colors ---
-            case "g":
+            case "g" -> {
                 state.fillColorSpace = ColorSpaceKind.GRAY;
                 state.fillColor = applyAlpha(gray(num(operands, 0)), state.fillAlpha);
-                break;
-            case "G":
+            }
+            case "G" -> {
                 state.strokeColorSpace = ColorSpaceKind.GRAY;
                 state.strokeColor = applyAlpha(gray(num(operands, 0)), state.strokeAlpha);
-                break;
-            case "rg":
+            }
+            case "rg" -> {
                 state.fillColorSpace = ColorSpaceKind.RGB;
                 state.fillColor = applyAlpha(
                         rgb(num(operands, 0), num(operands, 1), num(operands, 2)), state.fillAlpha);
-                break;
-            case "RG":
+            }
+            case "RG" -> {
                 state.strokeColorSpace = ColorSpaceKind.RGB;
                 state.strokeColor = applyAlpha(
                         rgb(num(operands, 0), num(operands, 1), num(operands, 2)), state.strokeAlpha);
-                break;
-            case "k":
+            }
+            case "k" -> {
                 state.fillColorSpace = ColorSpaceKind.CMYK;
                 state.fillColor = applyAlpha(
                         cmyk(num(operands, 0), num(operands, 1), num(operands, 2), num(operands, 3)),
                         state.fillAlpha);
-                break;
-            case "K":
+            }
+            case "K" -> {
                 state.strokeColorSpace = ColorSpaceKind.CMYK;
                 state.strokeColor = applyAlpha(
                         cmyk(num(operands, 0), num(operands, 1), num(operands, 2), num(operands, 3)),
                         state.strokeAlpha);
-                break;
-            case "cs": {
+            }
+            case "cs" -> {
                 ColorSpaceInfo info = colorSpaceFromName(operands.get(0));
                 state.fillColorSpace = info.kind();
                 state.fillLabWhitePoint = info.labWhitePoint();
                 state.fillColor = applyAlpha(defaultColorFor(state.fillColorSpace), state.fillAlpha);
-                break;
             }
-            case "CS": {
+            case "CS" -> {
                 ColorSpaceInfo info = colorSpaceFromName(operands.get(0));
                 state.strokeColorSpace = info.kind();
                 state.strokeLabWhitePoint = info.labWhitePoint();
                 state.strokeColor = applyAlpha(defaultColorFor(state.strokeColorSpace), state.strokeAlpha);
-                break;
             }
-            case "sc":
-            case "scn":
+            case "sc", "scn" -> {
                 state.fillColor = applyAlpha(
                         colorFromOperands(state.fillColorSpace, state.fillLabWhitePoint, operands), state.fillAlpha);
                 state.fillPattern = patternFromOperands(operands);
-                break;
-            case "SC":
-            case "SCN":
+            }
+            case "SC", "SCN" -> {
                 state.strokeColor = applyAlpha(
                         colorFromOperands(state.strokeColorSpace, state.strokeLabWhitePoint, operands),
                         state.strokeAlpha);
                 state.strokePattern = patternFromOperands(operands);
-                break;
+            }
 
             // --- Path construction ---
-            case "m":
+            case "m" -> {
                 pathCurX = num(operands, 0);
                 pathCurY = num(operands, 1);
                 pathStartX = pathCurX;
                 pathStartY = pathCurY;
                 currentPath.moveTo(pathCurX, pathCurY);
-                break;
-            case "l":
+            }
+            case "l" -> {
                 pathCurX = num(operands, 0);
                 pathCurY = num(operands, 1);
                 currentPath.lineTo(pathCurX, pathCurY);
-                break;
-            case "c":
+            }
+            case "c" -> {
                 currentPath.curveTo(num(operands, 0), num(operands, 1),
                         num(operands, 2), num(operands, 3),
                         num(operands, 4), num(operands, 5));
                 pathCurX = num(operands, 4);
                 pathCurY = num(operands, 5);
-                break;
-            case "v":
+            }
+            case "v" -> {
                 currentPath.curveTo(pathCurX, pathCurY,
                         num(operands, 0), num(operands, 1),
                         num(operands, 2), num(operands, 3));
                 pathCurX = num(operands, 2);
                 pathCurY = num(operands, 3);
-                break;
-            case "y":
+            }
+            case "y" -> {
                 currentPath.curveTo(num(operands, 0), num(operands, 1),
                         num(operands, 2), num(operands, 3),
                         num(operands, 2), num(operands, 3));
                 pathCurX = num(operands, 2);
                 pathCurY = num(operands, 3);
-                break;
-            case "re": {
+            }
+            case "re" -> {
                 float x = num(operands, 0);
                 float y = num(operands, 1);
                 float w = num(operands, 2);
@@ -990,80 +966,77 @@ final class OpenPdfCorePageRenderer {
                 pathStartY = y;
                 pathCurX = x;
                 pathCurY = y;
-                break;
             }
-            case "h":
+            case "h" -> {
                 currentPath.closePath();
                 pathCurX = pathStartX;
                 pathCurY = pathStartY;
-                break;
+            }
 
             // --- Path painting ---
-            case "S":
+            case "S" -> {
                 strokePath();
                 resetPath();
-                break;
-            case "s":
+            }
+            case "s" -> {
                 currentPath.closePath();
                 strokePath();
                 resetPath();
-                break;
-            case "f", "F":
+            }
+            case "f", "F" -> {
                 fillPath(Path2D.WIND_NON_ZERO);
                 resetPath();
-                break;
-            case "f*":
+            }
+            case "f*" -> {
                 fillPath(Path2D.WIND_EVEN_ODD);
                 resetPath();
-                break;
-            case "B":
+            }
+            case "B" -> {
                 fillPath(Path2D.WIND_NON_ZERO);
                 strokePath();
                 resetPath();
-                break;
-            case "B*":
+            }
+            case "B*" -> {
                 fillPath(Path2D.WIND_EVEN_ODD);
                 strokePath();
                 resetPath();
-                break;
-            case "b":
+            }
+            case "b" -> {
                 currentPath.closePath();
                 fillPath(Path2D.WIND_NON_ZERO);
                 strokePath();
                 resetPath();
-                break;
-            case "b*":
+            }
+            case "b*" -> {
                 currentPath.closePath();
                 fillPath(Path2D.WIND_EVEN_ODD);
                 strokePath();
                 resetPath();
-                break;
-            case "n":
-                resetPath();
-                break;
+            }
+            case "n" -> resetPath();
 
             // --- Clipping ---
-            case "W":
+            case "W" -> {
                 state.pendingClipRule = Path2D.WIND_NON_ZERO;
                 state.hasPendingClip = true;
-                break;
-            case "W*":
+            }
+            case "W*" -> {
                 state.pendingClipRule = Path2D.WIND_EVEN_ODD;
                 state.hasPendingClip = true;
-                break;
+            }
 
             // --- Text state ---
-            case "BT":
+            case "BT" -> {
                 inTextObject = true;
                 textMatrix = new AffineTransform();
                 textLineMatrix = new AffineTransform();
-                break;
-            case "ET":
+            }
+            case "ET" -> {
                 inTextObject = false;
                 textMatrix = null;
                 textLineMatrix = null;
-                break;
-            case "Tf": {
+            }
+            case "Tf" -> {
                 PdfObject nameOperand = operands.get(0);
                 if (nameOperand instanceof PdfName name) {
                     String fontKey = name.toString().substring(1); // strip leading '/'
@@ -1071,98 +1044,71 @@ final class OpenPdfCorePageRenderer {
                     state.font = state.type3Font == null ? lookupFont(fontKey) : null;
                 }
                 state.fontSize = num(operands, 1);
-                break;
             }
-            case "Tc":
-                state.charSpacing = num(operands, 0);
-                break;
-            case "Tw":
-                state.wordSpacing = num(operands, 0);
-                break;
-            case "TL":
-                state.leading = num(operands, 0);
-                break;
-            case "Tz":
-                state.horizontalScaling = num(operands, 0) / 100f;
-                break;
-            case "Ts":
-                state.textRise = num(operands, 0);
-                break;
-            case "Tr":
-                state.renderMode = (int) num(operands, 0);
-                break;
-            case "Td":
-                textMoveTo(num(operands, 0), num(operands, 1));
-                break;
-            case "TD":
+            case "Tc" -> state.charSpacing = num(operands, 0);
+            case "Tw" -> state.wordSpacing = num(operands, 0);
+            case "TL" -> state.leading = num(operands, 0);
+            case "Tz" -> state.horizontalScaling = num(operands, 0) / 100f;
+            case "Ts" -> state.textRise = num(operands, 0);
+            case "Tr" -> state.renderMode = (int) num(operands, 0);
+            case "Td" -> textMoveTo(num(operands, 0), num(operands, 1));
+            case "TD" -> {
                 state.leading = -num(operands, 1);
                 textMoveTo(num(operands, 0), num(operands, 1));
-                break;
-            case "Tm":
+            }
+            case "Tm" -> {
                 if (textMatrix != null) {
                     textMatrix.setTransform(num(operands, 0), num(operands, 1),
                             num(operands, 2), num(operands, 3),
                             num(operands, 4), num(operands, 5));
                     textLineMatrix.setTransform(textMatrix);
                 }
-                break;
-            case "T*":
-                textMoveTo(0, -state.leading);
-                break;
+            }
+            case "T*" -> textMoveTo(0, -state.leading);
 
             // --- Text showing ---
-            case "Tj":
-                showString((PdfString) operands.get(0));
-                break;
-            case "TJ":
-                showTextArray((PdfArray) operands.get(0));
-                break;
-            case "'":
+            case "Tj" -> showString((PdfString) operands.get(0));
+            case "TJ" -> showTextArray((PdfArray) operands.get(0));
+            case "'" -> {
                 textMoveTo(0, -state.leading);
                 showString((PdfString) operands.get(0));
-                break;
-            case "\"":
+            }
+            case "\"" -> {
                 state.wordSpacing = num(operands, 0);
                 state.charSpacing = num(operands, 1);
                 textMoveTo(0, -state.leading);
                 showString((PdfString) operands.get(2));
-                break;
+            }
 
             // --- XObject invocation ---
-            case "Do":
+            case "Do" -> {
                 if (operands.get(0) instanceof PdfName xobjName) {
                     doXObject(xobjName.toString().substring(1));
                 }
-                break;
+            }
 
             // --- Shading ---
-            case "sh":
+            case "sh" -> {
                 if (operands.get(0) instanceof PdfName shadingName) {
                     paintShading(shadingName);
                 }
-                break;
+            }
 
             // --- Glyphs of Type 3 fonts ---
-            case "d0":
-                break;
-            case "d1":
+            case "d0" -> {
+            }
+            case "d1" -> {
                 // the glyph only describes a shape, which is drawn in the colour of the text
                 ignoreColors = glyphRenderer;
-                break;
+            }
 
             // --- Marked content / compatibility (parsed, no rendering effect) ---
-            case "BMC":
-            case "BDC":
-            case "EMC":
-            case "MP":
-            case "DP":
-            case "BX":
-            case "EX":
-                break;
+            case "BMC", "BDC", "EMC", "MP", "DP", "BX", "EX" -> {
+            }
 
-            default:
+            default -> {
                 // Unsupported operator: ignore quietly so partial pages still render.
-                break;
+            }
         }
     }
 
@@ -2066,14 +2012,18 @@ final class OpenPdfCorePageRenderer {
     private static BufferedImage buildImageForBaseComponents(byte[] data, int width, int height,
             int baseComponents) {
         switch (baseComponents) {
-            case 1:
+            case 1 -> {
                 return buildGrayImage(data, width, height);
-            case 3:
+            }
+            case 3 -> {
                 return buildRgbImage(data, width, height);
-            case 4:
+            }
+            case 4 -> {
                 return buildCmykImage(data, width, height);
-            default:
+            }
+            default -> {
                 return null;
+            }
         }
     }
 
@@ -2191,14 +2141,18 @@ final class OpenPdfCorePageRenderer {
                 return null;
             }
             switch (components) {
-                case 1:
+                case 1 -> {
                     return buildGrayImage(decoded, width, height);
-                case 3:
+                }
+                case 3 -> {
                     return buildRgbImage(decoded, width, height);
-                case 4:
+                }
+                case 4 -> {
                     return buildCmykImage(decoded, width, height);
-                default:
+                }
+                default -> {
                     return null;
+                }
             }
         } catch (IOException | RuntimeException e) {
             LOG.log(Level.FINE, "Skipping raw image XObject due to: {0}", e);
@@ -2857,14 +2811,18 @@ final class OpenPdfCorePageRenderer {
 
     private static ColorSpaceKind kindForComponentCount(int n) {
         switch (n) {
-            case 1:
+            case 1 -> {
                 return ColorSpaceKind.GRAY;
-            case 3:
+            }
+            case 3 -> {
                 return ColorSpaceKind.RGB;
-            case 4:
+            }
+            case 4 -> {
                 return ColorSpaceKind.CMYK;
-            default:
+            }
+            default -> {
                 return ColorSpaceKind.UNKNOWN;
+            }
         }
     }
 
@@ -2894,22 +2852,27 @@ final class OpenPdfCorePageRenderer {
     private static Color colorFromOperands(ColorSpaceKind kind, float[] labWhitePoint, List<PdfObject> operands) {
         int numericCount = countNumericOperands(operands);
         switch (kind) {
-            case GRAY:
+            case GRAY -> {
                 return numericCount >= 1 ? gray(num(operands, 0)) : defaultColorFor(kind);
-            case RGB:
+            }
+            case RGB -> {
                 return numericCount >= 3
                         ? rgb(num(operands, 0), num(operands, 1), num(operands, 2)) : defaultColorFor(kind);
-            case CMYK:
+            }
+            case CMYK -> {
                 return numericCount >= 4
                         ? cmyk(num(operands, 0), num(operands, 1), num(operands, 2), num(operands, 3))
                         : defaultColorFor(kind);
-            case LAB:
+            }
+            case LAB -> {
                 return numericCount >= 3
                         ? labToRgb(labWhitePoint, num(operands, 0), num(operands, 1), num(operands, 2))
                         : defaultColorFor(kind);
-            default:
+            }
+            default -> {
                 // Color space is unknown / unsupported: infer from operand count instead.
                 return colorFromOperandCountOnly(numericCount, operands);
+            }
         }
     }
 

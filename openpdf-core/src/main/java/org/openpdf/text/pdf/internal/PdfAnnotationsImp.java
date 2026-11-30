@@ -96,17 +96,20 @@ public class PdfAnnotationsImp {
     public static PdfAnnotation convertAnnotation(PdfWriter writer, Annotation annot, Rectangle defaultRect)
             throws IOException {
         switch (annot.annotationType()) {
-            case Annotation.URL_NET:
+            case Annotation.URL_NET -> {
                 return new PdfAnnotation(writer, annot.llx(), annot.lly(), annot.urx(), annot.ury(),
                         new PdfAction((URL) annot.getAttributes().get(Annotation.URL)));
-            case Annotation.URL_AS_STRING:
+            }
+            case Annotation.URL_AS_STRING -> {
                 return new PdfAnnotation(writer, annot.llx(), annot.lly(), annot.urx(), annot.ury(),
                         new PdfAction((String) annot.getAttributes().get(Annotation.FILE)));
-            case Annotation.FILE_DEST:
+            }
+            case Annotation.FILE_DEST -> {
                 return new PdfAnnotation(writer, annot.llx(), annot.lly(), annot.urx(), annot.ury(),
                         new PdfAction((String) annot.getAttributes().get(Annotation.FILE),
                                 (String) annot.getAttributes().get(Annotation.DESTINATION)));
-            case Annotation.SCREEN:
+            }
+            case Annotation.SCREEN -> {
                 boolean[] sparams = (boolean[]) annot.getAttributes().get(Annotation.PARAMETERS);
                 String fname = (String) annot.getAttributes().get(Annotation.FILE);
                 String mimetype = (String) annot.getAttributes().get(Annotation.MIMETYPE);
@@ -119,23 +122,28 @@ public class PdfAnnotationsImp {
                 return PdfAnnotation
                         .createScreen(writer, new Rectangle(annot.llx(), annot.lly(), annot.urx(), annot.ury()),
                                 fname, fs, mimetype, sparams[1]);
-            case Annotation.FILE_PAGE:
+            }
+            case Annotation.FILE_PAGE -> {
                 return new PdfAnnotation(writer, annot.llx(), annot.lly(), annot.urx(), annot.ury(),
                         new PdfAction((String) annot.getAttributes().get(Annotation.FILE),
                                 (Integer) annot.getAttributes().get(Annotation.PAGE)));
-            case Annotation.NAMED_DEST:
+            }
+            case Annotation.NAMED_DEST -> {
                 return new PdfAnnotation(writer, annot.llx(), annot.lly(), annot.urx(), annot.ury(),
                         new PdfAction((Integer) annot.getAttributes().get(Annotation.NAMED)));
-            case Annotation.LAUNCH:
+            }
+            case Annotation.LAUNCH -> {
                 return new PdfAnnotation(writer, annot.llx(), annot.lly(), annot.urx(), annot.ury(),
                         new PdfAction((String) annot.getAttributes().get(Annotation.APPLICATION),
                                 (String) annot.getAttributes().get(Annotation.PARAMETERS),
                                 (String) annot.getAttributes().get(Annotation.OPERATION),
                                 (String) annot.getAttributes().get(Annotation.DEFAULTDIR)));
-            default:
+            }
+            default -> {
                 return new PdfAnnotation(writer, defaultRect.getLeft(), defaultRect.getBottom(), defaultRect.getRight(),
                         defaultRect.getTop(), new PdfString(annot.title(), PdfObject.TEXT_UNICODE),
                         new PdfString(annot.content(), PdfObject.TEXT_UNICODE));
+            }
         }
     }
 
@@ -228,27 +236,27 @@ public class PdfAnnotationsImp {
                     PdfRectangle rect = (PdfRectangle) dic.get(PdfName.RECT);
                     if (rect != null) {
                         switch (rotation) {
-                            case 90:
+                            case 90 -> {
                                 dic.put(PdfName.RECT, new PdfRectangle(
                                         pageSize.getTop() - rect.bottom(),
                                         rect.left(),
                                         pageSize.getTop() - rect.top(),
                                         rect.right()));
-                                break;
-                            case 180:
+                            }
+                            case 180 -> {
                                 dic.put(PdfName.RECT, new PdfRectangle(
                                         pageSize.getRight() - rect.left(),
                                         pageSize.getTop() - rect.bottom(),
                                         pageSize.getRight() - rect.right(),
                                         pageSize.getTop() - rect.top()));
-                                break;
-                            case 270:
+                            }
+                            case 270 -> {
                                 dic.put(PdfName.RECT, new PdfRectangle(
                                         rect.bottom(),
                                         pageSize.getRight() - rect.left(),
                                         rect.top(),
                                         pageSize.getRight() - rect.right()));
-                                break;
+                            }
                         }
                     }
                 }

@@ -143,8 +143,7 @@ public class SimplePatternParser implements SimpleXMLDocHandler,
     protected List<Object> normalizeException(List<Object> ex) {
         List<Object> res = new ArrayList<>();
         for (Object item : ex) {
-            if (item instanceof String) {
-                String str = (String) item;
+            if (item instanceof String str) {
                 StringBuilder buf = new StringBuilder();
                 for (int j = 0; j < str.length(); j++) {
                     char c = str.charAt(j);
@@ -173,8 +172,8 @@ public class SimplePatternParser implements SimpleXMLDocHandler,
     protected String getExceptionWord(List<Object> ex) {
         StringBuilder res = new StringBuilder();
         for (Object item : ex) {
-            if (item instanceof String) {
-                res.append((String) item);
+            if (item instanceof String string) {
+                res.append(string);
             } else {
                 if (((Hyphen) item).noBreak != null) {
                     res.append(((Hyphen) item).noBreak);
@@ -191,22 +190,20 @@ public class SimplePatternParser implements SimpleXMLDocHandler,
         if (token.length() > 0) {
             String word = token.toString();
             switch (currElement) {
-                case ELEM_CLASSES:
-                    consumer.addClass(word);
-                    break;
-                case ELEM_EXCEPTIONS:
+                case ELEM_CLASSES -> consumer.addClass(word);
+                case ELEM_EXCEPTIONS -> {
                     exception.add(word);
                     exception = normalizeException(exception);
                     consumer.addException(getExceptionWord(exception),
                             (ArrayList) ((ArrayList) exception).clone());
-                    break;
-                case ELEM_PATTERNS:
+                }
+                case ELEM_PATTERNS -> {
                     consumer.addPattern(getPattern(word),
                             getInterletterValues(word));
-                    break;
-                case ELEM_HYPHEN:
+                }
+                case ELEM_HYPHEN -> {
                     // nothing to do
-                    break;
+                }
             }
             if (currElement != ELEM_HYPHEN) {
                 token.setLength(0);
@@ -226,29 +223,25 @@ public class SimplePatternParser implements SimpleXMLDocHandler,
     @Override
     public void startElement(String tag, Map<String, String> h) {
         switch (tag) {
-            case "hyphen-char":
+            case "hyphen-char" -> {
                 String hh = h.get("value");
                 if (hh != null && hh.length() == 1) {
                     hyphenChar = hh.charAt(0);
                 }
-                break;
-            case "classes":
-                currElement = ELEM_CLASSES;
-                break;
-            case "patterns":
-                currElement = ELEM_PATTERNS;
-                break;
-            case "exceptions":
+            }
+            case "classes" -> currElement = ELEM_CLASSES;
+            case "patterns" -> currElement = ELEM_PATTERNS;
+            case "exceptions" -> {
                 currElement = ELEM_EXCEPTIONS;
                 exception = new ArrayList<>();
-                break;
-            case "hyphen":
+            }
+            case "hyphen" -> {
                 if (token.length() > 0) {
                     exception.add(token.toString());
                 }
                 exception.add(new Hyphen(h.get("pre"), h.get("no"), h.get("post")));
                 currElement = ELEM_HYPHEN;
-                break;
+            }
         }
         token.setLength(0);
     }
@@ -259,20 +252,18 @@ public class SimplePatternParser implements SimpleXMLDocHandler,
             String word = tk.nextToken();
             // System.out.println("\"" + word + "\"");
             switch (currElement) {
-                case ELEM_CLASSES:
-                    consumer.addClass(word);
-                    break;
-                case ELEM_EXCEPTIONS:
+                case ELEM_CLASSES -> consumer.addClass(word);
+                case ELEM_EXCEPTIONS -> {
                     exception.add(word);
                     exception = normalizeException(exception);
                     consumer.addException(getExceptionWord(exception),
                             (ArrayList) ((ArrayList) exception).clone());
                     exception.clear();
-                    break;
-                case ELEM_PATTERNS:
+                }
+                case ELEM_PATTERNS -> {
                     consumer.addPattern(getPattern(word),
                             getInterletterValues(word));
-                    break;
+                }
             }
         }
     }

@@ -248,28 +248,28 @@ public class PdfCopy extends PdfWriter {
             return PdfNull.PDFNULL;
         }
         switch (in.type) {
-            case PdfObject.DICTIONARY:
+            case PdfObject.DICTIONARY -> {
                 //            System.out.println("Dictionary: " + in.toString());
                 return copyDictionary((PdfDictionary) in);
-            case PdfObject.INDIRECT:
+            }
+            case PdfObject.INDIRECT -> {
                 PdfObject obj = copyIndirect((PRIndirectReference) in);
                 if (obj == null) {
                     return PdfNull.PDFNULL;
                 }
                 return obj;
-            case PdfObject.ARRAY:
+            }
+            case PdfObject.ARRAY -> {
                 return copyArray((PdfArray) in);
-            case PdfObject.NUMBER:
-            case PdfObject.NAME:
-            case PdfObject.STRING:
-            case PdfObject.NULL:
-            case PdfObject.BOOLEAN:
-            case 0:
+            }
+            case PdfObject.NUMBER, PdfObject.NAME, PdfObject.STRING, PdfObject.NULL, PdfObject.BOOLEAN, 0 -> {
                 return in;
-            case PdfObject.STREAM:
+            }
+            case PdfObject.STREAM -> {
                 return copyStream((PRStream) in);
+            }
             //                return in;
-            default:
+            default -> {
                 if (in.type < 0) {
                     String lit = in.toString();
                     if (lit.equals("true") || lit.equals("false")) {
@@ -279,6 +279,7 @@ public class PdfCopy extends PdfWriter {
                 }
                 System.out.println("CANNOT COPY type " + in.type);
                 return null;
+            }
         }
     }
 
@@ -694,24 +695,24 @@ public class PdfCopy extends PdfWriter {
             Rectangle page = reader.getPageSizeWithRotation(pageN);
             int rotation = page.getRotation();
             switch (rotation) {
-                case 90:
+                case 90 -> {
                     out.append(PdfContents.ROTATE90);
                     out.append(page.getTop());
                     out.append(' ').append('0').append(PdfContents.ROTATEFINAL);
-                    break;
-                case 180:
+                }
+                case 180 -> {
                     out.append(PdfContents.ROTATE180);
                     out.append(page.getRight());
                     out.append(' ');
                     out.append(page.getTop());
                     out.append(PdfContents.ROTATEFINAL);
-                    break;
-                case 270:
+                }
+                case 270 -> {
                     out.append(PdfContents.ROTATE270);
                     out.append('0').append(' ');
                     out.append(page.getRight());
                     out.append(PdfContents.ROTATEFINAL);
-                    break;
+                }
             }
         }
 
@@ -778,27 +779,27 @@ public class PdfCopy extends PdfWriter {
                                 int rotation = reader.getPageRotation(pageN);
                                 Rectangle pageSize = reader.getPageSizeWithRotation(pageN);
                                 switch (rotation) {
-                                    case 90:
+                                    case 90 -> {
                                         annot.put(PdfName.RECT, new PdfRectangle(
                                                 pageSize.getTop() - rect.bottom(),
                                                 rect.left(),
                                                 pageSize.getTop() - rect.top(),
                                                 rect.right()));
-                                        break;
-                                    case 180:
+                                    }
+                                    case 180 -> {
                                         annot.put(PdfName.RECT, new PdfRectangle(
                                                 pageSize.getRight() - rect.left(),
                                                 pageSize.getTop() - rect.bottom(),
                                                 pageSize.getRight() - rect.right(),
                                                 pageSize.getTop() - rect.top()));
-                                        break;
-                                    case 270:
+                                    }
+                                    case 270 -> {
                                         annot.put(PdfName.RECT, new PdfRectangle(
                                                 rect.bottom(),
                                                 pageSize.getRight() - rect.left(),
                                                 rect.top(),
                                                 pageSize.getRight() - rect.right()));
-                                        break;
+                                    }
                                 }
                             }
                         }

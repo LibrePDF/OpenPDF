@@ -138,8 +138,8 @@ public abstract class ExtendedColor extends Color {
      * @return one of the types (see constants)
      */
     public static int getType(Color color) {
-        if (color instanceof ExtendedColor) {
-            return ((ExtendedColor) color).getType();
+        if (color instanceof ExtendedColor extendedColor) {
+            return extendedColor.getType();
         }
         return TYPE_RGB;
     }

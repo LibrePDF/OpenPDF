@@ -360,16 +360,16 @@ public class PdfPRow {
             float tly = cell.getTop() + yPos - cell.getEffectivePaddingTop();
             if (cell.getHeight() <= currentMaxHeight) {
                 switch (cell.getVerticalAlignment()) {
-                    case Element.ALIGN_BOTTOM:
+                    case Element.ALIGN_BOTTOM -> {
                         tly = cell.getTop() + yPos - currentMaxHeight + cell.getHeight()
                                 - cell.getEffectivePaddingTop();
-                        break;
-                    case Element.ALIGN_MIDDLE:
+                    }
+                    case Element.ALIGN_MIDDLE -> {
                         tly = cell.getTop() + yPos + (cell.getHeight() - currentMaxHeight) / 2
                                 - cell.getEffectivePaddingTop();
-                        break;
-                    default:
-                        break;
+                    }
+                    default -> {
+                    }
                 }
             }
             if (img != null) {
@@ -390,20 +390,20 @@ public class PdfPRow {
                         + cell.getEffectivePaddingLeft();
                 if (vf) {
                     switch (cell.getHorizontalAlignment()) {
-                        case Element.ALIGN_CENTER:
+                        case Element.ALIGN_CENTER -> {
                             left = xPos
                                     + (cell.getLeft() + cell.getEffectivePaddingLeft()
                                     + cell.getRight()
                                     - cell.getEffectivePaddingRight() - img
                                     .getScaledWidth()) / 2;
-                            break;
-                        case Element.ALIGN_RIGHT:
+                        }
+                        case Element.ALIGN_RIGHT -> {
                             left = xPos + cell.getRight()
                                     - cell.getEffectivePaddingRight()
                                     - img.getScaledWidth();
-                            break;
-                        default:
-                            break;
+                        }
+                        default -> {
+                        }
                     }
                     tly = cell.getTop() + yPos - cell.getEffectivePaddingTop();
                 }
@@ -444,32 +444,32 @@ public class PdfPRow {
                         if (cell.getRotation() == 90) {
                             pivotY = cell.getTop() + yPos - currentMaxHeight + cell.getEffectivePaddingBottom();
                             switch (cell.getVerticalAlignment()) {
-                                case Element.ALIGN_BOTTOM:
+                                case Element.ALIGN_BOTTOM -> {
                                     pivotX = cell.getLeft() + xPos + cell.getWidth() - cell.getEffectivePaddingRight();
-                                    break;
-                                case Element.ALIGN_MIDDLE:
+                                }
+                                case Element.ALIGN_MIDDLE -> {
                                     pivotX = cell.getLeft() + xPos + (cell.getWidth() + cell.getEffectivePaddingLeft()
                                             - cell.getEffectivePaddingRight() + calcHeight) / 2;
-                                    break;
-                                default: //top
+                                }
+                                default -> { //top
                                     pivotX = cell.getLeft() + xPos + cell.getEffectivePaddingLeft() + calcHeight;
-                                    break;
+                                }
                             }
                             saveAndRotateCanvases(canvases, 0, 1, -1, 0, pivotX, pivotY);
                         } else {
                             pivotY = cell.getTop() + yPos - cell.getEffectivePaddingTop();
                             switch (cell.getVerticalAlignment()) {
-                                case Element.ALIGN_BOTTOM:
+                                case Element.ALIGN_BOTTOM -> {
                                     pivotX = cell.getLeft() + xPos + cell.getEffectivePaddingLeft();
-                                    break;
-                                case Element.ALIGN_MIDDLE:
+                                }
+                                case Element.ALIGN_MIDDLE -> {
                                     pivotX = cell.getLeft() + xPos + (cell.getWidth() + cell.getEffectivePaddingLeft()
                                             - cell.getEffectivePaddingRight() - calcHeight) / 2;
-                                    break;
-                                default: //top
+                                }
+                                default -> { //top
                                     pivotX = cell.getLeft() + xPos + cell.getWidth() - cell.getEffectivePaddingRight()
                                             - calcHeight;
-                                    break;
+                                }
                             }
                             saveAndRotateCanvases(canvases, 0, -1, 1, 0, pivotX, pivotY);
                         }
@@ -489,24 +489,24 @@ public class PdfPRow {
                             + cell.getEffectivePaddingLeft();
                     if (cell.isNoWrap()) {
                         switch (cell.getHorizontalAlignment()) {
-                            case Element.ALIGN_CENTER:
+                            case Element.ALIGN_CENTER -> {
                                 rightLimit += 10000;
                                 leftLimit -= 10000;
-                                break;
-                            case Element.ALIGN_RIGHT:
+                            }
+                            case Element.ALIGN_RIGHT -> {
                                 if (cell.getRotation() == 180) {
                                     rightLimit += RIGHT_LIMIT;
                                 } else {
                                     leftLimit -= RIGHT_LIMIT;
                                 }
-                                break;
-                            default:
+                            }
+                            default -> {
                                 if (cell.getRotation() == 180) {
                                     leftLimit -= RIGHT_LIMIT;
                                 } else {
                                     rightLimit += RIGHT_LIMIT;
                                 }
-                                break;
+                            }
                         }
                     }
                     ColumnText ct = ColumnText.duplicate(cell.getColumn());
@@ -652,13 +652,8 @@ public class PdfPRow {
                 float bottom = cell.getTop() + cell.getEffectivePaddingBottom() - newHeight;
                 float right = cell.getRight() - cell.getEffectivePaddingRight();
                 switch (cell.getRotation()) {
-                    case 90:
-                    case 270:
-                        y = setColumn(ct, bottom, left, top, right);
-                        break;
-                    default:
-                        y = setColumn(ct, left, bottom, cell.isNoWrap() ? RIGHT_LIMIT : right, top);
-                        break;
+                    case 90, 270 -> y = setColumn(ct, bottom, left, top, right);
+                    default -> y = setColumn(ct, left, bottom, cell.isNoWrap() ? RIGHT_LIMIT : right, top);
                 }
                 int status;
                 try {

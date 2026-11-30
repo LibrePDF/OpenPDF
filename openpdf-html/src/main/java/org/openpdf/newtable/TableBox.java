@@ -1279,7 +1279,7 @@ public class TableBox extends BlockBox {
                         Length w = new Length(Math.min(Length.MAX_WIDTH, Math.max(0, outerLength.value())), outerLength.type());
 
                         switch (w.type()) {
-                            case FIXED:
+                            case FIXED -> {
                                 if (w.value() > 0 && !l.width().isPercent()) {
                                     if (l.width().isFixed()) {
                                         if (w.value() > l.width().value()) {
@@ -1292,13 +1292,14 @@ public class TableBox extends BlockBox {
                                         l.setMaxWidth(w.value());
                                     }
                                 }
-                                break;
-                            case PERCENT:
+                            }
+                            case PERCENT -> {
                                 if (w.value() > 0
                                         && (!l.width().isPercent() || w.value() > l.width().value())) {
                                     l.setWidth(w);
                                     break;
                                 }
+                            }
                         }
                     } else {
                         if (effCol == 0 || section.cellAt(i, effCol - 1) != cell) {

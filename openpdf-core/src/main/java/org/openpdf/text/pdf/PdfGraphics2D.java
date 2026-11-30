@@ -320,8 +320,8 @@ public class PdfGraphics2D extends Graphics2D {
      */
     public void drawRenderedImage(RenderedImage img, AffineTransform xform) {
         BufferedImage image = null;
-        if (img instanceof BufferedImage) {
-            image = (BufferedImage) img;
+        if (img instanceof BufferedImage bufferedImage) {
+            image = bufferedImage;
         } else {
             ColorModel cm = img.getColorModel();
             int width = img.getWidth();
@@ -378,8 +378,8 @@ public class PdfGraphics2D extends Graphics2D {
                 }
             } else if (textattribute.equals(TextAttribute.SIZE)) {
                 Object obj = iter.getAttributes().get(textattribute);
-                if (obj instanceof Integer) {
-                    int i = (Integer) obj;
+                if (obj instanceof Integer integer) {
+                    int i = integer;
                     setFont(getFont().deriveFont(getFont().getStyle(), i));
                 } else if (obj instanceof Float) {
                     float f = (Float) obj;
@@ -700,26 +700,16 @@ public class PdfGraphics2D extends Graphics2D {
         }
         if (!oldOk || basicStroke.getEndCap() != oStroke.getEndCap()) {
             switch (basicStroke.getEndCap()) {
-                case BasicStroke.CAP_BUTT:
-                    cb.setLineCap(0);
-                    break;
-                case BasicStroke.CAP_SQUARE:
-                    cb.setLineCap(2);
-                    break;
-                default:
-                    cb.setLineCap(1);
+                case BasicStroke.CAP_BUTT -> cb.setLineCap(0);
+                case BasicStroke.CAP_SQUARE -> cb.setLineCap(2);
+                default -> cb.setLineCap(1);
             }
         }
         if (!oldOk || basicStroke.getLineJoin() != oStroke.getLineJoin()) {
             switch (basicStroke.getLineJoin()) {
-                case BasicStroke.JOIN_MITER:
-                    cb.setLineJoin(0);
-                    break;
-                case BasicStroke.JOIN_BEVEL:
-                    cb.setLineJoin(2);
-                    break;
-                default:
-                    cb.setLineJoin(1);
+                case BasicStroke.JOIN_MITER -> cb.setLineJoin(0);
+                case BasicStroke.JOIN_BEVEL -> cb.setLineJoin(2);
+                default -> cb.setLineJoin(1);
             }
         }
         if (!oldOk || basicStroke.getMiterLimit() != oStroke.getMiterLimit()) {
@@ -1437,30 +1427,22 @@ public class PdfGraphics2D extends Graphics2D {
             int segtype = points.currentSegment(coords);
             normalizeY(coords);
             switch (segtype) {
-                case PathIterator.SEG_CLOSE:
-                    cb.closePath();
-                    break;
+                case PathIterator.SEG_CLOSE -> cb.closePath();
 
-                case PathIterator.SEG_CUBICTO:
+                case PathIterator.SEG_CUBICTO -> {
                     cb.curveTo(coords[0], coords[1], coords[2], coords[3], coords[4], coords[5]);
-                    break;
+                }
 
-                case PathIterator.SEG_LINETO:
-                    cb.lineTo(coords[0], coords[1]);
-                    break;
+                case PathIterator.SEG_LINETO -> cb.lineTo(coords[0], coords[1]);
 
-                case PathIterator.SEG_MOVETO:
-                    cb.moveTo(coords[0], coords[1]);
-                    break;
+                case PathIterator.SEG_MOVETO -> cb.moveTo(coords[0], coords[1]);
 
-                case PathIterator.SEG_QUADTO:
-                    cb.curveTo(coords[0], coords[1], coords[2], coords[3]);
-                    break;
+                case PathIterator.SEG_QUADTO -> cb.curveTo(coords[0], coords[1], coords[2], coords[3]);
             }
             points.next();
         }
         switch (drawType) {
-            case FILL:
+            case FILL -> {
                 if (traces > 0) {
                     if (points.getWindingRule() == PathIterator.WIND_EVEN_ODD) {
                         cb.eoFill();
@@ -1468,13 +1450,13 @@ public class PdfGraphics2D extends Graphics2D {
                         cb.fill();
                     }
                 }
-                break;
-            case STROKE:
+            }
+            case STROKE -> {
                 if (traces > 0) {
                     cb.stroke();
                 }
-                break;
-            default: //drawType==CLIP
+            }
+            default -> { //drawType==CLIP
                 if (traces == 0) {
                     cb.rectangle(0, 0, 0, 0);
                 }
@@ -1484,6 +1466,7 @@ public class PdfGraphics2D extends Graphics2D {
                     cb.clip();
                 }
                 cb.newPath();
+            }
         }
     }
 

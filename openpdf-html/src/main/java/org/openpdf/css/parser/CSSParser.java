@@ -256,8 +256,7 @@ public class CSSParser {
                 skip_whitespace();
                 t = next();
                 switch (t.getType()) {
-                    case STRING:
-                    case URI:
+                    case STRING, URI -> {
                         // first see if we can set URI via URL
                         try {
                             uri = new URL(new URL(stylesheet.getURI()), getTokenValue(t)).toString();
@@ -309,11 +308,12 @@ public class CSSParser {
                             throw new CSSParseException(
                                     t, Token.TK_SEMICOLON, getCurrentLine());
                         }
-                        break;
-                    default:
+                    }
+                    default -> {
                         push(t);
                         throw new CSSParseException(
                             t, new Token[] { Token.TK_STRING, Token.TK_URI }, getCurrentLine());
+                    }
                 }
 
                 if (mediaTypes.isEmpty()) {
@@ -638,11 +638,10 @@ public class CSSParser {
     private void operator() throws IOException {
         Token t = la();
         switch (t.getType()) {
-            case VIRGULE:
-            case COMMA:
+            case VIRGULE, COMMA -> {
                 next();
                 skip_whitespace();
-                break;
+            }
         }
     }
 
@@ -1171,11 +1170,8 @@ public class CSSParser {
     private void addPseudoElement(Token t, Selector selector) {
         String value = getTokenValue(t);
         switch (value) {
-            case "first-line", "first-letter", "before", "after":
-                selector.setPseudoElement(value);
-                break;
-            default:
-                throw new CSSParseException(value + " is not a recognized pseudo-element", getCurrentLine());
+            case "first-line", "first-letter", "before", "after" -> selector.setPseudoElement(value);
+            default -> throw new CSSParseException(value + " is not a recognized pseudo-element", getCurrentLine());
         }
     }
 

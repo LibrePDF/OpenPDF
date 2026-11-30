@@ -243,17 +243,14 @@ public class ITextFontResolver implements FontResolver {
         List<FontSrc> result = new ArrayList<>();
 
         // Check if it's a list value (multiple sources)
-        if (src instanceof ListValue) {
-            ListValue listValue = (ListValue) src;
+        if (src instanceof ListValue listValue) {
             List<Object> values = listValue.getValues();
             if (values != null) {
                 String currentUri = null;
                 String currentFormat = null;
 
                 for (Object value : values) {
-                    if (value instanceof PropertyValue) {
-                        PropertyValue propValue = (PropertyValue) value;
-
+                    if (value instanceof PropertyValue propValue) {
                         if (propValue.getPrimitiveType() == CSSPrimitiveValue.CSS_URI) {
                             // If we have a pending URI, add it before starting a new one
                             if (currentUri != null) {

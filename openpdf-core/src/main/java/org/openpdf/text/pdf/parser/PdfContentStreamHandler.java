@@ -336,8 +336,8 @@ public abstract class PdfContentStreamHandler {
         public void invoke(List<PdfObject> operands, PdfContentStreamHandler handler, PdfDictionary resources) {
             PdfArray array = (PdfArray) operands.get(0);
             for (PdfObject entryObj : array.getElements()) {
-                if (entryObj instanceof PdfString) {
-                    handler.parsePdfString((PdfString) entryObj);
+                if (entryObj instanceof PdfString pdfString) {
+                    handler.parsePdfString(pdfString);
                 } else {
                     float tj = ((PdfNumber) entryObj).floatValue();
                     handler.applyTextAdjust(tj);
@@ -971,8 +971,8 @@ public abstract class PdfContentStreamHandler {
     }
 
     private static Object formXObjectKey(PdfObject entry, PdfStream stream) {
-        if (entry instanceof PdfIndirectReference) {
-            return ((PdfIndirectReference) entry).getNumber();
+        if (entry instanceof PdfIndirectReference pdfIndirectReference) {
+            return pdfIndirectReference.getNumber();
         }
         return stream;
     }
@@ -1028,15 +1028,17 @@ public abstract class PdfContentStreamHandler {
 
     private static byte[] collectContentBytes(PdfObject object, Set<Integer> visited) throws IOException {
         switch (object.type()) {
-            case PdfObject.INDIRECT:
+            case PdfObject.INDIRECT -> {
                 PdfObject target = PdfReader.getPdfObject(object);
                 if (isRepeatedContentContainer(object, target, visited)) {
                     return new byte[0];
                 }
                 return collectContentBytes(target, visited);
-            case PdfObject.STREAM:
+            }
+            case PdfObject.STREAM -> {
                 return PdfReader.getStreamBytes((PRStream) PdfReader.getPdfObject(object));
-            case PdfObject.ARRAY:
+            }
+            case PdfObject.ARRAY -> {
                 ByteArrayOutputStream baos = new ByteArrayOutputStream();
                 for (PdfObject element : ((PdfArray) object).getElements()) {
                     baos.write(collectContentBytes(element, visited));
@@ -1044,8 +1046,8 @@ public abstract class PdfContentStreamHandler {
                     baos.write('\n');
                 }
                 return baos.toByteArray();
-            default:
-                throw new IllegalStateException("Unsupported type: " + object.getClass().getCanonicalName());
+            }
+            default -> throw new IllegalStateException("Unsupported type: " + object.getClass().getCanonicalName());
         }
     }
 
@@ -1065,8 +1067,7 @@ public abstract class PdfContentStreamHandler {
         @Override
         public void invoke(List<PdfObject> operands, PdfContentStreamHandler handler, PdfDictionary resources) {
             PdfObject firstOperand = operands.getFirst();
-            if (firstOperand instanceof PdfName) {
-                PdfName name = (PdfName) firstOperand;
+            if (firstOperand instanceof PdfName name) {
                 PdfDictionary dictionary = resources.getAsDict(PdfName.XOBJECT);
                 if (dictionary == null) {
                     return;

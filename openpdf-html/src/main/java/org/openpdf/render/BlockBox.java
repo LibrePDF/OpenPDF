@@ -229,10 +229,8 @@ public class BlockBox extends Box implements InlinePaintable {
         }
 
         switch (getChildrenContentType()) {
-            case BLOCK:
-                dumpBoxes(c, indent, getChildren(), which, result);
-                break;
-            case INLINE:
+            case BLOCK -> dumpBoxes(c, indent, getChildren(), which, result);
+            case INLINE -> {
                 if (which == Dump.RENDER) {
                     dumpBoxes(c, indent, getChildren(), which, result);
                 } else {
@@ -252,7 +250,7 @@ public class BlockBox extends Box implements InlinePaintable {
                         }
                     }
                 }
-                break;
+            }
         }
 
         return result.toString();
@@ -1169,8 +1167,8 @@ public class BlockBox extends Box implements InlinePaintable {
     private BlockBox getNextCollapsableSibling(MarginCollapseResult collapsedMargin) {
         BlockBox next = (BlockBox) getNextSibling();
         while (next != null) {
-            if (next instanceof AnonymousBlockBox) {
-                ((AnonymousBlockBox) next).provideSiblingMarginToFloats(
+            if (next instanceof AnonymousBlockBox anonymousBlockBox) {
+                anonymousBlockBox.provideSiblingMarginToFloats(
                         collapsedMargin.getMargin());
             }
             if (! next.isSkipWhenCollapsingMargins()) {
@@ -1394,8 +1392,8 @@ public class BlockBox extends Box implements InlinePaintable {
         } else {
             // We have a percentage height, defer to our block parent (if applicable)
             Box cb = getContainingBlock();
-            if (cb.isStyled() && (cb instanceof BlockBox)) {
-                return ((BlockBox) cb).isAutoHeight();
+            if (cb.isStyled() && (cb instanceof BlockBox blockBox)) {
+                return blockBox.isAutoHeight();
             } else {
                 return !(cb instanceof BlockBox) || !cb.isInitialContainingBlock();
             }
@@ -1865,8 +1863,8 @@ public class BlockBox extends Box implements InlinePaintable {
             if (b instanceof LineBox) {
                 return b.getAbsY() + ((LineBox) b).getBaseline();
             } else {
-                if (b instanceof TableRowBox) {
-                    return b.getAbsY() + ((TableRowBox) b).getBaseline();
+                if (b instanceof TableRowBox tableRowBox) {
+                    return b.getAbsY() + tableRowBox.getBaseline();
                 } else {
                     int result = ((BlockBox) b).calcBaseline(c);
                     if (result != NO_BASELINE) {

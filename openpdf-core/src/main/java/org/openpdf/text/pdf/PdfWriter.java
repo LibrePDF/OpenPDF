@@ -1446,8 +1446,8 @@ public class PdfWriter extends DocWriter implements
             PdfObject[] obj = entry.getValue();
             if (prop instanceof PdfLayerMembership layer) {
                 addToBody(layer.getPdfObject(), layer.getRef());
-            } else if ((prop instanceof PdfDictionary) && !(prop instanceof PdfLayer)) {
-                addToBody((PdfDictionary) prop, (PdfIndirectReference) obj[1]);
+            } else if ((prop instanceof PdfDictionary pdfDictionary) && !(prop instanceof PdfLayer)) {
+                addToBody(pdfDictionary, (PdfIndirectReference) obj[1]);
             }
         }
         // [F13] add the OCG layers
@@ -2764,7 +2764,7 @@ public class PdfWriter extends DocWriter implements
         }
         try {
             switch (type) {
-                case ExtendedColor.TYPE_RGB:
+                case ExtendedColor.TYPE_RGB -> {
                     if (patternColorspaceRGB == null) {
                         patternColorspaceRGB = new ColorDetails(getColorspaceName(), body.getPdfIndirectReference(),
                                 null);
@@ -2773,7 +2773,8 @@ public class PdfWriter extends DocWriter implements
                         addToBody(array, patternColorspaceRGB.getIndirectReference());
                     }
                     return patternColorspaceRGB;
-                case ExtendedColor.TYPE_CMYK:
+                }
+                case ExtendedColor.TYPE_CMYK -> {
                     if (patternColorspaceCMYK == null) {
                         patternColorspaceCMYK = new ColorDetails(getColorspaceName(), body.getPdfIndirectReference(),
                                 null);
@@ -2782,7 +2783,8 @@ public class PdfWriter extends DocWriter implements
                         addToBody(array, patternColorspaceCMYK.getIndirectReference());
                     }
                     return patternColorspaceCMYK;
-                case ExtendedColor.TYPE_GRAY:
+                }
+                case ExtendedColor.TYPE_GRAY -> {
                     if (patternColorspaceGRAY == null) {
                         patternColorspaceGRAY = new ColorDetails(getColorspaceName(), body.getPdfIndirectReference(),
                                 null);
@@ -2791,7 +2793,8 @@ public class PdfWriter extends DocWriter implements
                         addToBody(array, patternColorspaceGRAY.getIndirectReference());
                     }
                     return patternColorspaceGRAY;
-                case ExtendedColor.TYPE_SEPARATION: {
+                }
+                case ExtendedColor.TYPE_SEPARATION -> {
                     ColorDetails details = addSimple(((SpotColor) color).getPdfSpotColor());
                     ColorDetails patternDetails = documentSpotPatterns.get(details);
                     if (patternDetails == null) {
@@ -2803,8 +2806,7 @@ public class PdfWriter extends DocWriter implements
                     }
                     return patternDetails;
                 }
-                default:
-                    throw new RuntimeException(MessageLocalization.getComposedMessage("invalid.color.type"));
+                default -> throw new RuntimeException(MessageLocalization.getComposedMessage("invalid.color.type"));
             }
         } catch (Exception e) {
             throw new RuntimeException(e.getMessage());
@@ -2871,9 +2873,9 @@ public class PdfWriter extends DocWriter implements
             // if it's a new image, add it to the document
             if (image.isImgTemplate()) {
                 name = new PdfName("img" + images.size());
-                if (image instanceof ImgWMF) {
+                if (image instanceof ImgWMF imgWMF) {
                     try {
-                        ImgWMF wmf = (ImgWMF) image;
+                        ImgWMF wmf = imgWMF;
                         wmf.readWMF(PdfTemplate.createTemplate(this, 0, 0));
                     } catch (Exception e) {
                         throw new DocumentException(e);
@@ -2894,8 +2896,8 @@ public class PdfWriter extends DocWriter implements
                     maskRef = getImageReference(mname);
                 }
                 PdfImage i = new PdfImage(image, "img" + images.size(), maskRef);
-                if (image instanceof ImgJBIG2) {
-                    byte[] globals = ((ImgJBIG2) image).getGlobalBytes();
+                if (image instanceof ImgJBIG2 imgJBIG2) {
+                    byte[] globals = imgJBIG2.getGlobalBytes();
                     if (globals != null) {
                         PdfDictionary decodeparms = new PdfDictionary();
                         decodeparms.put(PdfName.JBIG2GLOBALS, getReferenceJBIG2Globals(globals));

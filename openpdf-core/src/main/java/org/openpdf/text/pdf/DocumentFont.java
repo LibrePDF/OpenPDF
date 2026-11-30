@@ -486,28 +486,36 @@ public class DocumentFont extends BaseFont {
             return cjkMirror.getFontDescriptor(key, fontSize);
         }
         switch (key) {
-            case AWT_ASCENT:
-            case ASCENT:
+            case AWT_ASCENT, ASCENT -> {
                 return Ascender * fontSize / 1000;
-            case CAPHEIGHT:
+            }
+            case CAPHEIGHT -> {
                 return CapHeight * fontSize / 1000;
-            case AWT_DESCENT:
-            case DESCENT:
+            }
+            case AWT_DESCENT, DESCENT -> {
                 return Descender * fontSize / 1000;
-            case ITALICANGLE:
+            }
+            case ITALICANGLE -> {
                 return ItalicAngle;
-            case BBOXLLX:
+            }
+            case BBOXLLX -> {
                 return llx * fontSize / 1000;
-            case BBOXLLY:
+            }
+            case BBOXLLY -> {
                 return lly * fontSize / 1000;
-            case BBOXURX:
+            }
+            case BBOXURX -> {
                 return urx * fontSize / 1000;
-            case BBOXURY:
+            }
+            case BBOXURY -> {
                 return ury * fontSize / 1000;
-            case AWT_LEADING:
+            }
+            case AWT_LEADING -> {
                 return 0;
-            case AWT_MAXADVANCE:
+            }
+            case AWT_MAXADVANCE -> {
                 return (urx - llx) * fontSize / 1000;
+            }
         }
         return 0;
     }

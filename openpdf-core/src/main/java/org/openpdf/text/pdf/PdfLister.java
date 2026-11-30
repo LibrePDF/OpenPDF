@@ -83,18 +83,10 @@ public class PdfLister {
      */
     public void listAnyObject(PdfObject object) {
         switch (object.type()) {
-            case PdfObject.ARRAY:
-                listArray((PdfArray) object);
-                break;
-            case PdfObject.DICTIONARY:
-                listDict((PdfDictionary) object);
-                break;
-            case PdfObject.STRING:
-                out.println("(" + object.toString() + ")");
-                break;
-            default:
-                out.println(object.toString());
-                break;
+            case PdfObject.ARRAY -> listArray((PdfArray) object);
+            case PdfObject.DICTIONARY -> listDict((PdfDictionary) object);
+            case PdfObject.STRING -> out.println("(" + object.toString() + ")");
+            default -> out.println(object.toString());
         }
     }
 
@@ -183,16 +175,14 @@ public class PdfLister {
             return;
         }
         switch (obj.type) {
-            case PdfObject.STREAM:
-                listStream((PRStream) obj, readerInst);
-                break;
-            case PdfObject.ARRAY:
+            case PdfObject.STREAM -> listStream((PRStream) obj, readerInst);
+            case PdfObject.ARRAY -> {
                 for (PdfObject pdfObject : ((PdfArray) obj).getElements()) {
                     PdfObject o = PdfReader.getPdfObject(pdfObject);
                     listStream((PRStream) o, readerInst);
                     out.println("-----------");
                 }
-                break;
+            }
         }
     }
 }

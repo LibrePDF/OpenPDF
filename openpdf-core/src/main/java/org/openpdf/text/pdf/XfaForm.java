@@ -118,13 +118,13 @@ public class XfaForm {
             PdfArray ar = (PdfArray) xfa;
             for (int k = 1; k < ar.size(); k += 2) {
                 PdfObject ob = ar.getDirectObject(k);
-                if (ob instanceof PRStream) {
-                    byte[] b = PdfReader.getStreamBytes((PRStream) ob);
+                if (ob instanceof PRStream prStream) {
+                    byte[] b = PdfReader.getStreamBytes(prStream);
                     bout.write(b);
                 }
             }
-        } else if (xfa instanceof PRStream) {
-            byte[] b = PdfReader.getStreamBytes((PRStream) xfa);
+        } else if (xfa instanceof PRStream prStream) {
+            byte[] b = PdfReader.getStreamBytes(prStream);
             bout.write(b);
         }
         bout.close();

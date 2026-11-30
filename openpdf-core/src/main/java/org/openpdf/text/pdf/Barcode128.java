@@ -510,7 +510,7 @@ public class Barcode128 extends Barcode {
         }
         while (index < tLen) {
             switch (currentCode) {
-                case START_A: {
+                case START_A -> {
                     if (isNextDigits(text, index, 4)) {
                         currentCode = START_C;
                         out += CODE_AB_TO_C;
@@ -532,8 +532,7 @@ public class Barcode128 extends Barcode {
                         }
                     }
                 }
-                break;
-                case START_B: {
+                case START_B -> {
                     if (isNextDigits(text, index, 4)) {
                         currentCode = START_C;
                         out += CODE_AB_TO_C;
@@ -553,8 +552,7 @@ public class Barcode128 extends Barcode {
                         }
                     }
                 }
-                break;
-                case START_C: {
+                case START_C -> {
                     if (isNextDigits(text, index, 2)) {
                         String out2 = getPackedRawDigits(text, index, 2);
                         index += out2.charAt(0);
@@ -574,7 +572,6 @@ public class Barcode128 extends Barcode {
                         }
                     }
                 }
-                break;
             }
         }
         return out;
@@ -725,22 +722,22 @@ public class Barcode128 extends Barcode {
         float barStartX = 0;
         float textStartX = 0;
         switch (textAlignment) {
-            case Element.ALIGN_LEFT:
-                break;
-            case Element.ALIGN_RIGHT:
+            case Element.ALIGN_LEFT -> {
+            }
+            case Element.ALIGN_RIGHT -> {
                 if (fontX > fullWidth) {
                     barStartX = fontX - fullWidth;
                 } else {
                     textStartX = fullWidth - fontX;
                 }
-                break;
-            default:
+            }
+            default -> {
                 if (fontX > fullWidth) {
                     barStartX = (fontX - fullWidth) / 2;
                 } else {
                     textStartX = (fullWidth - fontX) / 2;
                 }
-                break;
+            }
         }
         float barStartY = 0;
         float textStartY = 0;

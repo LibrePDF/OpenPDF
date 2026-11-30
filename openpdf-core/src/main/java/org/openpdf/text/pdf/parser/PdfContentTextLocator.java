@@ -268,15 +268,13 @@ public class PdfContentTextLocator extends PdfContentStreamHandler {
         }
         String inspected = line.text.toString();
         switch (this.mode) {
-            case MatchingStrategy.PATTERN: {
+            case MatchingStrategy.PATTERN -> {
                 matchPdfString(inspected, line.offsets, line.fontFloor, line.fontCeiling);
-                break;
             }
-            case MatchingStrategy.BBOX: {
+            case MatchingStrategy.BBOX -> {
                 locatePdfString(inspected, line.offsets, line.fontFloor, line.fontCeiling);
-                break;
             }
-            default: {
+            default -> {
                 //do nothing for now
             }
         }

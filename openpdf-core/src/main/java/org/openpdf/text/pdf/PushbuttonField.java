@@ -530,37 +530,31 @@ public class PushbuttonField extends BaseField {
             float icy = iconBox.getHeight() / boundingBoxHeight;
             if (proportionalIcon) {
                 switch (scaleIcon) {
-                    case SCALE_ICON_IS_TOO_BIG:
+                    case SCALE_ICON_IS_TOO_BIG -> {
                         icx = Math.min(icx, icy);
                         icx = Math.min(icx, 1);
-                        break;
-                    case SCALE_ICON_IS_TOO_SMALL:
+                    }
+                    case SCALE_ICON_IS_TOO_SMALL -> {
                         icx = Math.min(icx, icy);
                         icx = Math.max(icx, 1);
-                        break;
-                    case SCALE_ICON_NEVER:
-                        icx = 1;
-                        break;
-                    default:
-                        icx = Math.min(icx, icy);
-                        break;
+                    }
+                    case SCALE_ICON_NEVER -> icx = 1;
+                    default -> icx = Math.min(icx, icy);
                 }
                 icy = icx;
             } else {
                 switch (scaleIcon) {
-                    case SCALE_ICON_IS_TOO_BIG:
+                    case SCALE_ICON_IS_TOO_BIG -> {
                         icx = Math.min(icx, 1);
                         icy = Math.min(icy, 1);
-                        break;
-                    case SCALE_ICON_IS_TOO_SMALL:
+                    }
+                    case SCALE_ICON_IS_TOO_SMALL -> {
                         icx = Math.max(icx, 1);
                         icy = Math.max(icy, 1);
-                        break;
-                    case SCALE_ICON_NEVER:
-                        icx = icy = 1;
-                        break;
-                    default:
-                        break;
+                    }
+                    case SCALE_ICON_NEVER -> icx = icy = 1;
+                    default -> {
+                    }
                 }
             }
             float xpos = iconBox.getLeft() + (iconBox.getWidth() - (boundingBoxWidth * icx)) * iconHorizontalAdjustment;
@@ -653,17 +647,11 @@ public class PushbuttonField extends BaseField {
             field.setMKBackgroundColor(backgroundColor);
         }
         switch (visibility) {
-            case HIDDEN:
-                field.setFlags(PdfAnnotation.FLAGS_PRINT | PdfAnnotation.FLAGS_HIDDEN);
-                break;
-            case VISIBLE_BUT_DOES_NOT_PRINT:
-                break;
-            case HIDDEN_BUT_PRINTABLE:
-                field.setFlags(PdfAnnotation.FLAGS_PRINT | PdfAnnotation.FLAGS_NOVIEW);
-                break;
-            default:
-                field.setFlags(PdfAnnotation.FLAGS_PRINT);
-                break;
+            case HIDDEN -> field.setFlags(PdfAnnotation.FLAGS_PRINT | PdfAnnotation.FLAGS_HIDDEN);
+            case VISIBLE_BUT_DOES_NOT_PRINT -> {
+            }
+            case HIDDEN_BUT_PRINTABLE -> field.setFlags(PdfAnnotation.FLAGS_PRINT | PdfAnnotation.FLAGS_NOVIEW);
+            default -> field.setFlags(PdfAnnotation.FLAGS_PRINT);
         }
         if (tp != null) {
             field.setMKNormalIcon(tp);

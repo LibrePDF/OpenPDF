@@ -377,63 +377,32 @@ class Type1Font extends BaseFont {
             }
             String ident = tok.nextToken();
             switch (ident) {
-                case "FontName":
-                    FontName = tok.nextToken("\u00ff").substring(1);
-                    break;
-                case "FullName":
-                    FullName = tok.nextToken("\u00ff").substring(1);
-                    break;
-                case "FamilyName":
-                    FamilyName = tok.nextToken("\u00ff").substring(1);
-                    break;
-                case "Weight":
-                    Weight = tok.nextToken("\u00ff").substring(1);
-                    break;
-                case "ItalicAngle":
-                    ItalicAngle = Float.parseFloat(tok.nextToken());
-                    break;
-                case "IsFixedPitch":
-                    IsFixedPitch = tok.nextToken().equals("true");
-                    break;
-                case "CharacterSet":
-                    CharacterSet = tok.nextToken("\u00ff").substring(1);
-                    break;
-                case "FontBBox":
+                case "FontName" -> FontName = tok.nextToken("\u00ff").substring(1);
+                case "FullName" -> FullName = tok.nextToken("\u00ff").substring(1);
+                case "FamilyName" -> FamilyName = tok.nextToken("\u00ff").substring(1);
+                case "Weight" -> Weight = tok.nextToken("\u00ff").substring(1);
+                case "ItalicAngle" -> ItalicAngle = Float.parseFloat(tok.nextToken());
+                case "IsFixedPitch" -> IsFixedPitch = tok.nextToken().equals("true");
+                case "CharacterSet" -> CharacterSet = tok.nextToken("\u00ff").substring(1);
+                case "FontBBox" -> {
                     llx = (int) Float.parseFloat(tok.nextToken());
                     lly = (int) Float.parseFloat(tok.nextToken());
                     urx = (int) Float.parseFloat(tok.nextToken());
                     ury = (int) Float.parseFloat(tok.nextToken());
-                    break;
-                case "UnderlinePosition":
-                    UnderlinePosition = (int) Float.parseFloat(tok.nextToken());
-                    break;
-                case "UnderlineThickness":
-                    UnderlineThickness = (int) Float.parseFloat(tok.nextToken());
-                    break;
-                case "EncodingScheme":
-                    EncodingScheme = tok.nextToken("\u00ff").substring(1);
-                    break;
-                case "CapHeight":
-                    CapHeight = (int) Float.parseFloat(tok.nextToken());
-                    break;
-                case "XHeight":
-                    XHeight = (int) Float.parseFloat(tok.nextToken());
-                    break;
-                case "Ascender":
-                    Ascender = (int) Float.parseFloat(tok.nextToken());
-                    break;
-                case "Descender":
-                    Descender = (int) Float.parseFloat(tok.nextToken());
-                    break;
-                case "StdHW":
-                    StdHW = (int) Float.parseFloat(tok.nextToken());
-                    break;
-                case "StdVW":
-                    StdVW = (int) Float.parseFloat(tok.nextToken());
-                    break;
-                case "StartCharMetrics":
+                }
+                case "UnderlinePosition" -> UnderlinePosition = (int) Float.parseFloat(tok.nextToken());
+                case "UnderlineThickness" -> UnderlineThickness = (int) Float.parseFloat(tok.nextToken());
+                case "EncodingScheme" -> EncodingScheme = tok.nextToken("\u00ff").substring(1);
+                case "CapHeight" -> CapHeight = (int) Float.parseFloat(tok.nextToken());
+                case "XHeight" -> XHeight = (int) Float.parseFloat(tok.nextToken());
+                case "Ascender" -> Ascender = (int) Float.parseFloat(tok.nextToken());
+                case "Descender" -> Descender = (int) Float.parseFloat(tok.nextToken());
+                case "StdHW" -> StdHW = (int) Float.parseFloat(tok.nextToken());
+                case "StdVW" -> StdVW = (int) Float.parseFloat(tok.nextToken());
+                case "StartCharMetrics" -> {
                     isMetrics = true;
                     break label;
+                }
             }
         }
         if (!isMetrics) {
@@ -463,21 +432,15 @@ class Type1Font extends BaseFont {
                 }
                 ident = tokc.nextToken();
                 switch (ident) {
-                    case "C":
-                        C = Integer.valueOf(tokc.nextToken());
-                        break;
-                    case "WX":
-                        WX = (int) Float.parseFloat(tokc.nextToken());
-                        break;
-                    case "N":
-                        N = tokc.nextToken();
-                        break;
-                    case "B":
+                    case "C" -> C = Integer.valueOf(tokc.nextToken());
+                    case "WX" -> WX = (int) Float.parseFloat(tokc.nextToken());
+                    case "N" -> N = tokc.nextToken();
+                    case "B" -> {
                         B = new int[]{Integer.parseInt(tokc.nextToken()),
                                 Integer.parseInt(tokc.nextToken()),
                                 Integer.parseInt(tokc.nextToken()),
                                 Integer.parseInt(tokc.nextToken())};
-                        break;
+                    }
                 }
             }
             Object[] metrics = new Object[]{C, WX, N, B};
@@ -762,32 +725,42 @@ class Type1Font extends BaseFont {
      */
     public float getFontDescriptor(int key, float fontSize) {
         switch (key) {
-            case AWT_ASCENT:
-            case ASCENT:
+            case AWT_ASCENT, ASCENT -> {
                 return Ascender * fontSize / 1000;
-            case CAPHEIGHT:
+            }
+            case CAPHEIGHT -> {
                 return CapHeight * fontSize / 1000;
-            case AWT_DESCENT:
-            case DESCENT:
+            }
+            case AWT_DESCENT, DESCENT -> {
                 return Descender * fontSize / 1000;
-            case ITALICANGLE:
+            }
+            case ITALICANGLE -> {
                 return ItalicAngle;
-            case BBOXLLX:
+            }
+            case BBOXLLX -> {
                 return llx * fontSize / 1000;
-            case BBOXLLY:
+            }
+            case BBOXLLY -> {
                 return lly * fontSize / 1000;
-            case BBOXURX:
+            }
+            case BBOXURX -> {
                 return urx * fontSize / 1000;
-            case BBOXURY:
+            }
+            case BBOXURY -> {
                 return ury * fontSize / 1000;
-            case AWT_LEADING:
+            }
+            case AWT_LEADING -> {
                 return 0;
-            case AWT_MAXADVANCE:
+            }
+            case AWT_MAXADVANCE -> {
                 return (urx - llx) * fontSize / 1000;
-            case UNDERLINE_POSITION:
+            }
+            case UNDERLINE_POSITION -> {
                 return UnderlinePosition * fontSize / 1000;
-            case UNDERLINE_THICKNESS:
+            }
+            case UNDERLINE_THICKNESS -> {
                 return UnderlineThickness * fontSize / 1000;
+            }
         }
         return 0;
     }

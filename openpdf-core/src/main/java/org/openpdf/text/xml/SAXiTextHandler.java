@@ -534,24 +534,25 @@ public class SAXiTextHandler<T extends XmlPeer> extends DefaultHandler {
         boolean newline = false;
         for (int i = 0; i < len; i++) {
             switch (character = content.charAt(i)) {
-                case ' ':
+                case ' ' -> {
                     if (!newline) {
                         buf.append(character);
                     }
-                    break;
-                case '\n':
+                }
+                case '\n' -> {
                     if (i > 0) {
                         newline = true;
                         buf.append(' ');
                     }
-                    break;
-                case '\r':
-                    break;
-                case '\t':
-                    break;
-                default:
+                }
+                case '\r' -> {
+                }
+                case '\t' -> {
+                }
+                default -> {
                     newline = false;
                     buf.append(character);
+                }
             }
         }
         if (currentChunk == null) {
@@ -817,9 +818,9 @@ public class SAXiTextHandler<T extends XmlPeer> extends DefaultHandler {
             Stack<Element> newStack = new Stack<>();
             while (!(current instanceof Section || current instanceof Cell)) {
                 newStack.push(current);
-                if (current instanceof Anchor) {
+                if (current instanceof Anchor anchor) {
                     img.setAnnotation(new Annotation(0, 0, 0,
-                            0, ((Anchor) current).getReference()));
+                            0, anchor.getReference()));
                 }
                 current = stack.pop();
             }

@@ -107,21 +107,20 @@ public class PdfObjectPanel extends JPanel implements Observer {
             return;
         }
         switch (object.type()) {
-            case PdfObject.DICTIONARY:
-            case PdfObject.STREAM:
+            case PdfObject.DICTIONARY, PdfObject.STREAM -> {
                 table.setModel(new DictionaryTableModel((PdfDictionary) object));
                 layout.show(this, TABLE);
                 this.repaint();
-                break;
-            case PdfObject.ARRAY:
+            }
+            case PdfObject.ARRAY -> {
                 table.setModel(new PdfArrayTableModel((PdfArray) object));
                 layout.show(this, TABLE);
                 this.repaint();
-                break;
-            default:
+            }
+            default -> {
                 text.setText(object.toString());
                 layout.show(this, TEXT);
-                break;
+            }
         }
     }
 

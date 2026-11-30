@@ -198,20 +198,17 @@ public class PdfImage extends PdfStream {
                 errorID = "Byte array";
             }
             switch (image.type()) {
-                case Image.JPEG:
+                case Image.JPEG -> {
                     put(PdfName.FILTER, PdfName.DCTDECODE);
                     switch (image.getColorspace()) {
-                        case 1:
-                            put(PdfName.COLORSPACE, PdfName.DEVICEGRAY);
-                            break;
-                        case 3:
-                            put(PdfName.COLORSPACE, PdfName.DEVICERGB);
-                            break;
-                        default:
+                        case 1 -> put(PdfName.COLORSPACE, PdfName.DEVICEGRAY);
+                        case 3 -> put(PdfName.COLORSPACE, PdfName.DEVICERGB);
+                        default -> {
                             put(PdfName.COLORSPACE, PdfName.DEVICECMYK);
                             if (image.isInverted()) {
                                 put(PdfName.DECODE, new PdfLiteral("[1 0 1 0 1 0 1 0]"));
                             }
+                        }
                     }
                     put(PdfName.BITSPERCOMPONENT, new PdfNumber(8));
                     if (image.getRawData() != null) {
@@ -221,19 +218,14 @@ public class PdfImage extends PdfStream {
                     }
                     streamBytes = new ByteArrayOutputStream();
                     transferBytes(is, streamBytes, -1);
-                    break;
-                case Image.JPEG2000:
+                }
+                case Image.JPEG2000 -> {
                     put(PdfName.FILTER, PdfName.JPXDECODE);
                     if (image.getColorspace() > 0) {
                         switch (image.getColorspace()) {
-                            case 1:
-                                put(PdfName.COLORSPACE, PdfName.DEVICEGRAY);
-                                break;
-                            case 3:
-                                put(PdfName.COLORSPACE, PdfName.DEVICERGB);
-                                break;
-                            default:
-                                put(PdfName.COLORSPACE, PdfName.DEVICECMYK);
+                            case 1 -> put(PdfName.COLORSPACE, PdfName.DEVICEGRAY);
+                            case 3 -> put(PdfName.COLORSPACE, PdfName.DEVICERGB);
+                            default -> put(PdfName.COLORSPACE, PdfName.DEVICECMYK);
                         }
                         put(PdfName.BITSPERCOMPONENT, new PdfNumber(image.getBpc()));
                     }
@@ -244,8 +236,8 @@ public class PdfImage extends PdfStream {
                     }
                     streamBytes = new ByteArrayOutputStream();
                     transferBytes(is, streamBytes, -1);
-                    break;
-                case Image.JBIG2:
+                }
+                case Image.JBIG2 -> {
                     put(PdfName.FILTER, PdfName.JBIG2DECODE);
                     put(PdfName.COLORSPACE, PdfName.DEVICEGRAY);
                     put(PdfName.BITSPERCOMPONENT, new PdfNumber(1));
@@ -256,10 +248,11 @@ public class PdfImage extends PdfStream {
                     }
                     streamBytes = new ByteArrayOutputStream();
                     transferBytes(is, streamBytes, -1);
-                    break;
-                default:
+                }
+                default -> {
                     throw new BadPdfFormatException(
                             MessageLocalization.getComposedMessage("1.is.an.unknown.image.format", errorID));
+                }
             }
             put(PdfName.LENGTH, new PdfNumber(streamBytes.size()));
         } catch (IOException ioe) {

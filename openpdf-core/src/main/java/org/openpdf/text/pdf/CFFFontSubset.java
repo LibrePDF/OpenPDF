@@ -232,17 +232,11 @@ public class CFFFontSubset extends CFFFont {
         format = getCard8();
         // Calc according to format
         switch (format) {
-            case 0:
-                Length = 1 + 2 * NumofGlyphs;
-                break;
-            case 1:
-                Length = 1 + 3 * CountRange(NumofGlyphs, 1);
-                break;
-            case 2:
-                Length = 1 + 4 * CountRange(NumofGlyphs, 2);
-                break;
-            default:
-                break;
+            case 0 -> Length = 1 + 2 * NumofGlyphs;
+            case 1 -> Length = 1 + 3 * CountRange(NumofGlyphs, 1);
+            case 2 -> Length = 1 + 4 * CountRange(NumofGlyphs, 2);
+            default -> {
+            }
         }
         return Length;
     }
@@ -289,15 +283,15 @@ public class CFFFontSubset extends CFFFont {
         switch (fonts[Font].FDSelectFormat) {
             // Format==0 means each glyph has an entry that indicated
             // its FD.
-            case 0:
+            case 0 -> {
                 for (int i = 0; i < NumOfGlyphs; i++) {
                     FDSelect[i] = getCard8();
                 }
                 // The FDSelect's Length is one for each glyph + the format
                 // for later use
                 fonts[Font].FDSelectLength = fonts[Font].nglyphs + 1;
-                break;
-            case 3:
+            }
+            case 3 -> {
                 // Format==3 means the ranges version
                 // The number of ranges
                 int nRanges = getCard16();
@@ -320,9 +314,9 @@ public class CFFFontSubset extends CFFFont {
                 }
                 // Store the length for later use
                 fonts[Font].FDSelectLength = 1 + 2 + nRanges * 3 + 2;
-                break;
-            default:
-                break;
+            }
+            default -> {
+            }
         }
         // Save the FDSelect of the font
         fonts[Font].FDSelect = FDSelect;
@@ -1274,20 +1268,20 @@ public class CFFFontSubset extends CFFFont {
         OutputList.addLast(new UInt8Item((char) Offsize)); // offSize
         // Add the first offset according to the offsize
         switch (Offsize) {
-            case 1:
+            case 1 -> {
                 OutputList.addLast(new UInt8Item((char) First)); // first offset
-                break;
-            case 2:
+            }
+            case 2 -> {
                 OutputList.addLast(new UInt16Item((char) First)); // first offset
-                break;
-            case 3:
+            }
+            case 3 -> {
                 OutputList.addLast(new UInt24Item((char) First)); // first offset
-                break;
-            case 4:
+            }
+            case 4 -> {
                 OutputList.addLast(new UInt32Item((char) First)); // first offset
-                break;
-            default:
-                break;
+            }
+            default -> {
+            }
         }
     }
 

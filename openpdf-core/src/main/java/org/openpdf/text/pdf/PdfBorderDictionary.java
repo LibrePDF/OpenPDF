@@ -78,26 +78,19 @@ public class PdfBorderDictionary extends PdfDictionary {
     public PdfBorderDictionary(float borderWidth, int borderStyle, PdfDashPattern dashes) {
         put(PdfName.W, new PdfNumber(borderWidth));
         switch (borderStyle) {
-            case STYLE_SOLID:
-                put(PdfName.S, PdfName.S);
-                break;
-            case STYLE_DASHED:
+            case STYLE_SOLID -> put(PdfName.S, PdfName.S);
+            case STYLE_DASHED -> {
                 if (dashes != null) {
                     put(PdfName.D, dashes);
                 }
                 put(PdfName.S, PdfName.D);
-                break;
-            case STYLE_BEVELED:
-                put(PdfName.S, PdfName.B);
-                break;
-            case STYLE_INSET:
-                put(PdfName.S, PdfName.I);
-                break;
-            case STYLE_UNDERLINE:
-                put(PdfName.S, PdfName.U);
-                break;
-            default:
+            }
+            case STYLE_BEVELED -> put(PdfName.S, PdfName.B);
+            case STYLE_INSET -> put(PdfName.S, PdfName.I);
+            case STYLE_UNDERLINE -> put(PdfName.S, PdfName.U);
+            default -> {
                 throw new IllegalArgumentException(MessageLocalization.getComposedMessage("invalid.border.style"));
+            }
         }
     }
 

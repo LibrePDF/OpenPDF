@@ -307,8 +307,7 @@ public class HtmlWriter extends DocWriter {
                     writeComment("Creationdate: " + HtmlEncoder.encode(((Meta) element).getContent()));
                     return true;
                 case Element.MARKED:
-                    if (element instanceof MarkedSection) {
-                        MarkedSection ms = (MarkedSection) element;
+                    if (element instanceof MarkedSection ms) {
                         addTabs(1);
                         writeStart(HtmlTags.DIV);
                         writeMarkupAttributes(ms.getMarkupAttributes());
@@ -443,18 +442,10 @@ public class HtmlWriter extends DocWriter {
         addTabs(2);
         writeStart(HtmlTags.META);
         switch (meta.type()) {
-            case Element.HEADER:
-                writeAttribute(HtmlTags.NAME, meta.getName());
-                break;
-            case Element.SUBJECT:
-                write(HtmlTags.NAME, HtmlTags.SUBJECT);
-                break;
-            case Element.KEYWORDS:
-                write(HtmlTags.NAME, HtmlTags.KEYWORDS);
-                break;
-            case Element.AUTHOR:
-                write(HtmlTags.NAME, HtmlTags.AUTHOR);
-                break;
+            case Element.HEADER -> writeAttribute(HtmlTags.NAME, meta.getName());
+            case Element.SUBJECT -> write(HtmlTags.NAME, HtmlTags.SUBJECT);
+            case Element.KEYWORDS -> write(HtmlTags.NAME, HtmlTags.KEYWORDS);
+            case Element.AUTHOR -> write(HtmlTags.NAME, HtmlTags.AUTHOR);
         }
         write(HtmlTags.CONTENT, HtmlEncoder.encode(meta.getContent()));
         writeEnd();
@@ -666,7 +657,7 @@ public class HtmlWriter extends DocWriter {
     protected void write(Element element, int indent) throws IOException {
         Properties styleAttributes;
         switch (element.type()) {
-            case Element.MARKED: {
+            case Element.MARKED -> {
                 try {
                     add(element);
                 } catch (DocumentException e) {
@@ -674,7 +665,7 @@ public class HtmlWriter extends DocWriter {
                 }
                 return;
             }
-            case Element.CHUNK: {
+            case Element.CHUNK -> {
                 Chunk chunk = (Chunk) element;
                 // if the chunk contains an image, return the image representation
                 Image image = chunk.getImage();
@@ -729,7 +720,7 @@ public class HtmlWriter extends DocWriter {
                 }
                 return;
             }
-            case Element.PHRASE: {
+            case Element.PHRASE -> {
                 Phrase phrase = (Phrase) element;
                 styleAttributes = new Properties();
                 styleAttributes.setProperty(Markup.CSS_KEY_DISPLAY, Markup.CSS_VALUE_GRID);
@@ -754,7 +745,7 @@ public class HtmlWriter extends DocWriter {
                 currentfont.pop();
                 return;
             }
-            case Element.ANCHOR: {
+            case Element.ANCHOR -> {
                 Anchor anchor = (Anchor) element;
                 styleAttributes = new Properties();
                 styleAttributes.setProperty(Markup.CSS_KEY_DISPLAY, Markup.CSS_VALUE_GRID);
@@ -785,7 +776,7 @@ public class HtmlWriter extends DocWriter {
                 currentfont.pop();
                 return;
             }
-            case Element.PARAGRAPH: {
+            case Element.PARAGRAPH -> {
                 Paragraph paragraph = (Paragraph) element;
                 styleAttributes = new Properties();
                 styleAttributes.setProperty(Markup.CSS_KEY_DISPLAY, Markup.CSS_VALUE_GRID);
@@ -814,13 +805,12 @@ public class HtmlWriter extends DocWriter {
                 currentfont.pop();
                 return;
             }
-            case Element.SECTION:
-            case Element.CHAPTER: {
+            case Element.SECTION, Element.CHAPTER -> {
                 // part of the start tag + contents
                 writeSection((Section) element, indent);
                 return;
             }
-            case Element.LIST: {
+            case Element.LIST -> {
                 List list = (List) element;
                 // start tag
                 addTabs(indent);
@@ -844,7 +834,7 @@ public class HtmlWriter extends DocWriter {
                 }
                 return;
             }
-            case Element.LISTITEM: {
+            case Element.LISTITEM -> {
                 ListItem listItem = (ListItem) element;
                 styleAttributes = new Properties();
                 if (listItem.hasLeading()) {
@@ -868,7 +858,7 @@ public class HtmlWriter extends DocWriter {
                 currentfont.pop();
                 return;
             }
-            case Element.CELL: {
+            case Element.CELL -> {
                 Cell cell = (Cell) element;
 
                 // start tag
@@ -926,7 +916,7 @@ public class HtmlWriter extends DocWriter {
                 }
                 return;
             }
-            case Element.ROW: {
+            case Element.ROW -> {
                 Row row = (Row) element;
 
                 // start tag
@@ -946,7 +936,7 @@ public class HtmlWriter extends DocWriter {
                 writeEnd(HtmlTags.ROW);
                 return;
             }
-            case Element.TABLE: {
+            case Element.TABLE -> {
                 Table table;
                 try {
                     table = (Table) element;
@@ -998,19 +988,16 @@ public class HtmlWriter extends DocWriter {
                 writeEnd(HtmlTags.TABLE);
                 return;
             }
-            case Element.PTABLE: {
+            case Element.PTABLE -> {
                 writePdfPTable((PdfPTable) element, indent);
                 return;
             }
-            case Element.ANNOTATION: {
+            case Element.ANNOTATION -> {
                 Annotation annotation = (Annotation) element;
                 writeComment(annotation.title() + ": " + annotation.content());
                 return;
             }
-            case Element.IMGRAW:
-            case Element.JPEG:
-            case Element.JPEG2000:
-            case Element.IMGTEMPLATE: {
+            case Element.IMGRAW, Element.JPEG, Element.JPEG2000, Element.IMGTEMPLATE -> {
                 Image image = (Image) element;
                 String path = imageSource(image);
                 if (path == null) {
@@ -1038,7 +1025,8 @@ public class HtmlWriter extends DocWriter {
                 return;
             }
 
-            default:
+            default -> {
+            }
         }
     }
 
@@ -1276,16 +1264,12 @@ public class HtmlWriter extends DocWriter {
             }
             if (fontstyle != Font.UNDEFINED && fontstyle != Font.NORMAL) {
                 switch (fontstyle & Font.BOLDITALIC) {
-                    case Font.BOLD:
-                        writeCssProperty(Markup.CSS_KEY_FONTWEIGHT, Markup.CSS_VALUE_BOLD);
-                        break;
-                    case Font.ITALIC:
-                        writeCssProperty(Markup.CSS_KEY_FONTSTYLE, Markup.CSS_VALUE_ITALIC);
-                        break;
-                    case Font.BOLDITALIC:
+                    case Font.BOLD -> writeCssProperty(Markup.CSS_KEY_FONTWEIGHT, Markup.CSS_VALUE_BOLD);
+                    case Font.ITALIC -> writeCssProperty(Markup.CSS_KEY_FONTSTYLE, Markup.CSS_VALUE_ITALIC);
+                    case Font.BOLDITALIC -> {
                         writeCssProperty(Markup.CSS_KEY_FONTWEIGHT, Markup.CSS_VALUE_BOLD);
                         writeCssProperty(Markup.CSS_KEY_FONTSTYLE, Markup.CSS_VALUE_ITALIC);
-                        break;
+                    }
                 }
 
                 // a property can only be given once, so both decorations go into one value

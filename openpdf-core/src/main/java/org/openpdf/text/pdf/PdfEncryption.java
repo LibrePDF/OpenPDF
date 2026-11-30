@@ -318,13 +318,13 @@ public class PdfEncryption {
         embeddedFilesOnly = (mode & PdfWriter.EMBEDDED_FILES_ONLY) == PdfWriter.EMBEDDED_FILES_ONLY;
         mode &= PdfWriter.ENCRYPTION_MASK;
         switch (mode) {
-            case PdfWriter.STANDARD_ENCRYPTION_40:
+            case PdfWriter.STANDARD_ENCRYPTION_40 -> {
                 encryptMetadata = true;
                 embeddedFilesOnly = false;
                 keyLength = 40;
                 revision = STANDARD_ENCRYPTION_40;
-                break;
-            case PdfWriter.STANDARD_ENCRYPTION_128:
+            }
+            case PdfWriter.STANDARD_ENCRYPTION_128 -> {
                 embeddedFilesOnly = false;
                 if (kl > 0) {
                     keyLength = kl;
@@ -332,18 +332,19 @@ public class PdfEncryption {
                     keyLength = 128;
                 }
                 revision = STANDARD_ENCRYPTION_128;
-                break;
-            case PdfWriter.ENCRYPTION_AES_128:
+            }
+            case PdfWriter.ENCRYPTION_AES_128 -> {
                 keyLength = 128;
                 revision = AES_128;
-                break;
-            case PdfWriter.ENCRYPTION_AES_256_V3:
+            }
+            case PdfWriter.ENCRYPTION_AES_256_V3 -> {
                 keyLength = 256;
                 keySize = 32;
                 revision = AES_256_V3;
-                break;
-            default:
+            }
+            default -> {
                 throw new IllegalArgumentException(MessageLocalization.getComposedMessage("no.valid.encryption.mode"));
+            }
         }
     }
 
@@ -948,15 +949,9 @@ public class PdfEncryption {
             lastEByte = e[e.length - 1] & 0xFF;
 
             switch (new BigInteger(1, Arrays.copyOf(e, 16)).remainder(BigInteger.valueOf(3)).intValue()) {
-                case 0:
-                    k = sha256.digest(e);
-                    break;
-                case 1:
-                    k = sha384.digest(e);
-                    break;
-                case 2:
-                    k = sha512.digest(e);
-                    break;
+                case 0 -> k = sha256.digest(e);
+                case 1 -> k = sha384.digest(e);
+                case 2 -> k = sha512.digest(e);
             }
         }
 

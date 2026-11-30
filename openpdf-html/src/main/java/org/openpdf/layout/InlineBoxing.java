@@ -79,8 +79,8 @@ public class InlineBoxing {
 
         Map<InlineBox, InlineLayoutBox> iBMap = new HashMap<>();
 
-        if (box instanceof AnonymousBlockBox) {
-            openInlineBoxes = ((AnonymousBlockBox) box).getOpenInlineBoxes();
+        if (box instanceof AnonymousBlockBox anonymousBlockBox) {
+            openInlineBoxes = anonymousBlockBox.getOpenInlineBoxes();
             if (openInlineBoxes != null) {
                 openInlineBoxes = new ArrayList<>(openInlineBoxes);
                 currentIB = addOpenInlineBoxes(
@@ -418,8 +418,8 @@ public class InlineBoxing {
 
         InlineLayoutBox currentIB = null;
 
-        if (current instanceof InlineLayoutBox) {
-            currentIB = (InlineLayoutBox) current;
+        if (current instanceof InlineLayoutBox inlineLayoutBox) {
+            currentIB = inlineLayoutBox;
             x += currentIB.getLeftMarginBorderPadding(c);
         }
 
@@ -549,8 +549,8 @@ public class InlineBoxing {
         for (int i = 0; i < current.getChildCount(); i++) {
             Box child = current.getChild(i);
             child.setY(child.getY() + ty);
-            if (child instanceof InlineLayoutBox) {
-                moveInlineContents((InlineLayoutBox) child, ty);
+            if (child instanceof InlineLayoutBox inlineLayoutBox) {
+                moveInlineContents(inlineLayoutBox, ty);
             }
         }
     }
@@ -561,8 +561,8 @@ public class InlineBoxing {
             if (obj instanceof Box) {
                 ((Box) obj).setY(((Box) obj).getY() + ty);
 
-                if (obj instanceof InlineLayoutBox) {
-                    moveInlineContents((InlineLayoutBox) obj, ty);
+                if (obj instanceof InlineLayoutBox inlineLayoutBox) {
+                    moveInlineContents(inlineLayoutBox, ty);
                 }
             }
         }

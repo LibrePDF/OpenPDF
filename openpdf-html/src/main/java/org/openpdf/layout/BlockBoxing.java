@@ -205,8 +205,8 @@ public class BlockBoxing {
 
     private static LineBox getFirstLine(Box box) {
         for (Box child = box; child.getChildCount() > 0; child = child.getChild(0)) {
-            if (child instanceof LineBox) {
-                return (LineBox) child;
+            if (child instanceof LineBox lineBox) {
+                return lineBox;
             }
         }
         return null;
