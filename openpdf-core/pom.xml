@@ -19,12 +19,6 @@
 
   <dependencies>
     <dependency>
-      <groupId>com.ibm.icu</groupId>
-      <artifactId>icu4j</artifactId>
-      <version>79.1</version>
-      <optional>true</optional>
-    </dependency>
-    <dependency>
       <groupId>org.bouncycastle</groupId>
       <artifactId>bcprov-jdk18on</artifactId>
       <optional>true</optional>
