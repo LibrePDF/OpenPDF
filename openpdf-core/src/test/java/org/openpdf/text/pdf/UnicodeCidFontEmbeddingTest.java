@@ -253,7 +253,7 @@ class UnicodeCidFontEmbeddingTest {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         Document document = new Document();
         document.setGlyphSubstitutionEnabled(false);
-        PdfWriter writer = PdfWriter.getInstance(document, out);
+        PdfWriter.getInstance(document, out);
         document.open();
         BaseFont font = BaseFont.createFont(LIBERATION_TTF, BaseFont.IDENTITY_H, BaseFont.EMBEDDED);
         font.setSubset(false);
@@ -341,6 +341,59 @@ class UnicodeCidFontEmbeddingTest {
         }
     }
 
+    /**
+     * Issue #1647 scenario 7 with an astral character: the GlyphVector of a character outside
+     * the BMP keeps the glyph index as CID, because the code point does not fit. The identity
+     * entry of the CIDToGIDMap must render it, and the ToUnicode map must map the CID back to
+     * the astral character, also when a BMP character was already shown with a Unicode CID.
+     */
+    @Test
+    void showTextStringAndGlyphVectorWithAstralCharacterBothExtractBack() throws Exception {
+        TrueTypeTableReader hei = TrueTypeTableReader.fromFile(HEI_IVS_TTF);
+        int astral = 0x20546;
+        int glyph = hei.glyphOf(astral);
+        assertThat(glyph).as("the font maps the astral code point").isPositive();
+        String astralText = new String(Character.toChars(astral));
+        GlyphVector glyphs = glyphVectorOf(HEI_IVS_TTF, astralText);
+        // AWT lays out one glyph per char of the surrogate pair: the mapped glyph and the
+        // non-glyph marker 0xFFFF, which the show path skips
+        assertThat(glyphs.getNumGlyphs()).as("one glyph per char of the surrogate pair").isEqualTo(2);
+        assertThat(glyphs.getGlyphCode(0)).as("AWT maps the astral character to the font's glyph")
+                .isEqualTo(glyph);
+        assertThat(glyphs.getGlyphCode(1)).isEqualTo(0xFFFF);
+        String plain = new String(Character.toChars(0x36C7));
+
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        Document document = new Document();
+        document.setGlyphSubstitutionEnabled(false);
+        PdfWriter writer = PdfWriter.getInstance(document, out);
+        document.open();
+        PdfContentByte cb = writer.getDirectContent();
+        BaseFont font = BaseFont.createFont(HEI_IVS_TTF, BaseFont.IDENTITY_H, BaseFont.EMBEDDED);
+        font.setSubset(false);
+        cb.beginText();
+        cb.setFontAndSize(font, 14);
+        cb.setTextMatrix(50, 750);
+        cb.showText(plain);
+        cb.setTextMatrix(50, 700);
+        cb.showText(glyphs);
+        cb.endText();
+        document.close();
+
+        try (PdfReader reader = new PdfReader(out.toByteArray())) {
+            EmbeddedType0Font type0 = EmbeddedType0Font.ofSinglePageFont(reader);
+            List<byte[]> shown = EmbeddedType0Font.shownStrings(pageContent(reader));
+            assertThat(shown).hasSize(2);
+            assertShownItems(type0, shown.get(0), plainItems(plain, hei), hei);
+            assertThat(type0.decode(shown.get(0))).as("the showText(String) part").isEqualTo(plain);
+            List<ShownItem> astralItems = List.of(new ShownItem(glyph, glyph, astralText,
+                    hei.advanceWidthPerMille(glyph)));
+            assertShownItems(type0, shown.get(1), astralItems, hei);
+            assertThat(type0.decode(shown.get(1))).as("the showText(GlyphVector) part")
+                    .isEqualTo(astralText);
+        }
+    }
+
     // ------------------------------------------------------------------
     // helpers: PDF construction
     // ------------------------------------------------------------------
@@ -380,7 +433,12 @@ class UnicodeCidFontEmbeddingTest {
     }
 
     private static GlyphVector glyphVectorOf(String text) throws IOException, java.awt.FontFormatException {
-        java.awt.Font awtFont = java.awt.Font.createFont(java.awt.Font.TRUETYPE_FONT, new java.io.File(LIBERATION_TTF))
+        return glyphVectorOf(LIBERATION_TTF, text);
+    }
+
+    private static GlyphVector glyphVectorOf(String fontPath, String text)
+            throws IOException, java.awt.FontFormatException {
+        java.awt.Font awtFont = java.awt.Font.createFont(java.awt.Font.TRUETYPE_FONT, new java.io.File(fontPath))
                 .deriveFont(14f);
         return awtFont.createGlyphVector(new FontRenderContext(new AffineTransform(), false, false), text);
     }

@@ -57,8 +57,10 @@ import java.io.UnsupportedEncodingException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Each font in the document will have an instance of this class where the characters used will be represented.
@@ -124,6 +126,12 @@ class FontDetails {
      * Contain glyphs that used but missing in Cmap. the value is int[]{glyph, Unicode code}
      */
     private Map<Integer, int[]> fillerCmap;
+    /**
+     * The glyphs that were emitted with their glyph index as CID: astral characters, variation
+     * sequences and glyphs without a Unicode mapping. The font needs identity entries in its
+     * CIDToGIDMap for them.
+     */
+    private final Set<Integer> glyphCodeCids = new HashSet<>();
 
 
     /**
@@ -309,6 +317,7 @@ class FontDetails {
             IVSResult ivsResult = tryProcessIVS(text, k + charCount, baseCp);
             if (ivsResult.found) {
                 glyph[i++] = ivsResult.glyphCode;
+                glyphCodeCids.add(ivsResult.glyphCode);
                 k += charCount + ivsResult.vsCharCount;
                 continue;
             }
@@ -322,6 +331,7 @@ class FontDetails {
                     unicodeCidsEmitted = true;
                 } else {
                     glyph[i++] = m0;
+                    glyphCodeCids.add(m0);
                 }
             }
 
@@ -428,8 +438,9 @@ class FontDetails {
 
     /**
      * Converts glyph codes to bytes while the font is in unicode CID mode. Glyphs with a Unicode
-     * mapping emit their code point as CID; unmapped glyphs keep the glyph code as CID, which the
-     * identity entries of the CIDToGIDMap stream cover.
+     * mapping emit their code point as CID; astral characters and glyphs without a Unicode
+     * mapping keep the glyph code as CID, which the identity entries of the CIDToGIDMap stream
+     * cover.
      *
      * @param glyphCodes       list of glyph codes
      * @param abortOnNonGlyphs if <CODE>true</CODE>, an AWT non-glyph code aborts with an empty
@@ -456,7 +467,8 @@ class FontDetails {
             } else if (known != null) {
                 charCode = null;
             } else {
-                charCode = ttu.getCharacterCode(glyphCode);
+                Integer mapped = ttu.getCharacterCode(glyphCode);
+                charCode = mapped != null ? mapped : unicodeOfFillerGlyph(glyphCode);
             }
             if (charCode != null && charCode <= 0xFFFF) {
                 cids[i++] = charCode;
@@ -464,10 +476,24 @@ class FontDetails {
                         key -> new int[]{glyphCode, ttu.getGlyphWidth(glyphCode), charCode});
             } else {
                 cids[i++] = glyphCode;
-                longTag.computeIfAbsent(glyphCode, key -> new int[]{glyphCode, ttu.getGlyphWidth(glyphCode)});
+                glyphCodeCids.add(glyphCode);
+                if (charCode != null) {
+                    // keep the code point of the astral character, so the ToUnicode map can
+                    // map the glyph-code CID back to it
+                    longTag.computeIfAbsent(glyphCode,
+                            key -> new int[]{glyphCode, ttu.getGlyphWidth(glyphCode), charCode});
+                } else {
+                    longTag.computeIfAbsent(glyphCode,
+                            key -> new int[]{glyphCode, ttu.getGlyphWidth(glyphCode)});
+                }
             }
         }
         return getCJKEncodingBytes(cids, i);
+    }
+
+    private Integer unicodeOfFillerGlyph(int glyphCode) {
+        int[] row = fillerCmap.get(glyphCode);
+        return row != null ? row[1] : null;
     }
 
     byte[] convertToBytes(GlyphVector glyphVector, int beginIndex, int endIndex) {
@@ -545,7 +571,8 @@ class FontDetails {
                     break;
                 case BaseFont.FONT_TYPE_TTUNI:
                     baseFont.writeFont(writer, indirectReference,
-                            new Object[]{longTag, subset, getFillerCmap(), glyphCodeCidsUsed, unicodeCidsEmitted});
+                            new Object[]{longTag, subset, getFillerCmap(), glyphCodeCidsUsed,
+                                    unicodeCidsEmitted, glyphCodeCids});
                     break;
             }
         } catch (Exception e) {
