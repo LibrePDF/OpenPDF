@@ -233,7 +233,7 @@ public class FontFactoryImp implements FontProvider {
         } catch (DocumentException de) {
             // this shouldn't happen
             throw new ExceptionConverter(de);
-        } catch (IOException | NullPointerException ioe) {
+        } catch (IOException | NullPointerException _) {
             // the font is registered as a true type font, but the path was wrong
             // or null was entered as fontname and/or encoding
             return new Font(Font.UNDEFINED, size, style, color);
@@ -268,7 +268,7 @@ public class FontFactoryImp implements FontProvider {
         }
         try {
             return new Font(BaseFont.createFont(path, encoding, embedded, true, null, null), size, style, color);
-        } catch (DocumentException | IOException e) {
+        } catch (DocumentException | IOException _) {
             return new Font(Font.UNDEFINED, size, style, color);
         }
     }

@@ -188,7 +188,7 @@ public class Versions
                         try {
                             return df.parse(dummy.split(" ")[2] + " "
                                     + dummy.split(" ")[3]);
-                        } catch (ParseException ex) {
+                        } catch (ParseException _) {
                             return null;
                         }
                     case 3:

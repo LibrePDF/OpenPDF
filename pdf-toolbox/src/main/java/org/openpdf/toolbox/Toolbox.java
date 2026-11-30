@@ -130,7 +130,7 @@ public class Toolbox extends JFrame implements ActionListener {
         try {
             setIconImage(new ImageIcon(Toolbox.class.getResource(
                     "1t3xt.gif")).getImage());
-        } catch (Exception err) {
+        } catch (Exception _) {
             System.err.println("Problem loading icon image.");
         }
         Console c;
@@ -296,7 +296,7 @@ public class Toolbox extends JFrame implements ActionListener {
                     toolmap.put(item.getText(), tool);
                     current.add(item);
                 }
-            } catch (ClassNotFoundException e) {
+            } catch (ClassNotFoundException _) {
                 System.err.println("Plugin " + name
                         + " was not found in your CLASSPATH.");
             }
@@ -351,7 +351,7 @@ public class Toolbox extends JFrame implements ActionListener {
             try {
                 Executable
                         .launchBrowser("http://itexttoolbox.sourceforge.net/");
-            } catch (IOException ioe) {
+            } catch (IOException _) {
                 JOptionPane
                         .showMessageDialog(
                                 this,

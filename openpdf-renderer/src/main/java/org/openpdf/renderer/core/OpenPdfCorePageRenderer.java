@@ -652,7 +652,7 @@ final class OpenPdfCorePageRenderer {
         private static int parseIntSafe(String s) {
             try {
                 return Integer.parseInt(s);
-            } catch (NumberFormatException e) {
+            } catch (NumberFormatException _) {
                 return 0;
             }
         }
@@ -1188,7 +1188,7 @@ final class OpenPdfCorePageRenderer {
             }
             g2.setPaint(pattern.paint());
             g2.fill(inPatternSpace);
-        } catch (NoninvertibleTransformException e) {
+        } catch (NoninvertibleTransformException _) {
             LOG.log(Level.FINE, "Skipping a pattern whose matrix cannot be inverted");
         } finally {
             g2.setComposite(savedComposite);
@@ -2661,7 +2661,7 @@ final class OpenPdfCorePageRenderer {
             page.fonts.put(indirect.getNumber(), font);
             fontCache.put(name, font);
             return font;
-        } catch (RuntimeException ignored) {
+        } catch (RuntimeException _) {
             page.fonts.put(indirect.getNumber(), null);
             return null;
         }

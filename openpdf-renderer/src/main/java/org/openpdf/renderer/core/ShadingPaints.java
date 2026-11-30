@@ -75,7 +75,7 @@ final class ShadingPaints {
     static Paint paintFor(PdfDictionary shading) {
         try {
             return create(shading);
-        } catch (RuntimeException e) {
+        } catch (RuntimeException _) {
             // values that Java2D does not accept, such as coordinates that are not numbers
             return null;
         }

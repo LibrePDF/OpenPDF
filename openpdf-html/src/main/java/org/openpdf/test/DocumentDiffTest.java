@@ -68,7 +68,7 @@ public class DocumentDiffTest {
         String din;
         try {
             din = file_to_string(diff);
-        } catch (FileNotFoundException ex) {
+        } catch (FileNotFoundException _) {
             XRLog.log("unittests", Level.WARNING, "diff file missing");
             return false;
         }

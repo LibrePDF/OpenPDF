@@ -96,7 +96,7 @@ public class AESCipher {
         int n;
         try {
             n = bp.doFinal(outp, 0);
-        } catch (Exception ex) {
+        } catch (Exception _) {
             return outp;
         }
         if (n != outp.length) {

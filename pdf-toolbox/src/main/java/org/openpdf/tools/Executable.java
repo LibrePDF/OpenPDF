@@ -107,7 +107,7 @@ public class Executable {
             if (process != null && waitForTermination) {
                 process.waitFor();
             }
-        } catch (InterruptedException ignored) {
+        } catch (InterruptedException _) {
             Thread.currentThread().interrupt();
         }
         return process;
@@ -297,10 +297,10 @@ public class Executable {
                     Runtime.getRuntime().exec(new String[]{browser, url});
                 }
             }
-        } catch (InterruptedException e) {
+        } catch (InterruptedException _) {
             Thread.currentThread().interrupt();
             throw new IOException(MessageLocalization.getComposedMessage("error.attempting.to.launch.web.browser"));
-        } catch (Exception e) {
+        } catch (Exception _) {
             throw new IOException(MessageLocalization.getComposedMessage("error.attempting.to.launch.web.browser"));
         }
     }

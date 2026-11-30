@@ -560,7 +560,7 @@ public class MetaDo {
                     String s;
                     try {
                         s = new String(text, 0, k, "Cp1252");
-                    } catch (UnsupportedEncodingException e) {
+                    } catch (UnsupportedEncodingException _) {
                         s = new String(text, 0, k);
                     }
                     outputText(x, y, flag, x1, y1, x2, y2, s);
@@ -579,7 +579,7 @@ public class MetaDo {
                     String s;
                     try {
                         s = new String(text, 0, k, "Cp1252");
-                    } catch (UnsupportedEncodingException e) {
+                    } catch (UnsupportedEncodingException _) {
                         s = new String(text, 0, k);
                     }
                     count = (count + 1) & 0xfffe;
@@ -626,7 +626,7 @@ public class MetaDo {
     private int readRecordSize() throws IOException {
         try {
             return in.readInt();
-        } catch (EOFException e) {
+        } catch (EOFException _) {
             return 0;
         }
     }

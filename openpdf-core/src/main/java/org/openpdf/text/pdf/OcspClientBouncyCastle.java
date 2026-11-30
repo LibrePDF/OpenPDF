@@ -366,7 +366,7 @@ public class OcspClientBouncyCastle implements OcspClient {
             responder.checkValidity();
             List<String> usage = responder.getExtendedKeyUsage();
             return usage != null && usage.contains(OCSP_SIGNING);
-        } catch (GeneralSecurityException e) {
+        } catch (GeneralSecurityException _) {
             return false;
         }
     }

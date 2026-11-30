@@ -623,7 +623,7 @@ public class PdfReader implements PdfViewerPreferences, Closeable {
                     return fout.toByteArray();
                 }
                 dataStream.readFully(curr, 0, bytesPerRow);
-            } catch (Exception e) {
+            } catch (Exception _) {
                 return fout.toByteArray();
             }
 
@@ -775,7 +775,7 @@ public class PdfReader implements PdfViewerPreferences, Closeable {
             }
             out.close();
             return out.toByteArray();
-        } catch (Exception e) {
+        } catch (Exception _) {
             if (strict) {
                 return null;
             }
@@ -1231,7 +1231,7 @@ public class PdfReader implements PdfViewerPreferences, Closeable {
                 try {
                     acroForm = new PRAcroForm(this);
                     acroForm.readAcroForm((PdfDictionary) getPdfObject(form));
-                } catch (Exception e) {
+                } catch (Exception _) {
                     acroForm = null;
                 }
             }
@@ -1952,7 +1952,7 @@ public class PdfReader implements PdfViewerPreferences, Closeable {
             if (obj.isStream()) {
                 checkPRStreamLength((PRStream) obj);
             }
-        } catch (Exception e) {
+        } catch (Exception _) {
             obj = null;
         }
         if (xref[k2 + 1] > 0) {
@@ -2053,7 +2053,7 @@ public class PdfReader implements PdfViewerPreferences, Closeable {
                 if (obj.isStream()) {
                     streams.add(obj);
                 }
-            } catch (Exception e) {
+            } catch (Exception _) {
                 obj = null;
             }
             xrefObj.set(k / 2, obj);
@@ -2608,7 +2608,7 @@ public class PdfReader implements PdfViewerPreferences, Closeable {
                     } else {
                         tokens.seek(pos);
                     }
-                } catch (Exception e) {
+                } catch (Exception _) {
                     tokens.seek(pos);
                 }
             } else if (line[0] >= '0' && line[0] <= '9') {

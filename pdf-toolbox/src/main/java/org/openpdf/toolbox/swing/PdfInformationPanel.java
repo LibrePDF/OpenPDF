@@ -148,7 +148,7 @@ public class PdfInformationPanel extends JPanel implements PropertyChangeListene
                 }
                 sb.append("</html>");
                 label.setText(sb.toString());
-            } catch (IOException ex) {
+            } catch (IOException _) {
                 label.setText("");
             }
         }

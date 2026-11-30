@@ -125,7 +125,7 @@ public class MetaFont extends MetaObject {
         }
         try {
             faceName = new String(name, 0, k, "Cp1252");
-        } catch (UnsupportedEncodingException e) {
+        } catch (UnsupportedEncodingException _) {
             faceName = new String(name, 0, k);
         }
         faceName = faceName.toLowerCase(Locale.ROOT);

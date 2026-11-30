@@ -252,7 +252,7 @@ public class Section extends ArrayList<Element> implements TextElementArray, Lar
                 listener.add(element);
             }
             return true;
-        } catch (DocumentException de) {
+        } catch (DocumentException _) {
             return false;
         }
     }

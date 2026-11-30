@@ -200,10 +200,10 @@ public class FSCatalog {
                     "http://xml.org/sax/features/validation".substring("http://xml.org/sax/features/validation".lastIndexOf('/')) +
                     " set to " +
                     xmlReader.getFeature("http://xml.org/sax/features/validation"));
-        } catch (SAXNotSupportedException ex) {
+        } catch (SAXNotSupportedException _) {
             XRLog.xmlEntities(Level.WARNING,
                     "SAX feature not supported on this XMLReader: " + "http://xml.org/sax/features/validation");
-        } catch (SAXNotRecognizedException ex) {
+        } catch (SAXNotRecognizedException _) {
             XRLog.xmlEntities(Level.WARNING,
                     "SAX feature not recognized on this XMLReader: " +
                             "http://xml.org/sax/features/validation" + ". Feature may be properly named, but not recognized by this parser.");

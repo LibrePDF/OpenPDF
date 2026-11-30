@@ -347,7 +347,7 @@ public class PdfAction extends PdfDictionary {
                 PdfStream stream = new PdfStream(b);
                 stream.flateCompress(writer.getCompressionLevel());
                 js.put(PdfName.JS, writer.addToBody(stream).getIndirectReference());
-            } catch (Exception e) {
+            } catch (Exception _) {
                 js.put(PdfName.JS, new PdfString(code));
             }
         }

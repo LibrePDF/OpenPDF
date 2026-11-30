@@ -575,7 +575,7 @@ public class Markup {
         String colorName = color.toLowerCase(Locale.ROOT).trim();
         try {
             return WebColors.getRGBColor(colorName);
-        } catch (IllegalArgumentException iae) {
+        } catch (IllegalArgumentException _) {
             return null;
         }
     }

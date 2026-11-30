@@ -106,7 +106,7 @@ public class MarkedObject implements Element {
     public boolean process(ElementListener listener) {
         try {
             return listener.add(element);
-        } catch (DocumentException de) {
+        } catch (DocumentException _) {
             return false;
         }
     }

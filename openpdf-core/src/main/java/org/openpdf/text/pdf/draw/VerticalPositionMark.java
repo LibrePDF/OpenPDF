@@ -108,7 +108,7 @@ public class VerticalPositionMark implements DrawInterface, Element {
     public boolean process(ElementListener listener) {
         try {
             return listener.add(this);
-        } catch (DocumentException e) {
+        } catch (DocumentException _) {
             return false;
         }
     }

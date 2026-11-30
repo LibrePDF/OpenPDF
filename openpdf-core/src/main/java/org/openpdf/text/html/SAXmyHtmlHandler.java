@@ -286,7 +286,7 @@ public class SAXmyHtmlHandler extends SAXiTextHandler<HtmlPeer> {
     private static boolean isNumber(String value) {
         try {
             return !Float.isNaN(Float.parseFloat(value.trim()));
-        } catch (NumberFormatException e) {
+        } catch (NumberFormatException _) {
             return false;
         }
     }

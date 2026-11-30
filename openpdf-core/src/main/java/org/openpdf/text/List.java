@@ -276,7 +276,7 @@ public class List implements TextElementArray {
                 listener.add((Element) o);
             }
             return true;
-        } catch (DocumentException de) {
+        } catch (DocumentException _) {
             return false;
         }
     }

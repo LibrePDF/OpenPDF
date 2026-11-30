@@ -206,7 +206,7 @@ public class Anchor extends Phrase {
                 listener.add(chunk);
             }
             return true;
-        } catch (DocumentException de) {
+        } catch (DocumentException _) {
             return false;
         }
     }
@@ -295,7 +295,7 @@ public class Anchor extends Phrase {
     public URL getUrl() {
         try {
             return new URL(reference);
-        } catch (MalformedURLException mue) {
+        } catch (MalformedURLException _) {
             return null;
         }
     }

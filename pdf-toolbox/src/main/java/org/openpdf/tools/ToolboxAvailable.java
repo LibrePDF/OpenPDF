@@ -66,7 +66,7 @@ public class ToolboxAvailable {
         } else {
             try {
                 Toolbox.main(args);
-            } catch (Exception e) {
+            } catch (Exception _) {
                 JOptionPane.showMessageDialog(null,
                         "You need the iText-toolbox.jar with class org.openpdf.toolbox.Toolbox to use the iText Toolbox.",
                         Document.getVersion() + " Toolbox error",

@@ -313,7 +313,7 @@ public class ElementFactory {
             } else {
                 cell.setHorizontalAlignment(HorizontalAlignment.UNDEFINED);
             }
-        } catch (IllegalArgumentException exc) {
+        } catch (IllegalArgumentException _) {
             cell.setHorizontalAlignment(HorizontalAlignment.UNDEFINED);
         }
         try {
@@ -324,7 +324,7 @@ public class ElementFactory {
             } else {
                 cell.setVerticalAlignment(VerticalAlignment.UNDEFINED);
             }
-        } catch (IllegalArgumentException exc) {
+        } catch (IllegalArgumentException _) {
             cell.setVerticalAlignment(VerticalAlignment.UNDEFINED);
         }
 
@@ -382,7 +382,7 @@ public class ElementFactory {
                 value = attributes.getProperty(ElementTags.COLUMNS);
                 try {
                     table = new Table(Integer.parseInt(value));
-                } catch (Exception e) {
+                } catch (Exception _) {
                     table = new Table(1);
                 }
             }
@@ -400,7 +400,7 @@ public class ElementFactory {
                 try {
                     final HorizontalAlignment horizontalAlignment = HorizontalAlignment.valueOf(value);
                     table.setHorizontalAlignment(horizontalAlignment);
-                } catch (IllegalArgumentException exc) {
+                } catch (IllegalArgumentException _) {
                     table.setHorizontalAlignment(HorizontalAlignment.UNDEFINED);
                 }
             }

@@ -383,7 +383,7 @@ public class SimpleTable extends Rectangle implements PdfPTableEvent, TextElemen
         try {
             addElement((SimpleCell) o);
             return true;
-        } catch (ClassCastException e) {
+        } catch (ClassCastException _) {
             return false;
         } catch (BadElementException e) {
             throw new ExceptionConverter(e);

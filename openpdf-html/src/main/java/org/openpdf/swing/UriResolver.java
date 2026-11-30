@@ -28,7 +28,7 @@ public class UriResolver {
             try {
                 URL result = new URL(uri);
                 setBaseUri(result.toExternalForm());
-            } catch (MalformedURLException e) {
+            } catch (MalformedURLException _) {
                 try {
                     setBaseUri(new File(".").toURI().toURL().toExternalForm());
                 } catch (MalformedURLException e1) {
@@ -39,7 +39,7 @@ public class UriResolver {
         // test if the URI is valid; if not, try to assign the base url as its parent
         try {
             return new URL(uri).toString();
-        } catch (MalformedURLException e) {
+        } catch (MalformedURLException _) {
             XRLog.load(Level.FINE, "Could not read " + uri + " as a URL; may be relative. Testing using parent URL " + _baseUri);
             try {
                 URL result = new URL(new URL(_baseUri), uri);

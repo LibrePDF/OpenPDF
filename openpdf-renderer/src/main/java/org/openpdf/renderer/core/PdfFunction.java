@@ -87,7 +87,7 @@ abstract class PdfFunction {
     static PdfFunction of(PdfObject object) {
         try {
             return read(object, 0, new int[]{MAX_FUNCTIONS_READ});
-        } catch (IOException | RuntimeException e) {
+        } catch (IOException | RuntimeException _) {
             return null;
         }
     }

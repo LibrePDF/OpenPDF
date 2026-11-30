@@ -239,7 +239,7 @@ public class Cell extends TableRectangle implements TextElementArray, WithHorizo
     public boolean process(ElementListener listener) {
         try {
             return listener.add(this);
-        } catch (DocumentException de) {
+        } catch (DocumentException _) {
             return false;
         }
     }
@@ -725,7 +725,7 @@ public class Cell extends TableRectangle implements TextElementArray, WithHorizo
         try {
             this.addElement(o);
             return true;
-        } catch (ClassCastException cce) {
+        } catch (ClassCastException _) {
             throw new ClassCastException(MessageLocalization.getComposedMessage(
                     "you.can.only.add.objects.that.implement.the.element.interface"));
         } catch (BadElementException bee) {

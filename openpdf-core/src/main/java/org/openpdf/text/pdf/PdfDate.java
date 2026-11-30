@@ -237,7 +237,7 @@ public class PdfDate extends PdfString {
                 idx += DATE_SPACE[k + 1];
             }
             return calendar;
-        } catch (Exception e) {
+        } catch (Exception _) {
             return null;
         }
     }

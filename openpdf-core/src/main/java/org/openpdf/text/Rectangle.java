@@ -287,7 +287,7 @@ public class Rectangle implements Element {
     public boolean process(ElementListener listener) {
         try {
             return listener.add(this);
-        } catch (DocumentException de) {
+        } catch (DocumentException _) {
             return false;
         }
     }

@@ -425,7 +425,7 @@ public class NaiveUserAgent implements UserAgentCallback, DocumentListener {
                         // protocol. If so, just use that instead vs. relying
                         // on the implementation below.
                         return result.toURL().toString();
-                    } catch (MalformedURLException e) {
+                    } catch (MalformedURLException _) {
                         URL resource = Thread.currentThread().getContextClassLoader().getResource(uri.substring("classpath".length() + 1));
                         if (resource != null) {
                             return resource.toString();

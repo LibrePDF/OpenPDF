@@ -3005,7 +3005,7 @@ public class PdfWriter extends DocWriter implements
         PdfIndirectObject ref;
         try {
             ref = addToBody(stream);
-        } catch (IOException e) {
+        } catch (IOException _) {
             return null;
         }
         JBIG2Globals.put(stream, ref.getIndirectReference());

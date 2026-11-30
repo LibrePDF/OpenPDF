@@ -306,7 +306,7 @@ public final class ValueConstants {
                     try {
                         parseFloat(value);
                         return CSSPrimitiveValue.CSS_NUMBER;
-                    } catch (NumberFormatException ex) {
+                    } catch (NumberFormatException _) {
                         return CSSPrimitiveValue.CSS_STRING;
                     }
                 } else {

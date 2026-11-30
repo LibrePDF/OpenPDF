@@ -147,7 +147,7 @@ public class TextFormField extends AbstractFormField {
     } else {
       try {
         return Integer.parseInt(sSize.trim());
-      } catch (NumberFormatException e) {
+      } catch (NumberFormatException _) {
         return DEFAULT_SIZE;
       }
     }
@@ -160,7 +160,7 @@ public class TextFormField extends AbstractFormField {
     } else {
       try {
         return Integer.parseInt(sMaxLen.trim());
-      } catch (NumberFormatException e) {
+      } catch (NumberFormatException _) {
         return 0;
       }
     }

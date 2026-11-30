@@ -224,7 +224,7 @@ public class SAXiTextHandler<T extends XmlPeer> extends DefaultHandler {
             TextElementArray current;
             try {
                 current = (TextElementArray) stack.pop();
-            } catch (EmptyStackException ese) {
+            } catch (EmptyStackException _) {
                 if (bf == null) {
                     current = new Paragraph("", new Font());
                 } else {
@@ -339,7 +339,7 @@ public class SAXiTextHandler<T extends XmlPeer> extends DefaultHandler {
                 try {
                     addImage(img);
                     return;
-                } catch (EmptyStackException ese) {
+                } catch (EmptyStackException _) {
                     // if there is no element on the stack, the Image is added
                     // to the document
                     try {
@@ -363,11 +363,11 @@ public class SAXiTextHandler<T extends XmlPeer> extends DefaultHandler {
                     current = (TextElementArray) stack.pop();
                     try {
                         current.add(annotation);
-                    } catch (Exception e) {
+                    } catch (Exception _) {
                         document.add(annotation);
                     }
                     stack.push(current);
-                } catch (EmptyStackException ese) {
+                } catch (EmptyStackException _) {
                     document.add(annotation);
                 }
                 return;
@@ -383,7 +383,7 @@ public class SAXiTextHandler<T extends XmlPeer> extends DefaultHandler {
                 current = (TextElementArray) stack.pop();
                 current.add(Chunk.NEWLINE);
                 stack.push(current);
-            } catch (EmptyStackException ese) {
+            } catch (EmptyStackException _) {
                 if (currentChunk == null) {
                     try {
                         document.add(Chunk.NEWLINE);
@@ -409,7 +409,7 @@ public class SAXiTextHandler<T extends XmlPeer> extends DefaultHandler {
                 }
                 current.add(newPage);
                 stack.push(current);
-            } catch (EmptyStackException ese) {
+            } catch (EmptyStackException _) {
                 document.newPage();
             }
             return;
@@ -422,7 +422,7 @@ public class SAXiTextHandler<T extends XmlPeer> extends DefaultHandler {
                 current = (TextElementArray) stack.pop();
                 current.add(hr);
                 stack.push(current);
-            } catch (EmptyStackException ese) {
+            } catch (EmptyStackException _) {
                 try {
                     document.add(hr);
                 } catch (DocumentException de) {
@@ -629,7 +629,7 @@ public class SAXiTextHandler<T extends XmlPeer> extends DefaultHandler {
                 TextElementArray current;
                 try {
                     current = (TextElementArray) stack.pop();
-                } catch (EmptyStackException ese) {
+                } catch (EmptyStackException _) {
                     current = new Paragraph();
                 }
                 current.add(currentChunk);
@@ -650,7 +650,7 @@ public class SAXiTextHandler<T extends XmlPeer> extends DefaultHandler {
                     TextElementArray previous = (TextElementArray) stack.pop();
                     previous.add(current);
                     stack.push(previous);
-                } catch (EmptyStackException ese) {
+                } catch (EmptyStackException _) {
                     document.add(current);
                 }
                 return;
@@ -671,7 +671,7 @@ public class SAXiTextHandler<T extends XmlPeer> extends DefaultHandler {
                     TextElementArray previous = (TextElementArray) stack.pop();
                     previous.add(table);
                     stack.push(previous);
-                } catch (EmptyStackException ese) {
+                } catch (EmptyStackException _) {
                     document.add(table);
                 }
                 return;
@@ -780,7 +780,7 @@ public class SAXiTextHandler<T extends XmlPeer> extends DefaultHandler {
                             TextElementArray previous = (TextElementArray) stack.pop();
                             previous.add(element);
                             stack.push(previous);
-                        } catch (EmptyStackException es) {
+                        } catch (EmptyStackException _) {
                             document.add(element);
                         }
                     }

@@ -132,7 +132,7 @@ public class PdfPublicKeySecurityHandler {
             System.arraycopy(sk.getEncoded(), 0, seed, 0, SEED_LENGTH); // create the
             // 20 bytes
             // seed
-        } catch (NoSuchAlgorithmException e) {
+        } catch (NoSuchAlgorithmException _) {
             seed = SecureRandom.getSeed(SEED_LENGTH);
         }
 
@@ -212,7 +212,7 @@ public class PdfPublicKeySecurityHandler {
             try {
                 cms = getEncodedRecipient(i);
                 encodedRecipients.add(new PdfLiteral(PdfContentByte.escapeString(cms)));
-            } catch (GeneralSecurityException | IOException e) {
+            } catch (GeneralSecurityException | IOException _) {
                 encodedRecipients = null;
                 break;
             }

@@ -266,7 +266,7 @@ public final class SimpleXMLParser {
             } else {
                 try {
                     encoding = Charset.forName(decl);
-                } catch (UnsupportedCharsetException e) {
+                } catch (UnsupportedCharsetException _) {
                     encoding = Charset.forName(IanaEncodings.getJavaEncoding(decl));
                 }
             }

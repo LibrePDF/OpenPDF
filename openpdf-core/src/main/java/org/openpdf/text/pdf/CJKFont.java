@@ -205,7 +205,7 @@ class CJKFont extends BaseFont {
                         + "cjkencodings.properties");
                 cjkEncodings.load(is);
                 is.close();
-            } catch (Exception e) {
+            } catch (Exception _) {
                 cjkFonts = new Properties();
                 cjkEncodings = new Properties();
             }

@@ -126,7 +126,7 @@ class PdfFont implements Comparable {
                 return 2;
             }
             return 0;
-        } catch (ClassCastException cce) {
+        } catch (ClassCastException _) {
             return -2;
         }
     }

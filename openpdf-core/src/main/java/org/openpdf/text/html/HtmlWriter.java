@@ -584,7 +584,7 @@ public class HtmlWriter extends DocWriter {
         try {
             Font cFont = currentfont.peek();
             return cFont.compareTo(font) != 0;
-        } catch (EmptyStackException ese) {
+        } catch (EmptyStackException _) {
             return standardfont.compareTo(font) != 0;
         }
     }
@@ -940,7 +940,7 @@ public class HtmlWriter extends DocWriter {
                 Table table;
                 try {
                     table = (Table) element;
-                } catch (ClassCastException cce) {
+                } catch (ClassCastException _) {
                     try {
                         table = ((SimpleTable) element).createTable();
                     } catch (BadElementException e) {

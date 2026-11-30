@@ -150,7 +150,7 @@ public class Utilities {
     public static URL toURL(String filename) throws MalformedURLException {
         try {
             return new URL(filename);
-        } catch (Exception e) {
+        } catch (Exception _) {
             return new File(filename).toURI().toURL();
         }
     }

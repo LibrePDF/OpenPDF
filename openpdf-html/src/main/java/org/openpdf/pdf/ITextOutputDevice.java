@@ -882,7 +882,7 @@ public class ITextOutputDevice extends AbstractOutputDevice implements OutputDev
     public Shape getClip() {
         try {
             return _transform.createInverse().createTransformedShape(_clip);
-        } catch (NoninvertibleTransformException e) {
+        } catch (NoninvertibleTransformException _) {
             return null;
         }
     }

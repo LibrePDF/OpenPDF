@@ -74,7 +74,7 @@ public class ImageResourceLoader {
                     throw new IOException("ImageIO.read() returned null");
                 }
                 return createImageResource(uri, img);
-            } catch (FileNotFoundException e) {
+            } catch (FileNotFoundException _) {
                 XRLog.exception("Can't read image file; image at URI '" + uri + "' not found");
             } catch (IOException e) {
                 XRLog.exception("Can't read image file; unexpected problem for URI '" + uri + "'", e);

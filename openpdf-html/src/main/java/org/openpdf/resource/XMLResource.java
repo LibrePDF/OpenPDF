@@ -148,7 +148,7 @@ public class XMLResource extends AbstractResource {
         if (xmlReaderClass != null && XMLResource.useHtmlUnitCyberNekoParser) {
             try {
                 xmlReader = XMLReaderFactory.createXMLReader(xmlReaderClass);
-            } catch (Exception ex) {
+            } catch (Exception _) {
                 XMLResource.useHtmlUnitCyberNekoParser = false;
                 // no need for logging here
             }
@@ -267,7 +267,7 @@ public class XMLResource extends AbstractResource {
                 try {
                     factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, "");
                     factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_STYLESHEET, "");
-                } catch (IllegalArgumentException e) {
+                } catch (IllegalArgumentException _) {
                     // These attributes are not supported on this platform (e.g., Android)
                     // Log and continue - FEATURE_SECURE_PROCESSING is already enabled
                     XRLog.load(Level.FINE, "TransformerFactory does not support ACCESS_EXTERNAL_DTD/STYLESHEET attributes. " +

@@ -23,7 +23,7 @@ public class FopGlyphProcessor {
         try {
             Class.forName("org.apache.fop.complexscripts.util.GlyphSequence");
             isFopSupported = true;
-        } catch (ClassNotFoundException e) {
+        } catch (ClassNotFoundException _) {
             isFopSupported = false;
         }
     }
