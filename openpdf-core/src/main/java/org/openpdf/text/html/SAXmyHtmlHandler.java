@@ -56,16 +56,23 @@ import org.openpdf.text.ExceptionConverter;
 import org.openpdf.text.pdf.BaseFont;
 import org.openpdf.text.xml.SAXiTextHandler;
 import java.util.Properties;
+import java.util.Set;
 import org.xml.sax.Attributes;
 
 /**
  * The <CODE>Tags</CODE>-class maps several XHTML-tags to iText-objects.
- *
- * @deprecated
  */
-
-@Deprecated(since = "2.1.0")
 public class SAXmyHtmlHandler extends SAXiTextHandler<HtmlPeer> {
+
+    /**
+     * The attributes whose values are text, names or references. Their values are passed on as they are written.
+     * The values of the other attributes of a tag without a peer are keywords and are passed on in lower case.
+     */
+    private static final Set<String> TEXT_ATTRIBUTES = Set.of(
+            ElementTags.URL, ElementTags.REFERENCE, ElementTags.NAME, ElementTags.ALT, ElementTags.TITLE,
+            ElementTags.CONTENT, ElementTags.FILE, ElementTags.DESTINATION, ElementTags.APPLICATION,
+            ElementTags.PARAMETERS, ElementTags.DEFAULTDIR, ElementTags.FONT, ElementTags.ITEXT,
+            HtmlTags.URL, HtmlTags.REFERENCE, "id", "class");
 // SAXmyHandler
 
     /**
@@ -184,8 +191,11 @@ public class SAXmyHtmlHandler extends SAXiTextHandler<HtmlPeer> {
                 String value;
                 if (ElementTags.TABLE.equals(peer.getTag())
                         && (value = p.getProperty(ElementTags.BORDERWIDTH)) != null) {
-                    if (Float.parseFloat(value + "f") > 0) {
+                    if (isPositiveNumber(value)) {
                         tableBorder = true;
+                    } else if (!isNumber(value)) {
+                        // a width such as "thick" says nothing: the table is read as if it had no border attribute
+                        p.remove(ElementTags.BORDERWIDTH);
                     }
                 }
                 if (tableBorder) {
@@ -204,7 +214,8 @@ public class SAXmyHtmlHandler extends SAXiTextHandler<HtmlPeer> {
         if (attrs != null) {
             for (int i = 0; i < attrs.getLength(); i++) {
                 String attribute = attrs.getQName(i).toLowerCase();
-                attributes.setProperty(attribute, attrs.getValue(i).toLowerCase());
+                String value = attrs.getValue(i);
+                attributes.setProperty(attribute, TEXT_ATTRIBUTES.contains(attribute) ? value : value.toLowerCase());
             }
         }
         handleStartingTags(lowerCaseName, attributes);
@@ -263,5 +274,20 @@ public class SAXmyHtmlHandler extends SAXiTextHandler<HtmlPeer> {
         // super.handleEndingTags is replaced with handleEndingTags
         // suggestion by Ken Auer
         handleEndingTags(lowerCaseName);
+    }
+
+    /**
+     * Tells if an attribute value is a number above zero. A value that is not a number counts as zero.
+     */
+    private static boolean isPositiveNumber(String value) {
+        return isNumber(value) && Float.parseFloat(value.trim()) > 0;
+    }
+
+    private static boolean isNumber(String value) {
+        try {
+            return !Float.isNaN(Float.parseFloat(value.trim()));
+        } catch (NumberFormatException e) {
+            return false;
+        }
     }
 }

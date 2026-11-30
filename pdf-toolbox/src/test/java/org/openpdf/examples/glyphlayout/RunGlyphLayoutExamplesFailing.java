@@ -12,7 +12,6 @@
 package org.openpdf.examples.glyphlayout;
 
 
-import org.openpdf.text.pdf.LayoutProcessor;
 
 /**
  * Calls the glyph layout examples that are expected to fail
@@ -46,14 +45,6 @@ public class RunGlyphLayoutExamplesFailing {
             GlyphLayoutInputStreamNullThrowsException.test("GlyphLayoutInputStreamNullThrowsException.pdf");
         } catch (Exception e) {
             System.err.println("Expected Exception: " + e);
-        }
-
-        try {
-            // Exception while loading font
-            GlyphLayoutLayoutProcessorEnabledException.test("GlyphLayoutLayoutProcessorEnabledException.pdf");
-        } catch (Exception e) {
-            System.err.println("Expected Exception: " + e);
-            LayoutProcessor.disable();
         }
 
         try {
