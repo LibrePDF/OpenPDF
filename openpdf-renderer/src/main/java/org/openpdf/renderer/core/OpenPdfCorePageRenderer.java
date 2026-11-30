@@ -1332,8 +1332,9 @@ final class OpenPdfCorePageRenderer {
             return null;
         }
         double reduction = Math.min(1.0, Math.sqrt(MAX_TILE_PIXELS / (deviceWidth * deviceHeight)));
-        int width = (int) Math.max(1, Math.min(MAX_TILE_PIXELS, Math.ceil(deviceWidth * reduction)));
-        int height = (int) Math.max(1, Math.min(MAX_TILE_PIXELS / width, Math.ceil(deviceHeight * reduction)));
+        int width = (int) Math.clamp(Math.ceil(deviceWidth * reduction), 1.0, MAX_TILE_PIXELS);
+        // the width is at most MAX_TILE_PIXELS, so the upper limit for the height is at least 1
+        int height = (int) Math.clamp(Math.ceil(deviceHeight * reduction), 1.0, (double) (MAX_TILE_PIXELS / width));
         if (!page.spend(width * height / TILE_PIXELS_PER_WORK)) {
             return null;
         }
@@ -1394,7 +1395,7 @@ final class OpenPdfCorePageRenderer {
             nested.processContent(PdfReader.getStreamBytes(stream));
             return true;
         } catch (IOException | RuntimeException e) {
-            LOG.log(Level.FINE, "Skipping a pattern or glyph due to: {0}", e);
+            LOG.log(Level.FINE, "Skipping a pattern or glyph due to: {0}", e.toString());
             return false;
         } finally {
             formsInProgress.remove(stream);

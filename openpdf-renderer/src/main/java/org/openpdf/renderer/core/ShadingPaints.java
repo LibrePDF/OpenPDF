@@ -132,19 +132,40 @@ final class ShadingPaints {
     }
 
     private static Paint radial(PdfArray coords, Color[] samples, boolean extendStart, boolean extendEnd) {
-        float x0 = OpenPdfCorePageRenderer.floatAt(coords, 0);
-        float y0 = OpenPdfCorePageRenderer.floatAt(coords, 1);
-        float r0 = OpenPdfCorePageRenderer.floatAt(coords, 2);
-        float x1 = OpenPdfCorePageRenderer.floatAt(coords, 3);
-        float y1 = OpenPdfCorePageRenderer.floatAt(coords, 4);
-        float r1 = OpenPdfCorePageRenderer.floatAt(coords, 5);
-        if (r0 < 0 || r1 < 0) {
+        float[] first = {OpenPdfCorePageRenderer.floatAt(coords, 0), OpenPdfCorePageRenderer.floatAt(coords, 1),
+                OpenPdfCorePageRenderer.floatAt(coords, 2)};
+        float[] second = {OpenPdfCorePageRenderer.floatAt(coords, 3), OpenPdfCorePageRenderer.floatAt(coords, 4),
+                OpenPdfCorePageRenderer.floatAt(coords, 5)};
+        if (first[2] < 0 || second[2] < 0) {
             return null;
         }
-        if (r1 < r0) {
+        if (second[2] < first[2]) {
             // Java2D draws from the inside to the outside: swap the circles and turn the colours around
-            return radial(reversed(coords), reversed(samples), extendEnd, extendStart);
+            return outwardRadial(second, first, reversed(samples), extendEnd, extendStart);
         }
+        return outwardRadial(first, second, samples, extendStart, extendEnd);
+    }
+
+    /**
+     * Makes the paint for a radial shading whose second circle is not smaller than its first.
+     *
+     * @param innerCircle the centre and the radius of the circle where the colours start
+     * @param outerCircle the centre and the radius of the circle where the colours end
+     * @param samples     the colours from the inner to the outer circle
+     * @param extendInner whether the inside of the inner circle is painted
+     * @param extendOuter whether the outside of the outer circle is painted
+     */
+    private static Paint outwardRadial(float[] innerCircle, float[] outerCircle, Color[] samples,
+            boolean extendInner,
+            boolean extendOuter) {
+        float x0 = innerCircle[0];
+        float y0 = innerCircle[1];
+        float r0 = innerCircle[2];
+        float x1 = outerCircle[0];
+        float y1 = outerCircle[1];
+        float r1 = outerCircle[2];
+        boolean extendStart = extendInner;
+        boolean extendEnd = extendOuter;
         if (r1 <= 0) {
             return null;
         }
@@ -161,14 +182,6 @@ final class ShadingPaints {
         stops.addSamples(samples, inner, true, extendEnd);
         return new RadialGradientPaint(new Point2D.Float(x1, y1), r1, new Point2D.Float(x0, y0),
                 stops.fractions(), stops.colors(), CycleMethod.NO_CYCLE);
-    }
-
-    private static PdfArray reversed(PdfArray coords) {
-        PdfArray swapped = new PdfArray();
-        for (int k : new int[]{3, 4, 5, 0, 1, 2}) {
-            swapped.add(new PdfNumber(OpenPdfCorePageRenderer.floatAt(coords, k)));
-        }
-        return swapped;
     }
 
     private static Color[] reversed(Color[] samples) {
