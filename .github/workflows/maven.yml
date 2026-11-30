@@ -21,6 +21,9 @@ jobs:
         with:
           distribution: temurin
           java-version: ${{ matrix.java }}
+          # Keeps the Maven distribution of the wrapper and the local repository between runs. Without it, every
+          # job downloads them from Maven Central, which now and then refuses the download and fails the build.
+          cache: maven
 
       - name: Check Maven version and directory contents
         shell: bash

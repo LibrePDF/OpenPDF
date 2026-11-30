@@ -76,9 +76,6 @@ public class GlyphLayoutManager {
      */
     public GlyphLayoutManager(GlyphLayoutFontManager glyphLayoutFontManager) {
         this.glyphLayoutFontManager = glyphLayoutFontManager;
-        if (LayoutProcessor.isEnabled()) {
-            throw new IllegalStateException("LayoutProcessor is enabled. Don't use the deprecated LayoutProcessor!");
-        }
     }
 
     /**

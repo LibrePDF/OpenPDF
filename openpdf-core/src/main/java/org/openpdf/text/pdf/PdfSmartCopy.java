@@ -151,11 +151,10 @@ public class PdfSmartCopy extends PdfCopy {
         private byte[] b;
         private int hash;
         /**
-         * Digests of the indirect objects that were already serialized. Shared objects (e.g. Form XObjects used by
-         * several other Form XObjects) are only serialized once, otherwise the effort grows with the number of paths
-         * through the object graph instead of with the number of objects.
+         * The indirect objects that were serialized so far, with the position of their first occurrence in the
+         * key. Only used while the key is built.
          */
-        private Map<RefKey, byte[]> serialized;
+        private Map<Integer, Integer> serialized = new HashMap<>();
 
         // MD5 is only used as a content fingerprint to find equal streams, not for security
         @SuppressWarnings("java:S4790")
@@ -166,12 +165,11 @@ public class PdfSmartCopy extends PdfCopy {
             } catch (Exception e) {
                 throw new ExceptionConverter(e);
             }
-            serialized = new HashMap<>();
             ByteBuffer bb = new ByteBuffer();
             int level = MAX_LEVELS;
             serObject(str, level, bb, md5);
             this.b = bb.toByteArray();
-            serialized = null;
+            this.serialized = null;
         }
 
         private void serObject(PdfObject obj, int level, ByteBuffer bb, MessageDigest md5) throws IOException {
@@ -182,45 +180,35 @@ public class PdfSmartCopy extends PdfCopy {
                 bb.append("$Lnull");
                 return;
             }
-            RefKey key = null;
             if (obj.isIndirect()) {
-                key = new RefKey((PdfIndirectReference) obj);
-                byte[] digest = serialized.get(key);
-                if (digest != null) {
-                    bb.append("$H").append(digest);
+                // An object that is reached more than once is written once. Later occurrences only point back to
+                // it, so that the size of the key does not grow with the number of paths that lead to an object.
+                Integer first = serialized.putIfAbsent(((PdfIndirectReference) obj).getNumber(), bb.size());
+                if (first != null) {
+                    bb.append("$R").append(String.valueOf(first));
                     return;
                 }
             }
             obj = PdfReader.getPdfObject(obj);
-            if (obj.isStream() || obj.isDictionary() || obj.isArray()) {
-                // nested composite objects are represented by the digest of their serialization, so that an object
-                // has the same representation whether it was serialized before or not, and whether it is direct or
-                // indirect
-                ByteBuffer content = new ByteBuffer();
-                serComposite(obj, level, content, md5);
-                byte[] digest = md5.digest(content.toByteArray());
-                if (key != null) {
-                    serialized.put(key, digest);
-                }
-                bb.append("$H").append(digest);
+            if (obj == null) {
+                bb.append("$Lnull");
+                return;
+            }
+            if (obj.isStream()) {
+                bb.append("$B");
+                serDic((PdfDictionary) obj, level - 1, bb, md5);
+                md5.reset();
+                bb.append(md5.digest(PdfReader.getStreamBytesRaw((PRStream) obj)));
+            } else if (obj.isDictionary()) {
+                serDic((PdfDictionary) obj, level - 1, bb, md5);
+            } else if (obj.isArray()) {
+                serArray((PdfArray) obj, level - 1, bb, md5);
             } else if (obj.isString()) {
                 bb.append("$S").append(obj.toString());
             } else if (obj.isName()) {
                 bb.append("$N").append(obj.toString());
             } else {
                 bb.append("$L").append(obj.toString());
-            }
-        }
-
-        private void serComposite(PdfObject obj, int level, ByteBuffer bb, MessageDigest md5) throws IOException {
-            if (obj.isStream()) {
-                bb.append("$B");
-                serDic((PdfDictionary) obj, level - 1, bb, md5);
-                bb.append(md5.digest(PdfReader.getStreamBytesRaw((PRStream) obj)));
-            } else if (obj.isDictionary()) {
-                serDic((PdfDictionary) obj, level - 1, bb, md5);
-            } else {
-                serArray((PdfArray) obj, level - 1, bb, md5);
             }
         }
 
