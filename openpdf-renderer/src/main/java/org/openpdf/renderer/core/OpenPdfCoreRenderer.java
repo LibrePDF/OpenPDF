@@ -234,7 +234,7 @@ public class OpenPdfCoreRenderer implements Closeable {
         PdfContentParser parser = new PdfContentParser(new PRTokeniser(content));
         List<PdfObject> operands = new ArrayList<>();
         while (!parser.parse(operands).isEmpty()) {
-            PdfLiteral op = (PdfLiteral) operands.get(operands.size() - 1);
+            PdfLiteral op = (PdfLiteral) operands.getLast();
             operators.add(op.toString());
         }
         return operators;

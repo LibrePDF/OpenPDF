@@ -143,22 +143,27 @@ public class Matcher {
         int pCount = 0;
         for (Stylesheet stylesheet : stylesheets) {
             for (Object obj : stylesheet.getContents()) {
-                if (obj instanceof Ruleset ruleSet) {
-                    for (Selector selector : ruleSet.getFSSelectors()) {
-                        selector.setPos(++count);
-                        sorter.put(selector.getOrder(), selector);
+                switch (obj) {
+                    case Ruleset ruleSet -> {
+                        for (Selector selector : ruleSet.getFSSelectors()) {
+                            selector.setPos(++count);
+                            sorter.put(selector.getOrder(), selector);
+                        }
                     }
-                } else if (obj instanceof PageRule pageRule) {
-                    pageRule.setPos(++pCount);
-                    _pageRules.add(pageRule);
-                } else if (obj instanceof MediaRule mediaRule) {
-                    if (mediaRule.matches(medium)) {
+                    case PageRule pageRule -> {
+                        pageRule.setPos(++pCount);
+                        _pageRules.add(pageRule);
+                    }
+                    case MediaRule mediaRule when mediaRule.matches(medium) -> {
                         for (Ruleset ruleset : mediaRule.getContents()) {
                             for (Selector selector : ruleset.getFSSelectors()) {
                                 selector.setPos(++count);
                                 sorter.put(selector.getOrder(), selector);
                             }
                         }
+                    }
+                    case null, default -> {
+                        // nothing to sort
                     }
                 }
             }
@@ -251,7 +256,7 @@ public class Matcher {
                 //Assumption: if it is a pseudo-element, it does not also have dynamic pseudo-class
                 String pseudoElement = axe.getPseudoElement();
                 if (pseudoElement != null) {
-                    List<Selector> l = pseudoSelectors.computeIfAbsent(pseudoElement, k -> new ArrayList<>());
+                    List<Selector> l = pseudoSelectors.computeIfAbsent(pseudoElement, _ -> new ArrayList<>());
                     l.add(axe);
                     key.add(axe.getSelectorID());
                     continue;
@@ -278,7 +283,7 @@ public class Matcher {
             if (children == null) {
                 children = new HashMap<>();
             }
-            Mapper childMapper = children.computeIfAbsent(key, k ->
+            Mapper childMapper = children.computeIfAbsent(key, _ ->
                     new Mapper(childAxes, pseudoSelectors, mappedSelectors));
             link(e, childMapper);
             return childMapper;

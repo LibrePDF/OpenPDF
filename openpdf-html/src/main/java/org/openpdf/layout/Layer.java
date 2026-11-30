@@ -429,7 +429,7 @@ public final class Layer {
         for (Box b : blocks) {
             if (b instanceof TableCellBox cell) {
                 if (cell.hasCollapsedPaintingBorder()) {
-                    List<CollapsedBorderSide> borders = cellBordersByTable.computeIfAbsent(cell.getTable(), k -> new ArrayList<>());
+                    List<CollapsedBorderSide> borders = cellBordersByTable.computeIfAbsent(cell.getTable(), _ -> new ArrayList<>());
                     triggerCellsByTable.put(cell.getTable(), cell);
                     cell.addCollapsedBorders(all, borders);
                 }
@@ -939,7 +939,7 @@ public final class Layer {
     @Nullable
     public PageBox getLastPage() {
         List<PageBox> pages = getPages();
-        return pages.isEmpty() ? null : pages.get(pages.size() - 1);
+        return pages.isEmpty() ? null : pages.getLast();
     }
 
     public boolean crossesPageBreak(LayoutContext c, int top, int bottom) {
@@ -965,7 +965,7 @@ public final class Layer {
         }
 
         String identifier = block.getStyle().getRunningName();
-        List<BlockBox> blocks = _runningBlocks.computeIfAbsent(identifier, k -> new ArrayList<>());
+        List<BlockBox> blocks = _runningBlocks.computeIfAbsent(identifier, _ -> new ArrayList<>());
         blocks.add(block);
         blocks.sort(comparingInt(Box::getAbsY));
     }

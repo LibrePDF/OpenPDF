@@ -3327,8 +3327,7 @@ public class PdfContentByte {
     public void endLayer() {
         int n = 1;
         if (layerDepth != null && !layerDepth.isEmpty()) {
-            n = layerDepth.get(layerDepth.size() - 1);
-            layerDepth.remove(layerDepth.size() - 1);
+            n = layerDepth.removeLast();
         } else {
             throw new IllegalPdfSyntaxException(MessageLocalization.getComposedMessage("unbalanced.layer.operators"));
         }

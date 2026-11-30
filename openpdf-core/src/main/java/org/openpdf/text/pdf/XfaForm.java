@@ -131,7 +131,7 @@ public class XfaForm {
         DocumentBuilderFactory fact = DocumentBuilderFactory.newInstance();
         fact.setNamespaceAware(true);
         DocumentBuilder db = fact.newDocumentBuilder();
-        db.setEntityResolver((publicId, systemId) -> new InputSource(new StringReader("")));
+        db.setEntityResolver((_, _) -> new InputSource(new StringReader("")));
         domDocument = db.parse(new ByteArrayInputStream(bout.toByteArray()));
         extractNodes();
     }
@@ -502,7 +502,7 @@ public class XfaForm {
     public void fillXfaForm(InputSource is) throws ParserConfigurationException, SAXException, IOException {
         DocumentBuilderFactory dbf = DocumentBuilderFactory.newInstance();
         DocumentBuilder db = dbf.newDocumentBuilder();
-        db.setEntityResolver((publicId, systemId) -> new InputSource(new StringReader("")));
+        db.setEntityResolver((_, _) -> new InputSource(new StringReader("")));
         Document newdoc = db.parse(is);
         fillXfaForm(newdoc.getDocumentElement());
     }
@@ -835,7 +835,7 @@ public class XfaForm {
             if (parts.isEmpty()) {
                 return null;
             }
-            InverseStore store = inverseSearch.get(parts.get(parts.size() - 1));
+            InverseStore store = inverseSearch.get(parts.getLast());
             if (store == null) {
                 return null;
             }

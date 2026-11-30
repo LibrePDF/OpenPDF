@@ -465,13 +465,13 @@ public class ITextOutputDevice extends AbstractOutputDevice implements OutputDev
 
     @Override
     public void setColor(FSColor color) {
-        if (color instanceof FSRGBColor rgb) {
-            _color = new Color(rgb.getRed(), rgb.getGreen(), rgb.getBlue(), (int) (rgb.getAlpha() * 255));
-        } else if (color instanceof FSCMYKColor cmyk) {
-            _color = new CMYKColor(cmyk.getCyan(), cmyk.getMagenta(), cmyk.getYellow(), cmyk.getBlack());
-        } else {
-            throw new RuntimeException("internal error: unsupported color class " + color.getClass().getName());
-        }
+        _color = switch (color) {
+            case FSRGBColor rgb ->
+                    new Color(rgb.getRed(), rgb.getGreen(), rgb.getBlue(), (int) (rgb.getAlpha() * 255));
+            case FSCMYKColor cmyk -> new CMYKColor(cmyk.getCyan(), cmyk.getMagenta(), cmyk.getYellow(), cmyk.getBlack());
+            default -> throw new RuntimeException(
+                    "internal error: unsupported color class " + color.getClass().getName());
+        };
     }
 
     @Override

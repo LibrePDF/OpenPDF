@@ -50,7 +50,7 @@ class SubmitField extends AbstractButtonField {
 
         button.setText(value);
 
-        button.addActionListener(event -> {
+        button.addActionListener(_ -> {
             XRLog.layout("Submit pressed: Submit");
 
             getParentForm().submit(getComponent());

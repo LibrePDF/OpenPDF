@@ -2575,7 +2575,7 @@ public class PdfReader implements PdfViewerPreferences, Closeable {
         if (partial) {
             objStmToOffset.put(objStmNum, 0L);
         } else {
-            IntHashtable seq = objStmMark.computeIfAbsent(objStmNum, k -> new IntHashtable());
+            IntHashtable seq = objStmMark.computeIfAbsent(objStmNum, _ -> new IntHashtable());
             seq.put(idx, 1);
         }
     }
@@ -4371,7 +4371,7 @@ public class PdfReader implements PdfViewerPreferences, Closeable {
         private void pushPageAttributes(PdfDictionary nodePages) {
             PdfDictionary dic = new PdfDictionary();
             if (!pageInh.isEmpty()) {
-                dic.putAll(pageInh.get(pageInh.size() - 1));
+                dic.putAll(pageInh.getLast());
             }
             for (PdfName pageInhCandidate : pageInhCandidates) {
                 PdfObject obj = nodePages.get(pageInhCandidate);

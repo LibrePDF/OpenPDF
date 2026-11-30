@@ -50,7 +50,7 @@ class ResetField extends AbstractButtonField {
 
         button.setText(value);
 
-        button.addActionListener(event -> {
+        button.addActionListener(_ -> {
             XRLog.layout("Reset pressed: Restore");
 
             getParentForm().reset();

@@ -1892,7 +1892,7 @@ public class PdfPKCS7 {
                     if (id == null) {
                         continue;
                     }
-                    List<String> vs = valuesMap.computeIfAbsent(id, k -> new ArrayList<>());
+                    List<String> vs = valuesMap.computeIfAbsent(id, _ -> new ArrayList<>());
                     vs.add(((ASN1String) s.getObjectAt(1)).getString());
                 }
             }
@@ -1918,7 +1918,7 @@ public class PdfPKCS7 {
 
                 String id = token.substring(0, index).toUpperCase();
                 String value = token.substring(index + 1);
-                List<String> vs = valuesMap.computeIfAbsent(id, k -> new ArrayList<>());
+                List<String> vs = valuesMap.computeIfAbsent(id, _ -> new ArrayList<>());
                 vs.add(value);
             }
 

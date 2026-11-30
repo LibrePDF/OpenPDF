@@ -110,13 +110,10 @@ public class CMapParser {
                         for (int j = 0; j < cosCount.intValue(); j++) {
                             byte[] inputCode = (byte[]) parseRequiredToken(cmapStream);
                             Object nextToken = parseRequiredToken(cmapStream);
-                            if (nextToken instanceof byte[] bytes) {
-                                String value = createStringFromBytes(bytes);
-                                result.addMapping(inputCode, value);
-                            } else if (nextToken instanceof LiteralName literalName) {
-                                result.addMapping(inputCode, literalName.name);
-                            } else {
-                                throw new IOException(MessageLocalization.getComposedMessage(
+                            switch (nextToken) {
+                                case byte[] bytes -> result.addMapping(inputCode, createStringFromBytes(bytes));
+                                case LiteralName literalName -> result.addMapping(inputCode, literalName.name);
+                                case null, default -> throw new IOException(MessageLocalization.getComposedMessage(
                                         "error.parsing.cmap.beginbfchar.expected.cosstring.or.cosname.and.not.1",
                                         nextToken));
                             }

@@ -74,7 +74,6 @@ public class ImgTemplate extends Image {
      * @throws BadElementException on error
      */
     public ImgTemplate(PdfTemplate template) throws BadElementException {
-        super((URL) null);
         if (template == null) {
             throw new BadElementException(MessageLocalization.getComposedMessage("the.template.can.not.be.null"));
         }
@@ -82,6 +81,7 @@ public class ImgTemplate extends Image {
             throw new BadElementException(MessageLocalization.getComposedMessage(
                     "a.pattern.can.not.be.used.as.a.template.to.create.an.image"));
         }
+        super((URL) null);
         type = IMGTEMPLATE;
         setDimensions(template.getWidth(), template.getHeight());
         setTemplateData(template);

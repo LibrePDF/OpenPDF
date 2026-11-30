@@ -1088,16 +1088,15 @@ public class AcroFields {
             }
             return value;
         }
-        if (v instanceof PdfString pdfString) {
-            lastWasString = true;
-            return pdfString.toUnicodeString();
-        } else if (v instanceof PdfName) {
-            return PdfName.decodeName(v.toString());
-        } else if (v instanceof PdfArray pdfArray) {
-            return pdfArray.toString();
-        } else {
-            return "";
-        }
+        return switch (v) {
+            case PdfString pdfString -> {
+                lastWasString = true;
+                yield pdfString.toUnicodeString();
+            }
+            case PdfName pdfName -> PdfName.decodeName(pdfName.toString());
+            case PdfArray pdfArray -> pdfArray.toString();
+            case null, default -> "";
+        };
     }
 
     /**
@@ -2188,7 +2187,7 @@ public class AcroFields {
         }
         sorter.sort(new SorterComparator());
         if (!sorter.isEmpty()) {
-            if (((long[]) sorter.get(sorter.size() - 1)[1])[0] == reader.getFileLength()) {
+            if (((long[]) sorter.getLast()[1])[0] == reader.getFileLength()) {
                 totalRevisions = sorter.size();
             } else {
                 totalRevisions = sorter.size() + 1;

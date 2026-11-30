@@ -76,7 +76,7 @@ public abstract class BasicPanel extends RootPanel implements FormSubmissionList
     protected BasicPanel(UserAgentCallback uac) {
         super(new SharedContext(uac));
         mouseTracker = new MouseTracker(this);
-        formSubmissionListener = query -> {
+        formSubmissionListener = _ -> {
 
             JOptionPane.showMessageDialog(
                     null,

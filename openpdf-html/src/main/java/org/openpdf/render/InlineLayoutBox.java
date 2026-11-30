@@ -129,13 +129,14 @@ public final class InlineLayoutBox extends Box implements InlinePaintable {
             unmarkPending(c);
         }
 
-        if (child instanceof Box b) {
-            b.setParent(this);
-            b.initContainingLayer(c);
-        } else if (child instanceof InlineText inlineText) {
-            inlineText.setParent(this);
-        } else {
-            throw new IllegalArgumentException("Inline child of type " + child.getClass().getName() + " not supported");
+        switch (child) {
+            case Box b -> {
+                b.setParent(this);
+                b.initContainingLayer(c);
+            }
+            case InlineText inlineText -> inlineText.setParent(this);
+            default -> throw new IllegalArgumentException(
+                    "Inline child of type " + child.getClass().getName() + " not supported");
         }
     }
 
@@ -723,20 +724,24 @@ public final class InlineLayoutBox extends Box implements InlinePaintable {
 
         for (int offset = getInlineChildCount() - 1; offset >= 0; offset--) {
             Object child = getInlineChild(offset);
-            if (child instanceof InlineText inlineText) {
-                result = inlineText;
-                if (result.isEmpty()) {
-                    continue;
+            switch (child) {
+                case InlineText inlineText -> {
+                    result = inlineText;
+                    if (result.isEmpty()) {
+                        continue;
+                    }
+                    return result;
                 }
-                return result;
-            } else if (child instanceof InlineLayoutBox inlineLayoutBox) {
-                result = inlineLayoutBox.findTrailingText();
-                if (result != null && result.isEmpty()) {
-                    continue;
+                case InlineLayoutBox inlineLayoutBox -> {
+                    result = inlineLayoutBox.findTrailingText();
+                    if (result != null && result.isEmpty()) {
+                        continue;
+                    }
+                    return result;
                 }
-                return result;
-            } else {
-                return null;
+                case null, default -> {
+                    return null;
+                }
             }
         }
 

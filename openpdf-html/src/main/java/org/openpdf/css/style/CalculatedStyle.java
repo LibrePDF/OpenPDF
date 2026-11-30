@@ -211,7 +211,7 @@ public class CalculatedStyle {
     @CheckReturnValue
     public CalculatedStyle deriveStyle(CascadedStyle matched) {
         String fingerprint = matched.getFingerprint();
-        return _childCache.computeIfAbsent(fingerprint, (key) -> new CalculatedStyle(this, matched));
+        return _childCache.computeIfAbsent(fingerprint, (_) -> new CalculatedStyle(this, matched));
     }
 
     @Nullable

@@ -450,15 +450,22 @@ public class InlineBoxing {
 
         for (int i = 0; i < current.getInlineChildCount(); i++) {
             Object child = current.getInlineChild(i);
-            if (child instanceof InlineLayoutBox ib) {
-                ib.setX(x);
-                x += positionHorizontally(c, ib, x);
-            } else if (child instanceof InlineText it) {
-                it.setX(x - start);
-                x += it.getWidth();
-            } else if (child instanceof Box b) {
-                b.setX(x);
-                x += b.getWidth();
+            switch (child) {
+                case InlineLayoutBox ib -> {
+                    ib.setX(x);
+                    x += positionHorizontally(c, ib, x);
+                }
+                case InlineText it -> {
+                    it.setX(x - start);
+                    x += it.getWidth();
+                }
+                case Box b -> {
+                    b.setX(x);
+                    x += b.getWidth();
+                }
+                case null, default -> {
+                    // not positioned
+                }
             }
         }
 

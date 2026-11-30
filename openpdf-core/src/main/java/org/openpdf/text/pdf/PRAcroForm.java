@@ -223,7 +223,7 @@ public class PRAcroForm extends PdfDictionary {
     protected void pushAttrib(PdfDictionary dict) {
         PdfDictionary dic = null;
         if (!stack.isEmpty()) {
-            dic = stack.get(stack.size() - 1);
+            dic = stack.getLast();
         }
         dic = mergeAttrib(dic, dict);
         stack.add(dic);
