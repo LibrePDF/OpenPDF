@@ -451,44 +451,49 @@ class FontDetails {
         int[] cids = new int[glyphCodes.size()];
         int i = 0;
         for (int glyphCode : glyphCodes) {
-            if (glyphCode == 0xFFFE || glyphCode == 0xFFFF) {
-                // considered non-glyphs by AWT
+            if (isAwtNonGlyph(glyphCode)) {
                 if (abortOnNonGlyphs) {
                     return new byte[]{};
                 }
                 continue;
             }
-            // prefer the code point that this document already associated with the glyph; a glyph
-            // only entry or a variation sequence glyph keeps its glyph code as CID
-            int[] known = longTag.get(glyphCode);
-            Integer charCode;
-            if (known != null && known.length == 3 && known[2] <= 0xFFFF) {
-                charCode = known[2];
-            } else if (known != null) {
-                charCode = null;
-            } else {
-                Integer mapped = ttu.getCharacterCode(glyphCode);
-                charCode = mapped != null ? mapped : unicodeOfFillerGlyph(glyphCode);
-            }
+            Integer charCode = codePointOfGlyph(glyphCode);
             if (charCode != null && charCode <= 0xFFFF) {
                 cids[i++] = charCode;
-                longTag.computeIfAbsent(glyphCode,
-                        key -> new int[]{glyphCode, ttu.getGlyphWidth(glyphCode), charCode});
             } else {
                 cids[i++] = glyphCode;
                 glyphCodeCids.add(glyphCode);
-                if (charCode != null) {
-                    // keep the code point of the astral character, so the ToUnicode map can
-                    // map the glyph-code CID back to it
-                    longTag.computeIfAbsent(glyphCode,
-                            key -> new int[]{glyphCode, ttu.getGlyphWidth(glyphCode), charCode});
-                } else {
-                    longTag.computeIfAbsent(glyphCode,
-                            key -> new int[]{glyphCode, ttu.getGlyphWidth(glyphCode)});
-                }
             }
+            // the code point of an astral character is kept, so the ToUnicode map can map the
+            // glyph-code CID back to it
+            longTag.computeIfAbsent(glyphCode, key -> charCode != null
+                    ? new int[]{glyphCode, ttu.getGlyphWidth(glyphCode), charCode}
+                    : new int[]{glyphCode, ttu.getGlyphWidth(glyphCode)});
         }
         return getCJKEncodingBytes(cids, i);
+    }
+
+    /**
+     * Tells the glyph codes that AWT uses for characters without a glyph.
+     */
+    private static boolean isAwtNonGlyph(int glyphCode) {
+        return glyphCode == 0xFFFE || glyphCode == 0xFFFF;
+    }
+
+    /**
+     * Returns the code point of a glyph. The code point that this document already associated with the glyph
+     * is preferred; a glyph only entry or a variation sequence glyph has no code point and keeps its glyph code
+     * as CID.
+     *
+     * @return the code point, or <CODE>null</CODE> if the glyph has none
+     */
+    private Integer codePointOfGlyph(int glyphCode) {
+        int[] known = longTag.get(glyphCode);
+        if (known != null) {
+            return known.length == 3 && known[2] <= 0xFFFF ? known[2] : null;
+        }
+        Integer mapped = ttu.getCharacterCode(glyphCode);
+        return mapped != null ? mapped : unicodeOfFillerGlyph(glyphCode);
     }
 
     private Integer unicodeOfFillerGlyph(int glyphCode) {
@@ -500,37 +505,27 @@ class FontDetails {
         if (fontType != BaseFont.FONT_TYPE_TTUNI || symbolic) {
             throw new UnsupportedOperationException("Only supported for True Type Unicode fonts");
         }
-        if (unicodeCidsEmitted) {
-            List<Integer> glyphCodes = new ArrayList<>();
-            for (int i = beginIndex; i < endIndex; i++) {
-                int code = glyphVector.getGlyphCode(i);
-                if (code != 0xFFFE && code != 0xFFFF) {
-                    glyphCodes.add(code);
-                }
+        List<Integer> glyphCodes = new ArrayList<>();
+        for (int i = beginIndex; i < endIndex; i++) {
+            int code = glyphVector.getGlyphCode(i);
+            if (!isAwtNonGlyph(code)) {
+                glyphCodes.add(code);
             }
+        }
+        if (unicodeCidsEmitted) {
             return convertToBytesInUnicodeCidMode(glyphCodes, false);
         }
         glyphCodeCidsUsed = true;
-        List<Integer> codePoints = new ArrayList<>();
-
-        for (int i = beginIndex; i < endIndex; i++) {
-            int code = glyphVector.getGlyphCode(i);
-            if (code == 0xFFFE || code == 0xFFFF) {
-                // considered non-glyphs by AWT
-                continue;
-            }
-            codePoints.add(code);
-
-            Integer codeKey = code;
-            if (!longTag.containsKey(codeKey)) {
+        for (Integer code : glyphCodes) {
+            if (!longTag.containsKey(code)) {
                 int glyphWidth = ttu.getGlyphWidth(code);
                 Integer charCode = ttu.getCharacterCode(code);
                 int[] metrics = charCode != null ? new int[]{code, glyphWidth, charCode} : new int[]{
                         code, glyphWidth};
-                longTag.put(codeKey, metrics);
+                longTag.put(code, metrics);
             }
         }
-        return getBytesFromCodePoints(codePoints);
+        return getBytesFromCodePoints(glyphCodes);
     }
 
 

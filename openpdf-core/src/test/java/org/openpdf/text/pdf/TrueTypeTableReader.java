@@ -38,9 +38,9 @@ class TrueTypeTableReader {
         }
         int numTables = u16(4);
         for (int i = 0; i < numTables; i++) {
-            int record = 12 + i * 16;
-            String tag = new String(data, record, 4, StandardCharsets.ISO_8859_1);
-            tables.put(tag, new int[]{u32(record + 8), u32(record + 12)});
+            int entry = 12 + i * 16;
+            String tag = new String(data, entry, 4, StandardCharsets.ISO_8859_1);
+            tables.put(tag, new int[]{u32(entry + 8), u32(entry + 12)});
         }
         int[] head = table("head");
         this.unitsPerEm = u16(head[0] + 18);
@@ -97,8 +97,8 @@ class TrueTypeTableReader {
         int[] cmapTable = table("cmap");
         int numSubtables = u16(cmapTable[0] + 2);
         for (int i = 0; i < numSubtables; i++) {
-            int record = cmapTable[0] + 4 + i * 8;
-            if (u16(record) == platformId && u16(record + 2) == encodingId) {
+            int entry = cmapTable[0] + 4 + i * 8;
+            if (u16(entry) == platformId && u16(entry + 2) == encodingId) {
                 return true;
             }
         }
@@ -161,9 +161,9 @@ class TrueTypeTableReader {
         int[] cmapTable = table("cmap");
         int numSubtables = u16(cmapTable[0] + 2);
         for (int i = 0; i < numSubtables; i++) {
-            int record = cmapTable[0] + 4 + i * 8;
-            if (u16(record) == platformId && u16(record + 2) == encodingId) {
-                int subtable = cmapTable[0] + u32(record + 4);
+            int entry = cmapTable[0] + 4 + i * 8;
+            if (u16(entry) == platformId && u16(entry + 2) == encodingId) {
+                int subtable = cmapTable[0] + u32(entry + 4);
                 int format = u16(subtable);
                 switch (format) {
                     case 0:
@@ -252,9 +252,9 @@ class TrueTypeTableReader {
         int[] cmapTable = table("cmap");
         int numSubtables = u16(cmapTable[0] + 2);
         for (int i = 0; i < numSubtables; i++) {
-            int record = cmapTable[0] + 4 + i * 8;
-            if (u16(record) == 0 && u16(record + 2) == 5) {
-                parseFormat14(cmapTable[0] + u32(record + 4));
+            int entry = cmapTable[0] + 4 + i * 8;
+            if (u16(entry) == 0 && u16(entry + 2) == 5) {
+                parseFormat14(cmapTable[0] + u32(entry + 4));
                 return;
             }
         }

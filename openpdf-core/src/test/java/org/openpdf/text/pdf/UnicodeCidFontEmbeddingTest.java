@@ -454,10 +454,10 @@ class UnicodeCidFontEmbeddingTest {
         int cmapOffset = tableOffset(font, "cmap");
         int numSubtables = u16(font, cmapOffset + 2);
         for (int i = 0; i < numSubtables; i++) {
-            int record = cmapOffset + 4 + i * 8;
-            if (u16(font, record) == 3 && u16(font, record + 2) == 1) {
-                font[record + 2] = 0;
-                font[record + 3] = 6;
+            int entry = cmapOffset + 4 + i * 8;
+            if (u16(font, entry) == 3 && u16(font, entry + 2) == 1) {
+                font[entry + 2] = 0;
+                font[entry + 3] = 6;
             }
         }
         Path derived = directory.resolve("format12-only-cmap.ttf");
@@ -468,9 +468,9 @@ class UnicodeCidFontEmbeddingTest {
     private static int tableOffset(byte[] font, String table) {
         int numTables = u16(font, 4);
         for (int i = 0; i < numTables; i++) {
-            int record = 12 + i * 16;
-            if (table.equals(new String(font, record, 4, StandardCharsets.ISO_8859_1))) {
-                return u32(font, record + 8);
+            int entry = 12 + i * 16;
+            if (table.equals(new String(font, entry, 4, StandardCharsets.ISO_8859_1))) {
+                return u32(font, entry + 8);
             }
         }
         throw new IllegalArgumentException("font has no " + table + " table");
@@ -517,7 +517,7 @@ class UnicodeCidFontEmbeddingTest {
         try (PdfReader reader = new PdfReader(pdf)) {
             AcroFields fields = reader.getAcroFields();
             assertThat(fields.getField(fieldName)).as("field value of %s", fieldName).isEqualTo(value);
-            EmbeddedType0Font font = EmbeddedType0Font.ofFieldAppearance(reader, fields, fieldName);
+            EmbeddedType0Font font = EmbeddedType0Font.ofFieldAppearance(fields, fieldName);
             assertThat(font.encodingName()).as("encoding of %s", fieldName).isEqualTo("/Identity-H");
             List<byte[]> shown = font.shownStrings();
             assertThat(shown).as("show operators in the appearance of %s", fieldName).hasSize(1);

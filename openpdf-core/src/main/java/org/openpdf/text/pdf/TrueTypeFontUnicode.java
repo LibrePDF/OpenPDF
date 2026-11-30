@@ -484,6 +484,13 @@ class TrueTypeFontUnicode extends TrueTypeFont implements Comparator<int[]> {
         return Integer.compare(m1, m2);
     }
 
+    private static void checkWriteFontParams(Object[] params) {
+        if (params == null || params.length < 3) {
+            throw new IllegalArgumentException(
+                    "The parameters must contain the used glyphs, the subset flag and the filler cmap");
+        }
+    }
+
     /**
      * Outputs to the writer the font dictionaries and streams.
      *
@@ -493,13 +500,6 @@ class TrueTypeFontUnicode extends TrueTypeFont implements Comparator<int[]> {
      * @throws IOException       on error
      * @throws DocumentException error in generating the object
      */
-    private static void checkWriteFontParams(Object[] params) {
-        if (params == null || params.length < 3) {
-            throw new IllegalArgumentException(
-                    "The parameters must contain the used glyphs, the subset flag and the filler cmap");
-        }
-    }
-
     @Override
     @SuppressWarnings("unchecked")
     void writeFont(PdfWriter writer, PdfIndirectReference ref, Object[] params) throws DocumentException, IOException {
@@ -529,51 +529,10 @@ class TrueTypeFontUnicode extends TrueTypeFont implements Comparator<int[]> {
             Arrays.sort(metrics, this);
             toUnicodeMetrics = mergeMetricsAndFillerCmap(metrics, fillerCmap);
         }
-        PdfIndirectReference indFont;
         PdfObject pobj;
         PdfIndirectObject obj;
-        PdfIndirectReference cidset = null;
-        if (includeCidSet || writer.getPDFXConformance() == PdfWriter.PDFA1A
-                || writer.getPDFXConformance() == PdfWriter.PDFA1B) {
-            PdfStream stream;
-            if (metrics.length == 0) {
-                stream = new PdfStream(new byte[]{(byte) 0x80});
-            } else {
-                int top = metrics[metrics.length - 1][0];
-                byte[] bt = new byte[top / 8 + 1];
-                for (int[] metric : metrics) {
-                    int v = metric[0];
-                    bt[v / 8] |= rotbits[v % 8];
-                }
-                stream = new PdfStream(bt);
-                stream.flateCompress(compressionLevel);
-            }
-            cidset = writer.addToBody(stream).getIndirectReference();
-        }
-        // sivan: cff
-        if (cff) {
-            byte[] b = readCffFont();
-            if (subset || subsetRanges != null) {
-                CFFFontSubset cff = new CFFFontSubset(new RandomAccessFileOrArray(b), longTag);
-                b = cff.Process(cff.getNames()[0]);
-            }
-            pobj = new StreamFont(b, "CIDFontType0C", compressionLevel);
-            obj = writer.addToBody(pobj);
-            indFont = obj.getIndirectReference();
-        } else {
-            byte[] b;
-            if (subset || directoryOffset != 0) {
-                TrueTypeFontSubSet sb = new TrueTypeFontSubSet(fileName, new RandomAccessFileOrArray(rf), longTag,
-                        directoryOffset, false, false);
-                b = sb.process();
-            } else {
-                b = getFullFont();
-            }
-            int[] lengths = new int[]{b.length};
-            pobj = new StreamFont(b, lengths, compressionLevel);
-            obj = writer.addToBody(pobj);
-            indFont = obj.getIndirectReference();
-        }
+        PdfIndirectReference cidset = writeCidSet(writer, metrics);
+        PdfIndirectReference indFont = writeFontProgram(writer, longTag);
         String subsetPrefix = "";
         if (subset) {
             subsetPrefix = createSubsetPrefix();
@@ -598,8 +557,86 @@ class TrueTypeFontUnicode extends TrueTypeFont implements Comparator<int[]> {
         writer.addToBody(pobj, ref);
     }
 
-    /** The metrics of a font written with Unicode code point CIDs. */
-    private record UnicodeCidMetrics(int[][] widths, int[][] toUnicode) {
+    /**
+     * Writes the CIDSet stream, which has one bit for every CID that is used, when the document needs one.
+     *
+     * @param metrics the metrics of the used CIDs, sorted by CID
+     * @return the reference of the stream, or <CODE>null</CODE> if the document does not need a CIDSet
+     */
+    private PdfIndirectReference writeCidSet(PdfWriter writer, int[][] metrics) throws IOException {
+        if (!includeCidSet && writer.getPDFXConformance() != PdfWriter.PDFA1A
+                && writer.getPDFXConformance() != PdfWriter.PDFA1B) {
+            return null;
+        }
+        PdfStream stream;
+        if (metrics.length == 0) {
+            stream = new PdfStream(new byte[]{(byte) 0x80});
+        } else {
+            int top = metrics[metrics.length - 1][0];
+            byte[] bt = new byte[top / 8 + 1];
+            for (int[] metric : metrics) {
+                int v = metric[0];
+                bt[v / 8] |= rotbits[v % 8];
+            }
+            stream = new PdfStream(bt);
+            stream.flateCompress(compressionLevel);
+        }
+        return writer.addToBody(stream).getIndirectReference();
+    }
+
+    /**
+     * Writes the font program: the CFF or the TrueType font, as a subset if the font is subsetted.
+     *
+     * @param longTag the used glyphs
+     * @return the reference of the font program
+     */
+    private PdfIndirectReference writeFontProgram(PdfWriter writer, HashMap<Integer, int[]> longTag)
+            throws IOException, DocumentException {
+        PdfObject fontProgram;
+        // sivan: cff
+        if (cff) {
+            byte[] b = readCffFont();
+            if (subset || subsetRanges != null) {
+                CFFFontSubset cffSubset = new CFFFontSubset(new RandomAccessFileOrArray(b), longTag);
+                b = cffSubset.Process(cffSubset.getNames()[0]);
+            }
+            fontProgram = new StreamFont(b, "CIDFontType0C", compressionLevel);
+        } else {
+            byte[] b;
+            if (subset || directoryOffset != 0) {
+                TrueTypeFontSubSet sb = new TrueTypeFontSubSet(fileName, new RandomAccessFileOrArray(rf), longTag,
+                        directoryOffset, false, false);
+                b = sb.process();
+            } else {
+                b = getFullFont();
+            }
+            int[] lengths = new int[]{b.length};
+            fontProgram = new StreamFont(b, lengths, compressionLevel);
+        }
+        return writer.addToBody(fontProgram).getIndirectReference();
+    }
+
+    /**
+     * The metrics of a font written with Unicode code point CIDs. This is not a record, because a record compares
+     * arrays by identity.
+     */
+    private static final class UnicodeCidMetrics {
+
+        private final int[][] widths;
+        private final int[][] toUnicode;
+
+        UnicodeCidMetrics(int[][] widths, int[][] toUnicode) {
+            this.widths = widths;
+            this.toUnicode = toUnicode;
+        }
+
+        int[][] widths() {
+            return widths;
+        }
+
+        int[][] toUnicode() {
+            return toUnicode;
+        }
     }
 
     /**

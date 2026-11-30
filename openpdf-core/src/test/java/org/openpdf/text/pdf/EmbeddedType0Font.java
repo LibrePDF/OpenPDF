@@ -49,7 +49,7 @@ class EmbeddedType0Font {
      * Resolves the Type0 font dictionary the given form field's appearance stream shows its
      * text with.
      */
-    static EmbeddedType0Font ofFieldAppearance(PdfReader reader, AcroFields fields, String fieldName)
+    static EmbeddedType0Font ofFieldAppearance(AcroFields fields, String fieldName)
             throws IOException {
         PdfDictionary widget = fields.getFieldItem(fieldName).getWidget(0);
         PdfStream appearance = (PdfStream) PdfReader.getPdfObject(widget.getAsDict(PdfName.AP).get(PdfName.N));
@@ -254,11 +254,11 @@ class EmbeddedType0Font {
 
     private Map<Integer, String> parseToUnicode() throws IOException {
         Map<Integer, String> mappings = new HashMap<>();
-        PdfObject toUnicode = PdfReader.getPdfObject(type0.get(PdfName.TOUNICODE));
-        if (!(toUnicode instanceof PRStream)) {
+        PdfObject toUnicodeObject = PdfReader.getPdfObject(type0.get(PdfName.TOUNICODE));
+        if (!(toUnicodeObject instanceof PRStream)) {
             return mappings;
         }
-        String cmap = new String(PdfReader.getStreamBytes((PRStream) toUnicode), StandardCharsets.ISO_8859_1);
+        String cmap = new String(PdfReader.getStreamBytes((PRStream) toUnicodeObject), StandardCharsets.ISO_8859_1);
         String block = null;
         for (String line : cmap.split("\\r?\\n")) {
             if (line.contains("beginbfchar")) {
