@@ -241,10 +241,9 @@ public class PdfContentTextLocator extends PdfContentStreamHandler {
         LineBuffer line = new LineBuffer();
         float currentY = -1000;
         for (TextAssemblyBuffer tbuff : textFragments) {
-            if (!(tbuff instanceof ParsedText)) {
+            if (!(tbuff instanceof ParsedText fragment)) {
                 continue;
             }
-            ParsedText fragment = (ParsedText) tbuff;
             final float y = fragment.getStartPoint().get(1);
             if (y != currentY) {
                 inspectLine(line);

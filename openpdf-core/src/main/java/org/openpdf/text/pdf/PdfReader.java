@@ -1502,7 +1502,7 @@ public class PdfReader implements PdfViewerPreferences, Closeable {
         byte[] encryptionKey = null;
         encrypted = true;
         PdfObject encObj = getPdfObject(encDic);
-        if (!(encObj instanceof PdfDictionary)) {
+        if (!(encObj instanceof PdfDictionary enc)) {
             // The trailer /Encrypt entry is a dangling indirect reference (no xref entry for the
             // referenced object) or not a dictionary at all. Other readers (poppler, qpdf) ignore
             // such an entry and open the document as unencrypted; do the same instead of failing
@@ -1511,7 +1511,6 @@ public class PdfReader implements PdfViewerPreferences, Closeable {
             encryptionError = false;
             return;
         }
-        PdfDictionary enc = (PdfDictionary) encObj;
 
         String s;
         PdfObject o;

@@ -1223,11 +1223,10 @@ class PdfStamperImp extends PdfWriter {
                 }
 
                 //Lonzak Fix: java.lang.ClassCastException: org.openpdf.text.pdf.PdfNull cannot be cast to org.openpdf.text.pdf.PdfDictionary
-                if (!(annoto instanceof PdfDictionary)) {
+                if (!(annoto instanceof PdfDictionary annDic)) {
                     continue;
                 }
 
-                PdfDictionary annDic = (PdfDictionary) annoto;
                 if (!annDic.get(PdfName.SUBTYPE).equals(PdfName.FREETEXT)) {
                     continue;
                 }

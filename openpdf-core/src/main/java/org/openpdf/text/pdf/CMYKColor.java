@@ -148,10 +148,9 @@ public class CMYKColor extends ExtendedColor {
     }
 
     public boolean equals(Object obj) {
-        if (!(obj instanceof CMYKColor)) {
+        if (!(obj instanceof CMYKColor c2)) {
             return false;
         }
-        CMYKColor c2 = (CMYKColor) obj;
         return (cyan == c2.cyan && magenta == c2.magenta && yellow == c2.yellow && black == c2.black
                 && getAlpha() == c2.getAlpha());
     }

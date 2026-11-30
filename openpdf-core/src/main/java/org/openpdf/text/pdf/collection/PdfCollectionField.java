@@ -109,14 +109,10 @@ public class PdfCollectionField extends PdfDictionary {
      * @return true if it is a Collection item, false otherwise
      */
     public boolean isCollectionItem() {
-        switch (fieldType) {
-            case TEXT, DATE, NUMBER -> {
-                return true;
-            }
-            default -> {
-                return false;
-            }
-        }
+        return switch (fieldType) {
+            case TEXT, DATE, NUMBER -> true;
+            default -> false;
+        };
     }
 
     /**

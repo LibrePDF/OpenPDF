@@ -108,20 +108,12 @@ abstract class PdfFunction {
         if (type == null) {
             return null;
         }
-        switch (type.intValue()) {
-            case 0 -> {
-                return direct instanceof PRStream stream ? Sampled.read(stream) : null;
-            }
-            case 2 -> {
-                return new Exponential(dictionary);
-            }
-            case 3 -> {
-                return Stitching.read(dictionary, depth, budget);
-            }
-            default -> {
-                return null;
-            }
-        }
+        return switch (type.intValue()) {
+            case 0 -> direct instanceof PRStream stream ? Sampled.read(stream) : null;
+            case 2 -> new Exponential(dictionary);
+            case 3 -> Stitching.read(dictionary, depth, budget);
+            default -> null;
+        };
     }
 
     /**

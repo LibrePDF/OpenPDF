@@ -339,12 +339,11 @@ public class PdfPKCS7 {
                         MessageLocalization
                                 .getComposedMessage("can.t.decode.pkcs7signeddata.object"));
             }
-            if (!(pkcs instanceof ASN1Sequence)) {
+            if (!(pkcs instanceof ASN1Sequence signedData)) {
                 throw new IllegalArgumentException(
                         MessageLocalization
                                 .getComposedMessage("not.a.valid.pkcs.7.object.not.a.sequence"));
             }
-            ASN1Sequence signedData = (ASN1Sequence) pkcs;
             ASN1ObjectIdentifier objId = (ASN1ObjectIdentifier) signedData
                     .getObjectAt(0);
             if (!objId.getId().equals(ID_PKCS7_SIGNED_DATA)) {

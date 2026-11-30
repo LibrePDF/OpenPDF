@@ -653,10 +653,10 @@ public class PdfPRow {
                 float top = cell.getTop() - cell.getEffectivePaddingTop();
                 float bottom = cell.getTop() + cell.getEffectivePaddingBottom() - newHeight;
                 float right = cell.getRight() - cell.getEffectivePaddingRight();
-                switch (cell.getRotation()) {
-                    case 90, 270 -> y = setColumn(ct, bottom, left, top, right);
-                    default -> y = setColumn(ct, left, bottom, cell.isNoWrap() ? RIGHT_LIMIT : right, top);
-                }
+                y = switch (cell.getRotation()) {
+                    case 90, 270 -> setColumn(ct, bottom, left, top, right);
+                    default -> setColumn(ct, left, bottom, cell.isNoWrap() ? RIGHT_LIMIT : right, top);
+                };
                 int status;
                 try {
                     status = ct.go(true);

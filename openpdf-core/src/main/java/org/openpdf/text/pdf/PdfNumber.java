@@ -190,10 +190,9 @@ public class PdfNumber extends PdfObject implements Comparable<PdfNumber> {
         if (this == o) {
             return true;
         }
-        if (!(o instanceof PdfNumber)) {
+        if (!(o instanceof PdfNumber pdfNumber)) {
             return false;
         }
-        PdfNumber pdfNumber = (PdfNumber) o;
         return Double.compare(pdfNumber.value, value) == 0;
     }
 

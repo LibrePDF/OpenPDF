@@ -376,14 +376,14 @@ public class Normalize
 
         public String toString() {
             String back;
-            switch (type) {
-                case UNKNOWN -> back = rect.getWidth() + "*" + rect.getHeight();
-                case A3Landscape -> back = "A3 Landscape";
-                case A3Portrait -> back = "A3 Portrait";
-                case A4Landscape -> back = "A4 Landscape";
-                case A4Portrait -> back = "A4 Portrait";
-                default -> back = "";
-            }
+            back = switch (type) {
+                case UNKNOWN -> rect.getWidth() + "*" + rect.getHeight();
+                case A3Landscape -> "A3 Landscape";
+                case A3Portrait -> "A3 Portrait";
+                case A4Landscape -> "A4 Landscape";
+                case A4Portrait -> "A4 Portrait";
+                default -> "";
+            };
             return back;
         }
 
