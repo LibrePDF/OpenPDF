@@ -617,28 +617,25 @@ public class PdfAction extends PdfDictionary {
             if (o == null) {
                 continue;
             }
-            if (o instanceof PdfIndirectReference pdfIndirectReference) {
-                a.add(pdfIndirectReference);
-            } else if (o instanceof PdfLayer pdfLayer) {
-                a.add(pdfLayer.getRef());
-            } else if (o instanceof PdfName pdfName) {
-                a.add(pdfName);
-            } else if (o instanceof String) {
-                PdfName name = null;
-                String s = (String) o;
-                if (s.equalsIgnoreCase("on")) {
-                    name = PdfName.ON;
-                } else if (s.equalsIgnoreCase("off")) {
-                    name = PdfName.OFF;
-                } else if (s.equalsIgnoreCase("toggle")) {
-                    name = PdfName.TOGGLE;
-                } else {
-                    throw new IllegalArgumentException(MessageLocalization.getComposedMessage(
-                            "a.string.1.was.passed.in.state.only.on.off.and.toggle.are.allowed", s));
+            switch (o) {
+                case PdfIndirectReference pdfIndirectReference -> a.add(pdfIndirectReference);
+                case PdfLayer pdfLayer -> a.add(pdfLayer.getRef());
+                case PdfName pdfName -> a.add(pdfName);
+                case String s -> {
+                    PdfName name;
+                    if (s.equalsIgnoreCase("on")) {
+                        name = PdfName.ON;
+                    } else if (s.equalsIgnoreCase("off")) {
+                        name = PdfName.OFF;
+                    } else if (s.equalsIgnoreCase("toggle")) {
+                        name = PdfName.TOGGLE;
+                    } else {
+                        throw new IllegalArgumentException(MessageLocalization.getComposedMessage(
+                                "a.string.1.was.passed.in.state.only.on.off.and.toggle.are.allowed", s));
+                    }
+                    a.add(name);
                 }
-                a.add(name);
-            } else {
-                throw new IllegalArgumentException(
+                default -> throw new IllegalArgumentException(
                         MessageLocalization.getComposedMessage("invalid.type.was.passed.in.state.1",
                                 o.getClass().getName()));
             }

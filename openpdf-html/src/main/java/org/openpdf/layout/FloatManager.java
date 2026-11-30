@@ -122,7 +122,7 @@ public class FloatManager {
         List<BoxOffset> floats = getFloats(direction);
         if (!floats.isEmpty()) {
             Point offset = bfc.getOffset();
-            BoxOffset lastOffset = floats.get(floats.size() - 1);
+            BoxOffset lastOffset = floats.getLast();
             BlockBox last = lastOffset.box();
 
             Rectangle currentBounds = current.getMarginEdge(cssCtx, -offset.x, -offset.y);
@@ -161,7 +161,7 @@ public class FloatManager {
         List<BoxOffset> floats = getOpposingFloats(direction);
         if (!floats.isEmpty()) {
             Point offset = bfc.getOffset();
-            BoxOffset lastOffset = floats.get(floats.size() - 1);
+            BoxOffset lastOffset = floats.getLast();
 
             Rectangle currentBounds = current.getMarginEdge(cssCtx, -offset.x, -offset.y);
 

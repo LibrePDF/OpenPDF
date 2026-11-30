@@ -88,7 +88,7 @@ class ImageField extends InputField {
             intrinsicHeight = getBox().getHeight();
         }
 
-        button.addActionListener(event -> {
+        button.addActionListener(_ -> {
             XRLog.layout("Image pressed: Submit");
             getParentForm().submit(getComponent());
         });

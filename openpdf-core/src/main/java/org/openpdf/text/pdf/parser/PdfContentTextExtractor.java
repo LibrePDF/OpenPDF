@@ -85,7 +85,7 @@ public class PdfContentTextExtractor extends PdfContentStreamHandler {
         Optional.ofNullable(contextResult)
                 .map(FinalText::getText)
                 .filter(text -> !text.isEmpty())
-                .ifPresent(text -> newBuffer.add(contextResult));
+                .ifPresent(_ -> newBuffer.add(contextResult));
 
         textFragments = newBuffer;
     }

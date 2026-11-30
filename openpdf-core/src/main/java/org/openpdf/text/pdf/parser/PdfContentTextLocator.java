@@ -75,7 +75,6 @@ public class PdfContentTextLocator extends PdfContentStreamHandler {
      * @param page           PdfPage to inspect
      */
     public PdfContentTextLocator(TextAssembler renderListener, String pattern, int page) {
-        super(renderListener);
         if (pattern == null) {
             throw new IllegalArgumentException("Pattern cannot be null");
         }
@@ -83,6 +82,7 @@ public class PdfContentTextLocator extends PdfContentStreamHandler {
         if (pattern.isEmpty()) {
             throw new IllegalArgumentException("Pattern sequence must be longer than 0");
         }
+        super(renderListener);
         this.p = Pattern.compile(pattern);
         this.page = page;
         this.mode = MatchingStrategy.PATTERN;

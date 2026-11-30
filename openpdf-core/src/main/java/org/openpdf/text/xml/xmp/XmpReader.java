@@ -86,7 +86,7 @@ public class XmpReader {
             DocumentBuilderFactory fact = DocumentBuilderFactory.newInstance();
             fact.setNamespaceAware(true);
             DocumentBuilder db = fact.newDocumentBuilder();
-            db.setEntityResolver((publicId, systemId) -> new InputSource(new StringReader("")));
+            db.setEntityResolver((_, _) -> new InputSource(new StringReader("")));
             ByteArrayInputStream bais = new ByteArrayInputStream(bytes);
             domDocument = db.parse(bais);
         } catch (ParserConfigurationException e) {

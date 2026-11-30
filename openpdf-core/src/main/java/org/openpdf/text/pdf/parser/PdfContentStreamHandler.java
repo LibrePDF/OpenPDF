@@ -151,7 +151,7 @@ public abstract class PdfContentStreamHandler {
      */
     protected CMapAwareDocumentFont getFont(PRIndirectReference fontRef) {
         return documentFontCache.computeIfAbsent(fontRef.getNumber(),
-                n -> new CMapAwareDocumentFont(fontRef));
+                _ -> new CMapAwareDocumentFont(fontRef));
     }
 
     public void registerContentOperator(ContentOperator operator) {

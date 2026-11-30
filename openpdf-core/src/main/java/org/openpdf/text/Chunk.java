@@ -345,12 +345,12 @@ public class Chunk implements Element {
      * @since 2.1.2
      */
     public Chunk(DrawInterface separator, float tabPosition, boolean newline) {
-        this(OBJECT_REPLACEMENT_CHARACTER, new Font());
         if (tabPosition < 0) {
             throw new IllegalArgumentException(
                     MessageLocalization.getComposedMessage("a.tab.position.may.not.be.lower.than.0.yours.is.1",
                             String.valueOf(tabPosition)));
         }
+        this(OBJECT_REPLACEMENT_CHARACTER, new Font());
         setAttribute(TAB, new Object[]{separator, tabPosition, newline, (float) 0});
     }
 

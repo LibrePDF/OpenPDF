@@ -92,7 +92,7 @@ public class StyleSheet {
 
     public void loadStyle(String style, String key, String value) {
         style = style.toLowerCase();
-        Map<String, String> props = classMap.computeIfAbsent(style, k -> new HashMap<>());
+        Map<String, String> props = classMap.computeIfAbsent(style, _ -> new HashMap<>());
         props.put(key, value);
     }
 
@@ -102,7 +102,7 @@ public class StyleSheet {
 
     public void loadTagStyle(String tag, String key, String value) {
         tag = tag.toLowerCase();
-        Map<String, String> props = tagMap.computeIfAbsent(tag, k -> new HashMap<>());
+        Map<String, String> props = tagMap.computeIfAbsent(tag, _ -> new HashMap<>());
         props.put(key, value);
     }
 

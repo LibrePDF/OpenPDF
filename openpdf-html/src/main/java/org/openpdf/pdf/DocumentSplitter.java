@@ -226,22 +226,7 @@ public class DocumentSplitter implements ContentHandler {
         return _documents;
     }
 
-    private static final class Namespace {
-        private final String _prefix;
-        private final String _uri;
-
-        private Namespace(String prefix, String uri) {
-            _prefix = prefix;
-            _uri = uri;
-        }
-
-        public String getPrefix() {
-            return _prefix;
-        }
-
-        public String getUri() {
-            return _uri;
-        }
+    private record Namespace(String prefix, String uri) {
     }
 
     private static final class NamespaceScope {
@@ -268,12 +253,12 @@ public class DocumentSplitter implements ContentHandler {
         private void replay(ContentHandler contentHandler, Set<String> seen, boolean start)
                 throws SAXException {
             for (Namespace ns : _namespaces) {
-                if (!seen.contains(ns.getPrefix())) {
-                    seen.add(ns.getPrefix());
+                if (!seen.contains(ns.prefix())) {
+                    seen.add(ns.prefix());
                     if (start) {
-                        contentHandler.startPrefixMapping(ns.getPrefix(), ns.getUri());
+                        contentHandler.startPrefixMapping(ns.prefix(), ns.uri());
                     } else {
-                        contentHandler.endPrefixMapping(ns.getPrefix());
+                        contentHandler.endPrefixMapping(ns.prefix());
                     }
                 }
             }

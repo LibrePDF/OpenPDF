@@ -308,17 +308,17 @@ class FontDetails {
 
             // try to process IVS
             IVSResult ivsResult = tryProcessIVS(text, k + charCount, baseCp);
-            if (ivsResult.found) {
-                glyph[i++] = ivsResult.glyphCode;
-                glyphCodeCids.add(ivsResult.glyphCode);
-                k += charCount + ivsResult.vsCharCount;
+            if (ivsResult.found()) {
+                glyph[i++] = ivsResult.glyphCode();
+                glyphCodeCids.add(ivsResult.glyphCode());
+                k += charCount + ivsResult.vsCharCount();
                 continue;
             }
             // common glyph searching
             int[] metrics = ttu.getMetricsTT(baseCp);
             if (metrics != null) {
                 int m0 = metrics[0];
-                longTag.computeIfAbsent(m0, key -> new int[]{m0, metrics[1], baseCp});
+                longTag.computeIfAbsent(m0, _ -> new int[]{m0, metrics[1], baseCp});
                 if (!glyphCodeCidsUsed && !ttu.cff && baseCp <= 0xFFFF) {
                     glyph[i++] = baseCp;
                     unicodeCidsEmitted = true;
@@ -361,13 +361,13 @@ class FontDetails {
 
         int glyphCode = format14Metrics[0];
         Integer gl = glyphCode;
-        longTag.computeIfAbsent(gl, k -> new int[]{glyphCode, format14Metrics[1], baseCp, vsCp});
+        longTag.computeIfAbsent(gl, _ -> new int[]{glyphCode, format14Metrics[1], baseCp, vsCp});
         // also record the default glyph of the base character, so the base code point keeps a
         // deterministic glyph when a viewer regenerates the text without the variation selector
         int[] baseMetrics = ttu.getMetricsTT(baseCp);
         if (baseMetrics != null) {
             longTag.computeIfAbsent(baseMetrics[0],
-                    key -> new int[]{baseMetrics[0], baseMetrics[1], baseCp});
+                    _ -> new int[]{baseMetrics[0], baseMetrics[1], baseCp});
         }
         return new IVSResult(true, glyphCode, vsCharCount);
     }
@@ -459,7 +459,7 @@ class FontDetails {
             }
             // the code point of an astral character is kept, so the ToUnicode map can map the
             // glyph-code CID back to it
-            longTag.computeIfAbsent(glyphCode, key -> charCode != null
+            longTag.computeIfAbsent(glyphCode, _ -> charCode != null
                     ? new int[]{glyphCode, ttu.getGlyphWidth(glyphCode), charCode}
                     : new int[]{glyphCode, ttu.getGlyphWidth(glyphCode)});
         }
@@ -579,17 +579,8 @@ class FontDetails {
         this.subset = subset;
     }
 
-    private static class IVSResult {
+    private record IVSResult(boolean found, int glyphCode, int vsCharCount) {
+
         static final IVSResult NOT_FOUND = new IVSResult(false, 0, 0);
-
-        final boolean found;
-        final int glyphCode;
-        final int vsCharCount;
-
-        IVSResult(boolean found, int glyphCode, int vsCharCount) {
-            this.found = found;
-            this.glyphCode = glyphCode;
-            this.vsCharCount = vsCharCount;
-        }
     }
 }

@@ -284,7 +284,7 @@ final class ShadingPaints {
         private final List<Color> colors = new ArrayList<>();
 
         void add(float fraction, Color color) {
-            float last = fractions.isEmpty() ? -1f : fractions.get(fractions.size() - 1);
+            float last = fractions.isEmpty() ? -1f : fractions.getLast();
             float next = Math.max(fraction, last < 0f ? 0f : last + EPSILON / 4);
             if (next > 1f) {
                 return;

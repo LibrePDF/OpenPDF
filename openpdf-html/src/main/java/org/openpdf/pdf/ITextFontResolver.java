@@ -170,8 +170,8 @@ public class ITextFontResolver implements FontResolver {
 
         // Try each font source in order until one works
         for (FontSrc fontSrc : fontSources) {
-            String uri = fontSrc.uri;
-            String format = fontSrc.format;
+            String uri = fontSrc.uri();
+            String format = fontSrc.format();
 
             // Check if format is supported
             if (!fontSupported(uri, format)) {
@@ -225,14 +225,7 @@ public class ITextFontResolver implements FontResolver {
     /**
      * Represents a font source with URI and optional format.
      */
-    private static class FontSrc {
-        final String uri;
-        @Nullable final String format;
-
-        FontSrc(String uri, @Nullable String format) {
-            this.uri = uri;
-            this.format = format;
-        }
+    private record FontSrc(String uri, @Nullable String format) {
     }
 
     /**
@@ -304,7 +297,7 @@ public class ITextFontResolver implements FontResolver {
     }
 
     private File[] filesWithExtensions(File f, String... extensions) {
-        return requireNonNull(f.listFiles((d, name) -> {
+        return requireNonNull(f.listFiles((_, name) -> {
             String lower = name.toLowerCase(ROOT);
             return Stream.of(extensions).anyMatch(extension -> lower.endsWith(extension));
         }));

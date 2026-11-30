@@ -582,39 +582,39 @@ public class BarcodeDatamatrix {
 
     private void draw(byte[] data, int dataSize, DmParams dm) {
         int ws = dimensions.getBorder();
-        int xByte = (dm.width + ws * 2 + 7) / 8;
+        int xByte = (dm.width() + ws * 2 + 7) / 8;
         Arrays.fill(image, (byte) 0);
 
         //alignment patterns
         //dotted horizontal line
-        for (int i = ws; i < dm.height + ws; i += dm.heightSection) {
-            for (int j = ws; j < dm.width + ws; j += 2) {
+        for (int i = ws; i < dm.height() + ws; i += dm.heightSection()) {
+            for (int j = ws; j < dm.width() + ws; j += 2) {
                 setBit(j, i, xByte);
             }
         }
         //solid horizontal line
-        for (int i = dm.heightSection - 1 + ws; i < dm.height + ws; i += dm.heightSection) {
-            for (int j = ws; j < dm.width + ws; ++j) {
+        for (int i = dm.heightSection() - 1 + ws; i < dm.height() + ws; i += dm.heightSection()) {
+            for (int j = ws; j < dm.width() + ws; ++j) {
                 setBit(j, i, xByte);
             }
         }
         //solid vertical line
-        for (int i = ws; i < dm.width + ws; i += dm.widthSection) {
-            for (int j = ws; j < dm.height + ws; ++j) {
+        for (int i = ws; i < dm.width() + ws; i += dm.widthSection()) {
+            for (int j = ws; j < dm.height() + ws; ++j) {
                 setBit(i, j, xByte);
             }
         }
         //dotted vertical line
-        for (int i = dm.widthSection - 1 + ws; i < dm.width + ws; i += dm.widthSection) {
-            for (int j = 1 + ws; j < dm.height + ws; j += 2) {
+        for (int i = dm.widthSection() - 1 + ws; i < dm.width() + ws; i += dm.widthSection()) {
+            for (int j = 1 + ws; j < dm.height() + ws; j += 2) {
                 setBit(i, j, xByte);
             }
         }
         int p = 0;
-        for (int ys = 0; ys < dm.height; ys += dm.heightSection) {
-            for (int y = 1; y < dm.heightSection - 1; ++y) {
-                for (int xs = 0; xs < dm.width; xs += dm.widthSection) {
-                    for (int x = 1; x < dm.widthSection - 1; ++x) {
+        for (int ys = 0; ys < dm.height(); ys += dm.heightSection()) {
+            for (int y = 1; y < dm.heightSection() - 1; ++y) {
+                for (int xs = 0; xs < dm.width(); xs += dm.widthSection()) {
+                    for (int x = 1; x < dm.widthSection() - 1; ++x) {
                         int z = place[p++];
                         if (z == 1 || (z > 1 && ((data[z / 8 - 1] & 0xff) & (128 >> (z % 8))) != 0)) {
                             setBit(x + xs + ws, y + ys + ws, xByte);
@@ -769,23 +769,23 @@ public class BarcodeDatamatrix {
         if (dimensions.getHeight() == 0 || dimensions.getWidth() == 0) {
             DmParams last = dmSizes[dmSizes.length - 1];
             e = getEncodation(text, textOffset + extOut, textSize - extOut, data, extCount,
-                    last.dataSize - extCount,
+                    last.dataSize() - extCount,
                     this.options, false);
             if (e < 0) {
                 return DM_ERROR_TEXT_TOO_BIG;
             }
             e += extCount;
             for (k = 0; k < dmSizes.length; ++k) {
-                if (dmSizes[k].dataSize >= e) {
+                if (dmSizes[k].dataSize() >= e) {
                     break;
                 }
             }
             dm = dmSizes[k];
-            dimensions.setHeight(dm.height);
-            dimensions.setWidth(dm.width);
+            dimensions.setHeight(dm.height());
+            dimensions.setWidth(dm.width());
         } else {
             for (k = 0; k < dmSizes.length; ++k) {
-                if (dimensions.getHeight() == dmSizes[k].height && dimensions.getWidth() == dmSizes[k].width) {
+                if (dimensions.getHeight() == dmSizes[k].height() && dimensions.getWidth() == dmSizes[k].width()) {
                     break;
                 }
             }
@@ -793,7 +793,7 @@ public class BarcodeDatamatrix {
                 return DM_ERROR_INVALID_SQUARE;
             }
             dm = dmSizes[k];
-            e = getEncodation(text, textOffset + extOut, textSize - extOut, data, extCount, dm.dataSize - extCount,
+            e = getEncodation(text, textOffset + extOut, textSize - extOut, data, extCount, dm.dataSize() - extCount,
                     this.options, true);
             if (e < 0) {
                 return DM_ERROR_TEXT_TOO_BIG;
@@ -803,13 +803,13 @@ public class BarcodeDatamatrix {
         if ((this.options & DM_TEST) != 0) {
             return DM_NO_ERROR;
         }
-        image = new byte[(((dm.width + 2 * dimensions.getBorder()) + 7) / 8) * (dm.height
+        image = new byte[(((dm.width() + 2 * dimensions.getBorder()) + 7) / 8) * (dm.height()
                 + 2 * dimensions.getBorder())];
-        makePadding(data, e, dm.dataSize - e);
-        place = Placement.doPlacement(dm.height - (dm.height / dm.heightSection * 2),
-                dm.width - (dm.width / dm.widthSection * 2));
-        int full = dm.dataSize + ((dm.dataSize + 2) / dm.dataBlock) * dm.errorBlock;
-        ReedSolomon.generateECC(data, dm.dataSize, dm.dataBlock, dm.errorBlock);
+        makePadding(data, e, dm.dataSize() - e);
+        place = Placement.doPlacement(dm.height() - (dm.height() / dm.heightSection() * 2),
+                dm.width() - (dm.width() / dm.widthSection() * 2));
+        int full = dm.dataSize() + ((dm.dataSize() + 2) / dm.dataBlock()) * dm.errorBlock();
+        ReedSolomon.generateECC(data, dm.dataSize(), dm.dataBlock(), dm.errorBlock());
         draw(data, full, dm);
         return DM_NO_ERROR;
     }
@@ -979,26 +979,8 @@ public class BarcodeDatamatrix {
         this.options = options;
     }
 
-    private static class DmParams {
-
-        int height;
-        int width;
-        int heightSection;
-        int widthSection;
-        int dataSize;
-        int dataBlock;
-        int errorBlock;
-
-        DmParams(int height, int width, int heightSection, int widthSection, int dataSize, int dataBlock,
-                int errorBlock) {
-            this.height = height;
-            this.width = width;
-            this.heightSection = heightSection;
-            this.widthSection = widthSection;
-            this.dataSize = dataSize;
-            this.dataBlock = dataBlock;
-            this.errorBlock = errorBlock;
-        }
+    private record DmParams(int height, int width, int heightSection, int widthSection, int dataSize,
+            int dataBlock, int errorBlock) {
     }
 
     static class Placement {

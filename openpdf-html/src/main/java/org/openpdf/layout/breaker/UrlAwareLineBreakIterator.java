@@ -50,28 +50,28 @@ public class UrlAwareLineBreakIterator extends BreakIterator {
                 return BreakIterator.DONE;
             }
 
-            if ("://".equals(substring(new Range(currentRange.getStop(), -1, 2)))) {
-                searchRange = searchRange.withStart(currentRange.getStop() + 2);
+            if ("://".equals(substring(new Range(currentRange.stop(), -1, 2)))) {
+                searchRange = searchRange.withStart(currentRange.stop() + 2);
                 advanceDelegate(); // no reached-end check needed here, because there are at least two slashes ahead
             }
         }
-        searchRange = searchRange.withStop(currentRange.getStop());
+        searchRange = searchRange.withStop(currentRange.stop());
 
         searchRange = trimSearchRange(searchRange);
         int nextSlash = findSlashInRange(searchRange);
         currentRange = currentRange.withStart(nextSlash > -1 ? nextSlash : delegate.current());
 
-        return currentRange.getStart();
+        return currentRange.start();
     }
 
     private Range trimSearchRange(Range searchRange) {
         // Exclude leading breaking characters (should really only be a slash).
-        while (searchRange.getStart() < currentRange.getStop() && BREAKING_CHARS.indexOf(text.charAt(searchRange.getStart())) > -1) {
+        while (searchRange.start() < currentRange.stop() && BREAKING_CHARS.indexOf(text.charAt(searchRange.start())) > -1) {
             searchRange = searchRange.incrementStart();
         }
 
         // Exclude trailing breaking characters.
-        while (searchRange.getStop() > searchRange.getStart() && BREAKING_CHARS.indexOf(text.charAt(searchRange.getStop() - 1)) > -1) {
+        while (searchRange.stop() > searchRange.start() && BREAKING_CHARS.indexOf(text.charAt(searchRange.stop() - 1)) > -1) {
             searchRange = searchRange.decrementStop();
         }
 
@@ -79,23 +79,23 @@ public class UrlAwareLineBreakIterator extends BreakIterator {
     }
 
     private int findSlashInRange(Range searchRange) {
-        int nextSlash = text.indexOf('/', searchRange.getStart());
-        return nextSlash < searchRange.getStop() ? nextSlash : -1;
+        int nextSlash = text.indexOf('/', searchRange.start());
+        return nextSlash < searchRange.stop() ? nextSlash : -1;
     }
 
     private String substring(Range range) {
-        return text.substring(Math.max(0, range.getStart()), Math.min(text.length(), range.getStop()));
+        return text.substring(Math.max(0, range.start()), Math.min(text.length(), range.stop()));
     }
 
     private void checkNotAheadOfDelegate() {
         // This is a sanity check. We should never be in this state.
-        if (currentRange.getStart() > delegate.current()) {
+        if (currentRange.start() > delegate.current()) {
             throw new IllegalStateException("Iterator ahead of delegate.");
         }
     }
 
     private boolean isDelegateInSync() {
-        return currentRange.getStart() == delegate.current();
+        return currentRange.start() == delegate.current();
     }
 
     private boolean advanceDelegate() {
@@ -146,13 +146,10 @@ public class UrlAwareLineBreakIterator extends BreakIterator {
         currentRange = new Range(delegate.current(), delegate.current());
     }
 
-    private static final class Range {
-        private final int start;
-        private final int stop;
+    private record Range(int start, int stop) {
 
-        public Range(int start, int stop) {
-            this.start = start;
-            this.stop = Math.max(start, stop);
+        Range {
+            stop = Math.max(start, stop);
         }
 
         public Range(int referencePoint, int startOffset, int stopOffset) {
@@ -175,14 +172,6 @@ public class UrlAwareLineBreakIterator extends BreakIterator {
         public Range decrementStop() {
             int newStop = stop - 1;
             return new Range(Math.min(start, newStop), newStop);
-        }
-
-        public int getStart() {
-            return start;
-        }
-
-        public int getStop() {
-            return stop;
         }
 
         @Override

@@ -3530,7 +3530,7 @@ public class PdfDocument extends Document {
             pageMap.put(cell, i);
 
             Integer pageInteger = pageNumber;
-            Set<PdfCell> set = pageCellSetMap.computeIfAbsent(pageInteger, k -> new HashSet<>());
+            Set<PdfCell> set = pageCellSetMap.computeIfAbsent(pageInteger, _ -> new HashSet<>());
             set.add(cell);
 
             return i;

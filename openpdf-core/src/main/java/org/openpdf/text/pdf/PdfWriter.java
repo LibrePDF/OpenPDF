@@ -94,7 +94,6 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.logging.Level;
 import java.util.logging.Logger;
-import java.util.stream.Collectors;
 
 /**
  * A <CODE>DocWriter</CODE> class for PDF.
@@ -2481,7 +2480,7 @@ public class PdfWriter extends DocWriter implements
 
         List<PdfOCG> docOrder = documentOCGorder.stream()
                 .filter(pdfOCG -> ((PdfLayer) pdfOCG).getParent() == null)
-                .collect(Collectors.toList());
+                .toList();
 
         PdfArray order = new PdfArray();
         for (PdfOCG o1 : docOrder) {

@@ -223,7 +223,7 @@ public class PdfTable extends Rectangle {
      */
 
     int rows() {
-        return cells.isEmpty() ? 0 : cells.get(cells.size() - 1).rownumber() + 1;
+        return cells.isEmpty() ? 0 : cells.getLast().rownumber() + 1;
     }
 
     /**

@@ -96,9 +96,9 @@ public class RomanNumberFactory {
             // loop over the array with values for m-d-c-l-x-v-i
             RomanDigit dig = roman[pos];
             // adding as many digits as we can
-            while (index >= dig.value) {
-                buf.append(dig.digit);
-                index -= dig.value;
+            while (index >= dig.value()) {
+                buf.append(dig.digit());
+                index -= dig.value();
             }
             // we have the complete number
             if (index <= 0) {
@@ -106,14 +106,14 @@ public class RomanNumberFactory {
             }
             // look for the next digit that can be used in a special way
             int j = pos;
-            while (!roman[++j].pre) {
+            while (!roman[++j].pre()) {
                 // find j
             }
 
             // does the special notation apply?
-            if (index + roman[j].value >= dig.value) {
-                buf.append(roman[j].digit).append(dig.digit);
-                index -= dig.value - roman[j].value;
+            if (index + roman[j].value() >= dig.value()) {
+                buf.append(roman[j].digit()).append(dig.digit());
+                index -= dig.value() - roman[j].value();
             }
             pos++;
         }
@@ -157,35 +157,11 @@ public class RomanNumberFactory {
 
     /**
      * Helper class for Roman Digits
+     *
+     * @param digit part of a roman number
+     * @param value value of the roman digit
+     * @param pre   can the digit be used as a prefix
      */
-    private static class RomanDigit {
-
-        /**
-         * part of a roman number
-         */
-        public char digit;
-
-        /**
-         * value of the roman digit
-         */
-        public int value;
-
-        /**
-         * can the digit be used as a prefix
-         */
-        public boolean pre;
-
-        /**
-         * Constructs a roman digit
-         *
-         * @param digit the roman digit
-         * @param value the value
-         * @param pre   can it be used as a prefix
-         */
-        RomanDigit(char digit, int value, boolean pre) {
-            this.digit = digit;
-            this.value = value;
-            this.pre = pre;
-        }
+    private record RomanDigit(char digit, int value, boolean pre) {
     }
 }

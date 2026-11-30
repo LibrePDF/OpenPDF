@@ -466,7 +466,7 @@ final class OpenPdfCorePageRenderer {
             if (parsed.isEmpty() || !page.spend(1)) {
                 return;
             }
-            PdfLiteral op = (PdfLiteral) parsed.get(parsed.size() - 1);
+            PdfLiteral op = (PdfLiteral) parsed.getLast();
             try {
                 dispatch(op.toString(), parsed);
             } catch (RuntimeException e) {

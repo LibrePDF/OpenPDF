@@ -227,7 +227,7 @@ public class PdfTextExtractor {
             PdfContentParser ps = new PdfContentParser(new PRTokeniser(contentBytes));
             List<PdfObject> operands = new ArrayList<>();
             while (ps.parse(operands).size() > 0) {
-                PdfLiteral operator = (PdfLiteral) operands.get(operands.size() - 1);
+                PdfLiteral operator = (PdfLiteral) operands.getLast();
                 handler.invokeOperator(operator, operands, resources);
             }
         } catch (Exception e) {
