@@ -916,22 +916,6 @@ public class BarcodeDatamatrix {
     }
 
     /**
-     * @deprecated use {@link #getBorder()}
-     */
-    @Deprecated(since = "OpenPDF 2.0.3", forRemoval = true)
-    public int getWs() {
-        return getBorder();
-    }
-
-    /**
-     * @deprecated use {@link #setBorder(int)}
-     */
-    @Deprecated(since = "OpenPDF 2.0.3", forRemoval = true)
-    public void setWs(int border) {
-        setBorder(border);
-    }
-
-    /**
      * Gets the whitespace border around the barcode.
      *
      * @return the whitespace border around the barcode

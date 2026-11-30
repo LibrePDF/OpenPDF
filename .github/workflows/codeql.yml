@@ -32,6 +32,8 @@ jobs:
         with:
           distribution: temurin
           java-version: 25
+          # Keeps the Maven distribution of the wrapper and the local repository between runs.
+          cache: maven
 
       # Initializes the CodeQL tools for scanning.
       - name: Initialize CodeQL

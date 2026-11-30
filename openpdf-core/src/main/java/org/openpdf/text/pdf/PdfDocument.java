@@ -50,7 +50,6 @@
 package org.openpdf.text.pdf;
 
 import static org.openpdf.text.pdf.PdfAnnotation.FLAGS_PRINT;
-import static java.awt.Font.LAYOUT_RIGHT_TO_LEFT;
 
 import org.openpdf.text.Anchor;
 import org.openpdf.text.Annotation;
@@ -302,6 +301,10 @@ public class PdfDocument extends Document {
      * This is the flag meaning whether document is creating footer.
      */
     private boolean isDoFooter = false;
+    /**
+     * Whether annotations placed on a later page were still waiting for it when the current page was started.
+     */
+    private boolean delayedAnnotationsPending;
 
     /**
      * Constructs a new PDF document.
@@ -327,19 +330,20 @@ public class PdfDocument extends Document {
         cell.setBorder(Table.NO_BORDER);
         cell.setPadding(0);
         for (int i = 0; i < paragraph.size(); i++) {
-            if (paragraph.get(i) instanceof Chunk) {
+            if (isInlineElement(paragraph.get(i))) {
                 Paragraph subParagraph = new Paragraph();
                 boolean hasNewLine = false;
                 do {
-                    Chunk chunk = (Chunk) paragraph.get(i);
+                    Element inline = paragraph.get(i);
                     i++;
-                    if (chunk.getContent().equals("\n")) {
+                    if (inline instanceof Chunk && ((Chunk) inline).getContent().equals("\n")) {
                         hasNewLine = true;
                         break;
                     } else {
-                        subParagraph.add(chunk);
+                        // anchors are kept as they are, so that their links are preserved
+                        subParagraph.add(inline);
                     }
-                } while (i < paragraph.size() && paragraph.get(i) instanceof Chunk);
+                } while (i < paragraph.size() && isInlineElement(paragraph.get(i)));
                 i--;
                 // It's important to set the leading here.
                 subParagraph.setLeading(paragraph.getLeading());
@@ -353,6 +357,10 @@ public class PdfDocument extends Document {
         }
         table.addCell(cell);
         return table;
+    }
+
+    private static boolean isInlineElement(Element element) {
+        return element instanceof Chunk || element instanceof Anchor;
     }
 
     /**
@@ -840,7 +848,7 @@ public class PdfDocument extends Document {
             if (imageWait != null || wasImage) {
                 newPage();
             }
-            if (annotationsImp.hasUnusedAnnotations()) {
+            if (delayedAnnotationsPending) {
                 throw new RuntimeException(MessageLocalization.getComposedMessage(
                         "not.all.annotations.could.be.added.to.the.document.the.document.doesn.t.have.enough.pages"));
             }
@@ -1158,6 +1166,9 @@ public class PdfDocument extends Document {
 
         // initialization of some page objects
         annotationsImp.resetAnnotations();
+        // Only annotations waiting for a later page are held at this point. The header and footer drawn below may
+        // add annotations of their own, which are no sign of a missing page if this page is never written.
+        delayedAnnotationsPending = annotationsImp.hasUnusedAnnotations();
         pageResources = new PageResources();
 
         writer.resetContent();
@@ -1403,7 +1414,7 @@ public class PdfDocument extends Document {
         } else if (isJustified) {
             if (line.isNewlineSplit() && line.widthLeft() >= (lastBaseFactor * (ratio * numberOfSpaces + lineLen
                     - 1))) {
-                if (line.isRTL() || (LayoutProcessor.isEnabled() && LayoutProcessor.isSet(LAYOUT_RIGHT_TO_LEFT))) {
+                if (line.isRTL()) {
                     text.moveText(line.widthLeft() - lastBaseFactor * (ratio * numberOfSpaces + lineLen - 1), 0);
                 }
                 baseWordSpacing = ratio * lastBaseFactor;
@@ -1730,9 +1741,6 @@ public class PdfDocument extends Document {
                 } else {
                     float spaceCorrection = -baseWordSpacing * 1000f / chunk.font.size() / hScale;
                     PdfTextArray textArray = new PdfTextArray();
-                    if (LayoutProcessor.isEnabled() && LayoutProcessor.isSet(LAYOUT_RIGHT_TO_LEFT)) {
-                        textArray.setRTL(true);
-                    }
                     textArray.add(s.substring(0, idx));
                     int lastIdx = idx;
                     while ((idx = indexOfSpace(s, lastIdx + 1)) >= 0) {

@@ -15,10 +15,13 @@ import java.awt.Composite;
 import java.awt.Font;
 import java.awt.FontFormatException;
 import java.awt.Graphics2D;
+import java.awt.Paint;
 import java.awt.RenderingHints;
 import java.awt.Shape;
+import java.awt.TexturePaint;
 import java.awt.color.ColorSpace;
 import java.awt.geom.AffineTransform;
+import java.awt.geom.NoninvertibleTransformException;
 import java.awt.geom.Path2D;
 import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
@@ -31,16 +34,22 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Deque;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
+import java.util.Iterator;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import javax.imageio.ImageIO;
+import javax.imageio.ImageReader;
+import javax.imageio.stream.ImageInputStream;
 
 import org.openpdf.text.pdf.CMapAwareDocumentFont;
 import org.openpdf.text.pdf.PRIndirectReference;
@@ -106,6 +115,14 @@ import org.openpdf.text.pdf.PdfString;
  * ignored. Pages that rely heavily on those features may render with missing
  * content.</p>
  *
+ * <h2>Annotations</h2>
+ * <p>After the page content stream, each {@code /Annots} entry's normal
+ * appearance stream ({@code /AP /N}, resolving an {@code /AS} state name when
+ * {@code /N} is a sub-dictionary of states) is rendered at its {@code /Rect}
+ * per the PDF §12.5.5 placement algorithm. Hidden/NoView-flagged and Popup
+ * annotations, and annotations with no usable appearance stream, are
+ * skipped &mdash; no default appearance is synthesized.</p>
+ *
  * <h2>Text rendering</h2>
  * <p>For each {@code Tf}-selected font, the renderer pulls the embedded font
  * program ({@code FontFile2}, {@code FontFile3} or {@code FontFile} on the
@@ -162,6 +179,8 @@ final class OpenPdfCorePageRenderer {
     private static final Set<PdfName> DEVICE_CMYK_NAMES = Set.of(
             PdfName.DEVICECMYK, new PdfName("CMYK"));
 
+    private static final int ANNOTATION_FLAG_HIDDEN = 1 << 1; // PDF §12.5.3, bit position 2
+    private static final int ANNOTATION_FLAG_NOVIEW = 1 << 5; // PDF §12.5.3, bit position 6
     // Sentinel for "no explicit Lab /WhitePoint" -- callers fall back to a default D50 white
     // point. Using an empty array rather than null avoids null-array returns/fields.
     private static final float[] NO_LAB_WHITE_POINT = new float[0];
@@ -178,20 +197,92 @@ final class OpenPdfCorePageRenderer {
      */
     private static final String INLINE_IMAGE_PREFIX = "__inline_image__";
 
+    /**
+     * The number of Form XObjects that can be drawn inside each other. Real documents nest a few
+     * levels deep; the limit keeps a long chain of forms from overflowing the stack.
+     */
+    private static final int MAX_FORM_DEPTH = 32;
+
+    /**
+     * The amount of work that is spent on one page: an operator counts as one unit and drawing
+     * a Form XObject as {@link #FORM_WORK} units. Forms can draw each other many times, so that
+     * a few small forms describe more work than any computer can do. Rendering of a page stops
+     * when the limit is reached. A page of a real document stays far below it.
+     */
+    static final long MAX_PAGE_WORK = 20_000_000L;
+
+    /**
+     * The work that drawing a Form XObject counts for, on top of the operators in it.
+     */
+    private static final int FORM_WORK = 64;
+
+    /**
+     * The largest cell of a tiling pattern that is drawn, in pixels. A larger cell is drawn at a
+     * lower resolution.
+     */
+    private static final int MAX_TILE_PIXELS = 4_000_000;
+
+    /**
+     * The number of pixels of pattern cells that are kept for one page, so that a pattern that is
+     * used again does not have to be drawn again.
+     */
+    private static final long MAX_CACHED_TILE_PIXELS = 16_000_000L;
+
+    /**
+     * The pixels of a pattern cell that count as one unit of work.
+     */
+    private static final int TILE_PIXELS_PER_WORK = 256;
+
+    private static final Set<String> FILL_COLOR_OPERATORS = Set.of("g", "rg", "k", "cs", "sc", "scn");
+    private static final Set<String> STROKE_COLOR_OPERATORS = Set.of("G", "RG", "K", "CS", "SC", "SCN");
+    private static final PdfName LENGTH2 = new PdfName("Length2");
+
+    /**
+     * The largest JPEG or JPEG 2000 image that is decoded, in pixels. The size of such an image
+     * is in its own header, and a file of a few hundred bytes can announce any size. 100 million
+     * pixels is a scan of an A3 page at 600 dpi with room to spare, and takes 300 MB as an RGB image.
+     */
+    static final long MAX_ENCODED_IMAGE_PIXELS = 100_000_000L;
+
     private final Graphics2D g2;
     private final PdfDictionary resources;
     private final Map<String, CMapAwareDocumentFont> fontCache = new HashMap<>();
     /**
      * Embedded-font program cache keyed by the FontDescriptor's identity. Re-parsing a
      * TrueType program for every {@code Tj} call would be wasteful; a single page can
-     * reference the same font hundreds of times.
+     * reference the same font hundreds of times. Shared with the nested renderers.
      */
-    private final Map<PdfDictionary, Font> awtFontCache = new HashMap<>();
+    private final Map<PdfDictionary, Font> awtFontCache;
     /**
      * Decoded inline images, keyed by the synthetic XObject name we substitute into
      * the content stream in place of the original {@code BI...EI} block.
      */
     private final Map<String, BufferedImage> inlineImages = new HashMap<>();
+    /**
+     * The Form XObjects and appearance streams that are being drawn right now, from the page
+     * down to this renderer. Shared with the nested renderers, so that a form that draws itself,
+     * directly or through other forms, is not entered again.
+     */
+    private final Set<PRStream> formsInProgress;
+    /**
+     * What the renderer of a page and the renderers of its forms have in common.
+     */
+    private final PageState page;
+    /**
+     * The transform of the graphics when this renderer started: the coordinate space of the page,
+     * form, pattern cell or glyph that it draws. Patterns are placed in this space, whatever the
+     * current transformation matrix is when they are used.
+     */
+    private final AffineTransform baseTransform;
+    /**
+     * Whether this renderer draws a glyph of a Type 3 font.
+     */
+    private boolean glyphRenderer;
+    /**
+     * Whether colour operators are skipped: in a glyph that says it has no colour of its own
+     * ({@code d1}) and in the cell of an uncoloured tiling pattern.
+     */
+    private boolean ignoreColors;
 
     private final Deque<GState> stateStack = new ArrayDeque<>();
     private final Deque<AffineTransform> ctmStack = new ArrayDeque<>();
@@ -218,9 +309,59 @@ final class OpenPdfCorePageRenderer {
     private AffineTransform textLineMatrix;
 
     private OpenPdfCorePageRenderer(Graphics2D g2, PdfDictionary resources) {
+        this(g2, resources, new PageState());
+    }
+
+    private OpenPdfCorePageRenderer(Graphics2D g2, PdfDictionary resources, PageState page) {
         this.g2 = g2;
         this.resources = resources;
+        this.page = page;
+        this.formsInProgress = page.formsInProgress;
+        this.awtFontCache = page.awtFonts;
+        this.baseTransform = g2.getTransform();
         this.state = new GState();
+    }
+
+    /**
+     * The state that the renderer of a page shares with the renderers of the forms on it.
+     */
+    private static final class PageState {
+
+        private final Set<PRStream> formsInProgress = Collections.newSetFromMap(new IdentityHashMap<>());
+        private final Map<PdfDictionary, Font> awtFonts = new HashMap<>();
+        /**
+         * The fonts of the page and its forms by object number, {@code null} for a font that cannot be read.
+         */
+        private final Map<Integer, CMapAwareDocumentFont> fonts = new HashMap<>();
+        /**
+         * The Type 3 fonts by object number, {@code null} for a font of another type.
+         */
+        private final Map<Integer, Type3Font> type3Fonts = new HashMap<>();
+        /**
+         * The cells of the coloured tiling patterns that have been drawn.
+         */
+        private final Map<PRStream, TexturePaint> tiles = new IdentityHashMap<>();
+        private long cachedTilePixels;
+        private long work;
+
+        /**
+         * Counts work against the limit of the page.
+         *
+         * @param units the amount of work that is about to be done
+         * @return {@code false} if the page has used up its work and rendering has to stop
+         */
+        private boolean spend(int units) {
+            if (work > MAX_PAGE_WORK) {
+                return false;
+            }
+            work += units;
+            if (work > MAX_PAGE_WORK) {
+                LOG.log(Level.WARNING, "Stopped rendering a page that needs more than {0} operations",
+                        MAX_PAGE_WORK);
+                return false;
+            }
+            return true;
+        }
     }
 
     /**
@@ -298,6 +439,14 @@ final class OpenPdfCorePageRenderer {
 
         OpenPdfCorePageRenderer renderer = new OpenPdfCorePageRenderer(g2, resources);
         renderer.processContent(reader.getPageContent(pageNumber));
+
+        // Annotation /Rect coordinates are defined in the same page space "initial" maps to
+        // device space. A malformed content stream with unbalanced q/Q (or a top-level cm) can
+        // leave g2's transform/clip in an arbitrary state after processContent returns, so reset
+        // both explicitly rather than assuming the content stream cleaned up after itself.
+        g2.setTransform(initial);
+        g2.setClip(null);
+        renderer.renderAnnotations(pageDict);
     }
 
     private void processContent(byte[] contentBytes) throws IOException {
@@ -314,7 +463,7 @@ final class OpenPdfCorePageRenderer {
                 LOG.log(Level.FINE, "Aborting content stream early due to: {0}", e);
                 return;
             }
-            if (parsed.isEmpty()) {
+            if (parsed.isEmpty() || !page.spend(1)) {
                 return;
             }
             PdfLiteral op = (PdfLiteral) parsed.get(parsed.size() - 1);
@@ -433,10 +582,9 @@ final class OpenPdfCorePageRenderer {
             throws IOException {
         // Synthetic JPEG path: hdr told us to defer to ImageIO.
         if (components == 0) {
-            return ImageIO.read(new ByteArrayInputStream(decoded));
+            return readEncodedImage(decoded);
         }
-        int rowBytes = width * components;
-        if (decoded.length < rowBytes * height) {
+        if (!holdsRaster(decoded, width, height, components)) {
             return null;
         }
         switch (components) {
@@ -677,6 +825,17 @@ final class OpenPdfCorePageRenderer {
      * Dispatches one operator. Operands include the trailing operator literal at index size-1.
      */
     private void dispatch(String op, List<PdfObject> operands) {
+        if (FILL_COLOR_OPERATORS.contains(op)) {
+            if (ignoreColors) {
+                return;
+            }
+            state.fillPattern = null;
+        } else if (STROKE_COLOR_OPERATORS.contains(op)) {
+            if (ignoreColors) {
+                return;
+            }
+            state.strokePattern = null;
+        }
         switch (op) {
             // --- Graphics state ---
             case "q":
@@ -773,12 +932,14 @@ final class OpenPdfCorePageRenderer {
             case "scn":
                 state.fillColor = applyAlpha(
                         colorFromOperands(state.fillColorSpace, state.fillLabWhitePoint, operands), state.fillAlpha);
+                state.fillPattern = patternFromOperands(operands);
                 break;
             case "SC":
             case "SCN":
                 state.strokeColor = applyAlpha(
                         colorFromOperands(state.strokeColorSpace, state.strokeLabWhitePoint, operands),
                         state.strokeAlpha);
+                state.strokePattern = patternFromOperands(operands);
                 break;
 
             // --- Path construction ---
@@ -906,7 +1067,8 @@ final class OpenPdfCorePageRenderer {
                 PdfObject nameOperand = operands.get(0);
                 if (nameOperand instanceof PdfName name) {
                     String fontKey = name.toString().substring(1); // strip leading '/'
-                    state.font = lookupFont(fontKey);
+                    state.type3Font = lookupType3Font(name);
+                    state.font = state.type3Font == null ? lookupFont(fontKey) : null;
                 }
                 state.fontSize = num(operands, 1);
                 break;
@@ -950,20 +1112,20 @@ final class OpenPdfCorePageRenderer {
 
             // --- Text showing ---
             case "Tj":
-                showText(decodeString((PdfString) operands.get(0)));
+                showString((PdfString) operands.get(0));
                 break;
             case "TJ":
                 showTextArray((PdfArray) operands.get(0));
                 break;
             case "'":
                 textMoveTo(0, -state.leading);
-                showText(decodeString((PdfString) operands.get(0)));
+                showString((PdfString) operands.get(0));
                 break;
             case "\"":
                 state.wordSpacing = num(operands, 0);
                 state.charSpacing = num(operands, 1);
                 textMoveTo(0, -state.leading);
-                showText(decodeString((PdfString) operands.get(2)));
+                showString((PdfString) operands.get(2));
                 break;
 
             // --- XObject invocation ---
@@ -971,6 +1133,21 @@ final class OpenPdfCorePageRenderer {
                 if (operands.get(0) instanceof PdfName xobjName) {
                     doXObject(xobjName.toString().substring(1));
                 }
+                break;
+
+            // --- Shading ---
+            case "sh":
+                if (operands.get(0) instanceof PdfName shadingName) {
+                    paintShading(shadingName);
+                }
+                break;
+
+            // --- Glyphs of Type 3 fonts ---
+            case "d0":
+                break;
+            case "d1":
+                // the glyph only describes a shape, which is drawn in the colour of the text
+                ignoreColors = glyphRenderer;
                 break;
 
             // --- Marked content / compatibility (parsed, no rendering effect) ---
@@ -992,11 +1169,16 @@ final class OpenPdfCorePageRenderer {
     // ---------- Path painting helpers ----------
 
     private void strokePath() {
-        g2.setColor(state.strokeColor);
-        g2.setStroke(new BasicStroke(
+        BasicStroke stroke = new BasicStroke(
                 effectiveLineWidth(),
                 state.lineCap, state.lineJoin, state.miterLimit,
-                state.dashPattern, state.dashPhase));
+                state.dashPattern, state.dashPhase);
+        if (state.strokePattern != null) {
+            fillWithPattern(stroke.createStrokedShape(currentPath), state.strokePattern, state.strokeAlpha);
+            return;
+        }
+        g2.setColor(state.strokeColor);
+        g2.setStroke(stroke);
         g2.draw(currentPath);
     }
 
@@ -1033,8 +1215,220 @@ final class OpenPdfCorePageRenderer {
     private void fillPath(int windingRule) {
         Path2D.Float p = (Path2D.Float) currentPath.clone();
         p.setWindingRule(windingRule);
+        fillShape(p);
+    }
+
+    /**
+     * Fills a shape with the fill colour or the fill pattern.
+     */
+    private void fillShape(Shape shape) {
+        if (state.fillPattern != null) {
+            fillWithPattern(shape, state.fillPattern, state.fillAlpha);
+            return;
+        }
         g2.setColor(state.fillColor);
-        g2.fill(p);
+        g2.fill(shape);
+    }
+
+    // ---------- Patterns and shadings ----------
+
+    /**
+     * A pattern that is used as a colour: the paint in the coordinate space of the pattern, and the
+     * transform from that space to the device.
+     */
+    private record PatternPaint(Paint paint, AffineTransform toDevice) {
+
+    }
+
+    /**
+     * Fills a shape with a pattern. The paint is defined in the space of the pattern, which does not
+     * depend on the current transformation matrix, so the shape is taken to that space and filled there.
+     */
+    private void fillWithPattern(Shape shape, PatternPaint pattern, float alpha) {
+        AffineTransform saved = g2.getTransform();
+        Composite savedComposite = g2.getComposite();
+        try {
+            Shape onDevice = saved.createTransformedShape(shape);
+            Shape inPatternSpace = pattern.toDevice().createInverse().createTransformedShape(onDevice);
+            g2.setTransform(pattern.toDevice());
+            if (alpha < 1f) {
+                g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, clamp01(alpha)));
+            }
+            g2.setPaint(pattern.paint());
+            g2.fill(inPatternSpace);
+        } catch (NoninvertibleTransformException e) {
+            LOG.log(Level.FINE, "Skipping a pattern whose matrix cannot be inverted");
+        } finally {
+            g2.setComposite(savedComposite);
+            g2.setTransform(saved);
+        }
+    }
+
+    /**
+     * Finds the pattern that the operands of {@code scn} or {@code SCN} name, if they name one.
+     *
+     * @return the pattern, or {@code null} if the operands are a plain colour or the pattern cannot be drawn
+     */
+    private PatternPaint patternFromOperands(List<PdfObject> operands) {
+        if (operands.size() < 2 || !(operands.get(operands.size() - 2) instanceof PdfName name)
+                || resources == null) {
+            return null;
+        }
+        PdfDictionary patterns = resources.getAsDict(PdfName.PATTERN);
+        if (patterns == null || !(resolveIndirect(patterns.get(name)) instanceof PdfDictionary pattern)) {
+            return null;
+        }
+        PdfNumber type = pattern.getAsNumber(PdfName.PATTERNTYPE);
+        if (type == null) {
+            return null;
+        }
+        AffineTransform toDevice = new AffineTransform(baseTransform);
+        toDevice.concatenate(formMatrixOf(pattern));
+        Paint paint = null;
+        if (type.intValue() == 2) {
+            if (resolveIndirect(pattern.get(PdfName.SHADING)) instanceof PdfDictionary shading) {
+                paint = ShadingPaints.paintFor(shading);
+            }
+        } else if (type.intValue() == 1 && pattern instanceof PRStream cell) {
+            // an uncoloured pattern gets its colour from the numbers in front of its name
+            Color color = colorFromOperandCountOnly(countNumericOperands(operands), operands);
+            paint = tilePaint(cell, toDevice, color);
+        }
+        return paint == null ? null : new PatternPaint(paint, toDevice);
+    }
+
+    /**
+     * Draws the cell of a tiling pattern into an image and makes a paint that repeats it.
+     *
+     * @param cell     the pattern
+     * @param toDevice the transform from the space of the pattern to the device, which sets the resolution
+     * @param color    the colour of an uncoloured pattern
+     * @return the paint, or {@code null} if the pattern cannot be drawn
+     */
+    private Paint tilePaint(PRStream cell, AffineTransform toDevice, Color color) {
+        PdfNumber paintType = cell.getAsNumber(PdfName.PAINTTYPE);
+        boolean uncolored = paintType != null && paintType.intValue() == 2;
+        if (!uncolored && page.tiles.containsKey(cell)) {
+            return page.tiles.get(cell);
+        }
+        PdfArray bbox = cell.getAsArray(PdfName.BBOX);
+        PdfNumber xStepNumber = cell.getAsNumber(PdfName.XSTEP);
+        PdfNumber yStepNumber = cell.getAsNumber(PdfName.YSTEP);
+        if (bbox == null || bbox.size() < 4 || xStepNumber == null || yStepNumber == null) {
+            return null;
+        }
+        float x = Math.min(floatAt(bbox, 0), floatAt(bbox, 2));
+        float y = Math.min(floatAt(bbox, 1), floatAt(bbox, 3));
+        float boxWidth = Math.abs(floatAt(bbox, 2) - floatAt(bbox, 0));
+        float boxHeight = Math.abs(floatAt(bbox, 3) - floatAt(bbox, 1));
+        float xStep = Math.abs(xStepNumber.floatValue());
+        float yStep = Math.abs(yStepNumber.floatValue());
+        double deviceWidth = xStep * Math.hypot(toDevice.getScaleX(), toDevice.getShearY());
+        double deviceHeight = yStep * Math.hypot(toDevice.getShearX(), toDevice.getScaleY());
+        // written so that a value that is not a number fails the test
+        if (!(xStep > 0f && yStep > 0f && boxWidth > 0f && boxHeight > 0f
+                && deviceWidth > 0 && deviceHeight > 0
+                && deviceWidth < Float.MAX_VALUE && deviceHeight < Float.MAX_VALUE)) {
+            return null;
+        }
+        double reduction = Math.min(1.0, Math.sqrt(MAX_TILE_PIXELS / (deviceWidth * deviceHeight)));
+        int width = (int) Math.clamp(Math.ceil(deviceWidth * reduction), 1.0, MAX_TILE_PIXELS);
+        // the width is at most MAX_TILE_PIXELS, so the upper limit for the height is at least 1
+        int height = (int) Math.clamp(Math.ceil(deviceHeight * reduction), 1.0, (double) MAX_TILE_PIXELS / width);
+        if (!page.spend(width * height / TILE_PIXELS_PER_WORK)) {
+            return null;
+        }
+        BufferedImage tile = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D tileGraphics = tile.createGraphics();
+        try {
+            tileGraphics.setRenderingHints(g2.getRenderingHints());
+            tileGraphics.scale(width / xStep, height / yStep);
+            tileGraphics.translate(-x, -y);
+            tileGraphics.clip(new Rectangle2D.Float(x, y, boxWidth, boxHeight));
+            GState initial = new GState();
+            if (uncolored) {
+                initial.fillColor = color;
+                initial.strokeColor = color;
+            }
+            PdfDictionary cellResources = cell.getAsDict(PdfName.RESOURCES);
+            if (!drawContentStream(tileGraphics, cell, cellResources != null ? cellResources : resources,
+                    initial, false, uncolored)) {
+                return null;
+            }
+        } finally {
+            tileGraphics.dispose();
+        }
+        TexturePaint paint = new TexturePaint(tile, new Rectangle2D.Float(x, y, xStep, yStep));
+        if (!uncolored && page.cachedTilePixels + (long) width * height <= MAX_CACHED_TILE_PIXELS) {
+            page.cachedTilePixels += (long) width * height;
+            page.tiles.put(cell, paint);
+        }
+        return paint;
+    }
+
+    /**
+     * Runs the content stream of a pattern cell or of a glyph with a renderer of its own. The stream
+     * counts against the work of the page and cannot be drawn inside itself, like a Form XObject.
+     *
+     * @param target          the graphics to draw on, with the transform for the stream in place
+     * @param stream          the content stream
+     * @param streamResources the resources for the stream
+     * @param initial         the graphics state to start with
+     * @param glyph           whether the stream is a glyph of a Type 3 font
+     * @param fixedColors     whether the colour operators of the stream are skipped
+     * @return {@code true} if the stream was drawn
+     */
+    private boolean drawContentStream(Graphics2D target, PRStream stream, PdfDictionary streamResources,
+            GState initial, boolean glyph, boolean fixedColors) {
+        if (!page.spend(FORM_WORK)) {
+            return false;
+        }
+        if (formsInProgress.size() >= MAX_FORM_DEPTH || !formsInProgress.add(stream)) {
+            LOG.log(Level.FINE, "Skipping a pattern or glyph that draws itself or is nested too deeply");
+            return false;
+        }
+        try {
+            OpenPdfCorePageRenderer nested = new OpenPdfCorePageRenderer(target, streamResources, page);
+            nested.state = initial;
+            nested.glyphRenderer = glyph;
+            nested.ignoreColors = fixedColors;
+            nested.processContent(PdfReader.getStreamBytes(stream));
+            return true;
+        } catch (IOException | RuntimeException e) {
+            LOG.log(Level.FINE, "Skipping a pattern or glyph due to: {0}", e.toString());
+            return false;
+        } finally {
+            formsInProgress.remove(stream);
+        }
+    }
+
+    /**
+     * Paints a shading over the whole clipping region, for the {@code sh} operator.
+     */
+    private void paintShading(PdfName name) {
+        PdfDictionary shadings = resources == null ? null : resources.getAsDict(PdfName.SHADING);
+        if (shadings == null || !(resolveIndirect(shadings.get(name)) instanceof PdfDictionary shading)) {
+            return;
+        }
+        Paint paint = ShadingPaints.paintFor(shading);
+        if (paint == null) {
+            return;
+        }
+        Shape area = g2.getClip();
+        if (area == null) {
+            // no clipping region: everything, which the graphics cuts down to the image
+            area = new Rectangle2D.Float(-1e6f, -1e6f, 2e6f, 2e6f);
+        }
+        Composite savedComposite = g2.getComposite();
+        try {
+            if (state.fillAlpha < 1f) {
+                g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, clamp01(state.fillAlpha)));
+            }
+            g2.setPaint(paint);
+            g2.fill(area);
+        } finally {
+            g2.setComposite(savedComposite);
+        }
     }
 
     private void resetPath() {
@@ -1192,21 +1586,24 @@ final class OpenPdfCorePageRenderer {
      * {@code /Matrix} entry applied on top of the current CTM. The current
      * graphics state and CTM are saved and restored around the call so the
      * form's content can't leak out.
+     *
+     * <p>A form that is already being drawn is skipped, and so is a form that is nested more
+     * than {@link #MAX_FORM_DEPTH} levels deep. A form that draws itself would never end.</p>
      */
     private void renderForm(PRStream form) {
+        if (!page.spend(FORM_WORK)) {
+            return;
+        }
+        if (formsInProgress.size() >= MAX_FORM_DEPTH || !formsInProgress.add(form)) {
+            LOG.log(Level.FINE, "Skipping Form XObject that draws itself or is nested too deeply");
+            return;
+        }
         AffineTransform savedTx = g2.getTransform();
         Shape savedClip = g2.getClip();
         GState savedState = state;
         try {
             state = new GState(state);
-            PdfArray matrix = form.getAsArray(PdfName.MATRIX);
-            if (matrix != null && matrix.size() >= 6) {
-                AffineTransform m = new AffineTransform(
-                        floatAt(matrix, 0), floatAt(matrix, 1),
-                        floatAt(matrix, 2), floatAt(matrix, 3),
-                        floatAt(matrix, 4), floatAt(matrix, 5));
-                g2.transform(m);
-            }
+            g2.transform(formMatrixOf(form));
             PdfArray bbox = form.getAsArray(PdfName.BBOX);
             if (bbox != null && bbox.size() >= 4) {
                 float x = floatAt(bbox, 0);
@@ -1219,17 +1616,167 @@ final class OpenPdfCorePageRenderer {
             }
             PdfDictionary formResources = form.getAsDict(PdfName.RESOURCES);
             PdfDictionary effective = formResources != null ? formResources : resources;
-            OpenPdfCorePageRenderer nested = new OpenPdfCorePageRenderer(g2, effective);
+            OpenPdfCorePageRenderer nested = new OpenPdfCorePageRenderer(g2, effective, page);
             nested.state = state;
             byte[] body = PdfReader.getStreamBytes(form);
             nested.processContent(body);
         } catch (IOException | RuntimeException e) {
             LOG.log(Level.FINE, "Skipping Form XObject due to: {0}", e);
         } finally {
+            formsInProgress.remove(form);
             state = savedState;
             g2.setTransform(savedTx);
             g2.setClip(savedClip);
         }
+    }
+
+    /**
+     * Reads a stream's {@code /Matrix} entry (a Form XObject or annotation appearance stream),
+     * or the identity transform if absent/malformed.
+     */
+    private static AffineTransform formMatrixOf(PdfDictionary form) {
+        PdfArray matrix = form.getAsArray(PdfName.MATRIX);
+        if (matrix == null || matrix.size() < 6) {
+            return new AffineTransform();
+        }
+        return new AffineTransform(
+                floatAt(matrix, 0), floatAt(matrix, 1),
+                floatAt(matrix, 2), floatAt(matrix, 3),
+                floatAt(matrix, 4), floatAt(matrix, 5));
+    }
+
+    // ---------- Annotation appearance streams ----------
+
+    /**
+     * Renders each page annotation's normal appearance stream ({@code /AP /N}), positioned per
+     * PDF §12.5.5's Rect/BBox/Matrix algorithm. Annotations without a usable appearance stream
+     * (no {@code /AP}, or a missing {@code /AS} into a sub-dictionary of states) are skipped
+     * rather than synthesized &mdash; e.g. a checkbox's "Off" vs "Yes" appearance, or a Link's
+     * usually-invisible default border, are exactly what {@code /AP} is meant to capture, so
+     * there's no reasonable fallback to draw when it's absent.
+     */
+    private void renderAnnotations(PdfDictionary pageDict) {
+        PdfArray annots = pageDict == null ? null : pageDict.getAsArray(PdfName.ANNOTS);
+        if (annots == null) {
+            return;
+        }
+        for (PdfObject annotObj : annots.getElements()) {
+            PdfObject direct = annotObj instanceof PRIndirectReference ref
+                    ? PdfReader.getPdfObject(ref) : annotObj;
+            if (direct instanceof PdfDictionary annotDict) {
+                renderAnnotation(annotDict);
+            }
+        }
+    }
+
+    private void renderAnnotation(PdfDictionary annot) {
+        if (isHiddenOrNoView(annot) || PdfName.POPUP.equals(annot.getAsName(PdfName.SUBTYPE))) {
+            return;
+        }
+        PRStream appearance = normalAppearanceOf(annot);
+        if (appearance == null) {
+            return;
+        }
+        PdfArray rect = annot.getAsArray(PdfName.RECT);
+        if (rect == null || rect.size() < 4) {
+            return;
+        }
+        AffineTransform placement = appearancePlacementTransform(appearance, rect);
+        if (placement == null) {
+            return;
+        }
+        AffineTransform savedTx = g2.getTransform();
+        Shape savedClip = g2.getClip();
+        try {
+            g2.transform(placement);
+            renderForm(appearance);
+        } catch (RuntimeException e) {
+            LOG.log(Level.FINE, "Skipping annotation appearance due to: {0}", e);
+        } finally {
+            g2.setTransform(savedTx);
+            g2.setClip(savedClip);
+        }
+    }
+
+    private static boolean isHiddenOrNoView(PdfDictionary annot) {
+        PdfNumber flags = annot.getAsNumber(PdfName.F);
+        if (flags == null) {
+            return false;
+        }
+        int f = flags.intValue();
+        return (f & ANNOTATION_FLAG_HIDDEN) != 0 || (f & ANNOTATION_FLAG_NOVIEW) != 0;
+    }
+
+    /**
+     * Resolves an annotation's {@code /AP /N} entry to a concrete appearance stream. {@code /N}
+     * is either directly a stream (the common case) or a sub-dictionary of named appearance
+     * states (e.g. a checkbox's {@code /Yes} / {@code /Off}), selected by the annotation's
+     * {@code /AS} name.
+     */
+    private static PRStream normalAppearanceOf(PdfDictionary annot) {
+        PdfDictionary apDict = annot.getAsDict(PdfName.AP);
+        if (apDict == null) {
+            return null;
+        }
+        PdfObject direct = resolveIndirect(apDict.get(PdfName.N));
+        if (direct instanceof PRStream stream) {
+            return stream;
+        }
+        if (!(direct instanceof PdfDictionary states)) {
+            return null;
+        }
+        PdfName stateName = annot.getAsName(PdfName.AS);
+        if (stateName == null) {
+            return null;
+        }
+        PdfObject state = resolveIndirect(states.get(stateName));
+        return state instanceof PRStream stream ? stream : null;
+    }
+
+    private static PdfObject resolveIndirect(PdfObject obj) {
+        return obj instanceof PRIndirectReference ref ? PdfReader.getPdfObject(ref) : obj;
+    }
+
+    /**
+     * Computes the transform that positions an annotation's appearance stream per PDF §12.5.5:
+     * the stream's own {@code /BBox} corners are mapped through its {@code /Matrix} and reduced
+     * to their axis-aligned bounding box, which is then scaled/translated (independently in X
+     * and Y, no rotation) to align with the annotation's {@code /Rect}. {@link #renderForm}
+     * applies {@code /Matrix} itself when it subsequently renders the stream, so this transform
+     * only supplies that alignment step, not {@code /Matrix} again.
+     *
+     * @return the placement transform, or {@code null} if the stream has no usable {@code /BBox}
+     */
+    private static AffineTransform appearancePlacementTransform(PRStream appearance, PdfArray rect) {
+        PdfArray bbox = appearance.getAsArray(PdfName.BBOX);
+        if (bbox == null || bbox.size() < 4) {
+            return null;
+        }
+        double[] corners = {
+                floatAt(bbox, 0), floatAt(bbox, 1),
+                floatAt(bbox, 2), floatAt(bbox, 1),
+                floatAt(bbox, 2), floatAt(bbox, 3),
+                floatAt(bbox, 0), floatAt(bbox, 3),
+        };
+        formMatrixOf(appearance).transform(corners, 0, corners, 0, 4);
+        double tx0 = Math.min(Math.min(corners[0], corners[2]), Math.min(corners[4], corners[6]));
+        double tx1 = Math.max(Math.max(corners[0], corners[2]), Math.max(corners[4], corners[6]));
+        double ty0 = Math.min(Math.min(corners[1], corners[3]), Math.min(corners[5], corners[7]));
+        double ty1 = Math.max(Math.max(corners[1], corners[3]), Math.max(corners[5], corners[7]));
+
+        float rx0 = Math.min(floatAt(rect, 0), floatAt(rect, 2));
+        float ry0 = Math.min(floatAt(rect, 1), floatAt(rect, 3));
+        float rx1 = Math.max(floatAt(rect, 0), floatAt(rect, 2));
+        float ry1 = Math.max(floatAt(rect, 1), floatAt(rect, 3));
+
+        double sx = tx1 != tx0 ? (rx1 - rx0) / (tx1 - tx0) : 1;
+        double sy = ty1 != ty0 ? (ry1 - ry0) / (ty1 - ty0) : 1;
+
+        AffineTransform placement = new AffineTransform();
+        placement.translate(rx0, ry0);
+        placement.scale(sx, sy);
+        placement.translate(-tx0, -ty0);
+        return placement;
     }
 
     /**
@@ -1342,10 +1889,14 @@ final class OpenPdfCorePageRenderer {
         if (maskWidth <= 0 || maskHeight <= 0) {
             return base;
         }
-        byte[] maskGray = readSoftMaskGray(smaskStream, maskWidth, maskHeight);
-        if (maskGray == null) {
+        GrayRaster mask = readSoftMaskGray(smaskStream, maskWidth, maskHeight);
+        if (mask == null) {
             return base;
         }
+        // a JPEG encoded mask has the size that its data says, not the size that the dictionary says
+        maskWidth = mask.width();
+        maskHeight = mask.height();
+        byte[] maskGray = mask.data();
         int width = base.getWidth();
         int height = base.getHeight();
         BufferedImage out = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
@@ -1366,11 +1917,17 @@ final class OpenPdfCorePageRenderer {
      * the same JPEG / Flate / uncompressed encodings as the base image raster path. Bit depths
      * other than 8 are rare for soft masks and not yet supported.
      */
-    private byte[] readSoftMaskGray(PRStream smaskStream, int width, int height) throws IOException {
+    private GrayRaster readSoftMaskGray(PRStream smaskStream, int width, int height) throws IOException {
         PdfObject filterObj = smaskStream.get(PdfName.FILTER);
         if (hasFilter(filterObj, PdfName.DCTDECODE) || hasFilter(filterObj, PdfName.JPXDECODE)) {
             BufferedImage decoded = decodeViaImageIO(smaskStream);
-            return decoded == null ? null : grayBytesFrom(decoded, width, height);
+            if (decoded == null) {
+                return null;
+            }
+            // The mask is scaled to the image it belongs to when it is applied. It is not scaled to the
+            // size in its dictionary first, which can be far larger than the data.
+            return new GrayRaster(grayBytesFrom(decoded, decoded.getWidth(), decoded.getHeight()),
+                    decoded.getWidth(), decoded.getHeight());
         }
         PdfNumber bpcN = smaskStream.getAsNumber(PdfName.BITSPERCOMPONENT);
         int bpc = bpcN == null ? 8 : bpcN.intValue();
@@ -1378,11 +1935,39 @@ final class OpenPdfCorePageRenderer {
             return null;
         }
         byte[] decoded = PdfReader.getStreamBytes(smaskStream);
-        int expected = width * height;
-        if (decoded.length < expected) {
+        if (!holdsRaster(decoded, width, height, 1)) {
             return null;
         }
-        return decoded.length == expected ? decoded : Arrays.copyOf(decoded, expected);
+        int expected = width * height;
+        return new GrayRaster(decoded.length == expected ? decoded : Arrays.copyOf(decoded, expected), width, height);
+    }
+
+    /**
+     * The pixels of a soft mask, one byte per pixel and row by row.
+     */
+    private static final class GrayRaster {
+
+        private final byte[] data;
+        private final int width;
+        private final int height;
+
+        private GrayRaster(byte[] data, int width, int height) {
+            this.data = data;
+            this.width = width;
+            this.height = height;
+        }
+
+        private byte[] data() {
+            return data;
+        }
+
+        private int width() {
+            return width;
+        }
+
+        private int height() {
+            return height;
+        }
     }
 
     /**
@@ -1444,14 +2029,15 @@ final class OpenPdfCorePageRenderer {
         }
         int baseComponents = imageComponents(indexedCs.getDirectObject(1));
         byte[] lookup = readIndexedLookup(indexedCs.getDirectObject(3));
-        if (baseComponents == 0 || lookup == null || lookup.length == 0) {
+        if ((baseComponents != 1 && baseComponents != 3 && baseComponents != 4)
+                || lookup == null || lookup.length == 0) {
             return null;
         }
         byte[] indices = PdfReader.getStreamBytes(stream);
-        int pixels = width * height;
-        if (indices.length < pixels) {
+        if (!holdsRaster(indices, width, height, 1)) {
             return null;
         }
+        int pixels = width * height;
         byte[] expanded = expandIndexedPalette(indices, lookup, pixels, baseComponents);
         return buildImageForBaseComponents(expanded, width, height, baseComponents);
     }
@@ -1468,7 +2054,7 @@ final class OpenPdfCorePageRenderer {
      * throwing &mdash; malformed PDFs do happen.
      */
     private static byte[] expandIndexedPalette(byte[] indices, byte[] lookup, int pixels, int baseComponents) {
-        byte[] expanded = new byte[pixels * baseComponents];
+        byte[] expanded = new byte[Math.multiplyExact(pixels, baseComponents)];
         int maxLookupIdx = Math.max(lookup.length - baseComponents, 0);
         for (int p = 0; p < pixels; p++) {
             int paletteOffset = Math.min((indices[p] & 0xFF) * baseComponents, maxLookupIdx);
@@ -1531,15 +2117,55 @@ final class OpenPdfCorePageRenderer {
     private BufferedImage decodeViaImageIO(PRStream stream) {
         try {
             byte[] raw = PdfReader.getStreamBytesRaw(stream);
-            BufferedImage img = ImageIO.read(new ByteArrayInputStream(raw));
+            BufferedImage img = readEncodedImage(raw);
             if (img != null) {
                 return img;
             }
             // Some PDFs apply additional filters before DCTDecode; fall back to fully decoded bytes.
             byte[] decoded = PdfReader.getStreamBytes(stream);
-            return ImageIO.read(new ByteArrayInputStream(decoded));
+            return readEncodedImage(decoded);
         } catch (IOException | RuntimeException e) {
             LOG.log(Level.FINE, "Skipping JPEG/JPX image XObject due to: {0}", e);
+            return null;
+        }
+    }
+
+    /**
+     * Decodes the data of a DCT or JPX encoded image. Unlike {@link ImageIO#read(java.io.InputStream)},
+     * this only uses a reader for JPEG or JPEG 2000, whatever the data looks like, and it reads
+     * the size from the header of the image before it decodes it. The memory for the decoded
+     * image is reserved for that size, so an image that announces more than
+     * {@link #MAX_ENCODED_IMAGE_PIXELS} pixels is not decoded.
+     *
+     * @param data the encoded image
+     * @return the image, or {@code null} if the data is not a JPEG or JPEG 2000 image that can be decoded
+     * @throws IOException if the image is too large or cannot be read
+     */
+    static BufferedImage readEncodedImage(byte[] data) throws IOException {
+        try (ImageInputStream input = ImageIO.createImageInputStream(new ByteArrayInputStream(data))) {
+            if (input == null) {
+                return null;
+            }
+            Iterator<ImageReader> readers = ImageIO.getImageReaders(input);
+            while (readers.hasNext()) {
+                ImageReader reader = readers.next();
+                String format = reader.getFormatName().toLowerCase(Locale.ROOT);
+                if (!format.contains("jpeg") && !format.contains("jp2")) {
+                    reader.dispose();
+                    continue;
+                }
+                try {
+                    reader.setInput(input, true, true);
+                    long pixels = (long) reader.getWidth(0) * reader.getHeight(0);
+                    if (pixels > MAX_ENCODED_IMAGE_PIXELS) {
+                        throw new IOException("The image has " + pixels + " pixels, more than the "
+                                + MAX_ENCODED_IMAGE_PIXELS + " that are decoded");
+                    }
+                    return reader.read(0);
+                } finally {
+                    reader.dispose();
+                }
+            }
             return null;
         }
     }
@@ -1561,9 +2187,7 @@ final class OpenPdfCorePageRenderer {
                 return null;
             }
             byte[] decoded = PdfReader.getStreamBytes(stream);
-            int rowBytes = width * components;
-            int expected = rowBytes * height;
-            if (decoded.length < expected) {
+            if (!holdsRaster(decoded, width, height, components)) {
                 return null;
             }
             switch (components) {
@@ -1638,6 +2262,26 @@ final class OpenPdfCorePageRenderer {
         return n == null ? 0 : n.intValue();
     }
 
+    /**
+     * Checks that image data holds a raster of the size that the image declares. The size is
+     * calculated without overflow: the width and height come from the file, and their product
+     * does not have to fit in an {@code int}. An image is only created for a raster that passes
+     * this check, so that the memory for it is in proportion to the data that is there.
+     *
+     * @param data       the decoded image data, one byte per component
+     * @param width      the declared width in pixels
+     * @param height     the declared height in pixels
+     * @param components the number of components per pixel
+     * @return {@code true} if the data has at least {@code width * height * components} bytes
+     */
+    static boolean holdsRaster(byte[] data, int width, int height, int components) {
+        if (width <= 0 || height <= 0 || components <= 0 || components > 4) {
+            return false;
+        }
+        // the product of two int values fits in a long; multiplying it by the components might not
+        return (long) width * height <= data.length / components;
+    }
+
     private static BufferedImage buildGrayImage(byte[] data, int width, int height) {
         BufferedImage img = new BufferedImage(width, height, BufferedImage.TYPE_BYTE_GRAY);
         byte[] target = ((DataBufferByte) img.getRaster().getDataBuffer()).getData();
@@ -1679,7 +2323,7 @@ final class OpenPdfCorePageRenderer {
         return img;
     }
 
-    private static float floatAt(PdfArray arr, int idx) {
+    static float floatAt(PdfArray arr, int idx) {
         PdfObject obj = arr.getPdfObject(idx);
         return obj instanceof PdfNumber n ? n.floatValue() : 0f;
     }
@@ -1738,7 +2382,7 @@ final class OpenPdfCorePageRenderer {
         boolean fill = fillsRenderMode(state.renderMode);
         boolean stroke = strokesRenderMode(state.renderMode);
         Font awtFont = mapFont(state.font, state.fontSize);
-        if (fill && !stroke) {
+        if (fill && !stroke && state.fillPattern == null) {
             g2.setFont(awtFont);
             g2.setColor(state.fillColor);
             g2.drawString(text, 0f, 0f);
@@ -1746,17 +2390,90 @@ final class OpenPdfCorePageRenderer {
         }
         Shape outline = awtFont.createGlyphVector(g2.getFontRenderContext(), text).getOutline(0f, 0f);
         if (fill) {
-            g2.setColor(state.fillColor);
-            g2.fill(outline);
+            fillShape(outline);
         }
         if (stroke) {
-            g2.setColor(state.strokeColor);
-            g2.setStroke(new BasicStroke(
+            BasicStroke outlineStroke = new BasicStroke(
                     effectiveLineWidth(),
                     state.lineCap, state.lineJoin, state.miterLimit,
-                    state.dashPattern, state.dashPhase));
-            g2.draw(outline);
+                    state.dashPattern, state.dashPhase);
+            if (state.strokePattern != null) {
+                fillWithPattern(outlineStroke.createStrokedShape(outline), state.strokePattern,
+                        state.strokeAlpha);
+            } else {
+                g2.setColor(state.strokeColor);
+                g2.setStroke(outlineStroke);
+                g2.draw(outline);
+            }
         }
+    }
+
+    /**
+     * Shows a string with the current font.
+     */
+    private void showString(PdfString string) {
+        if (state.type3Font != null) {
+            showType3Text(string.getBytes());
+        } else {
+            showText(decodeString(string));
+        }
+    }
+
+    /**
+     * Shows a string with a Type 3 font: every character code is a content stream, which is run
+     * with the text matrix, the font size and the font matrix in place.
+     */
+    private void showType3Text(byte[] codes) {
+        if (!inTextObject) {
+            return;
+        }
+        Type3Font font = state.type3Font;
+        for (byte character : codes) {
+            int code = character & 0xFF;
+            PRStream glyph = font.glyph(code);
+            if (glyph != null && !isInvisibleRenderMode(state.renderMode)) {
+                AffineTransform saved = g2.getTransform();
+                Shape savedClip = g2.getClip();
+                try {
+                    g2.transform(textMatrix);
+                    g2.translate(0, state.textRise);
+                    g2.scale(state.fontSize * state.horizontalScaling, state.fontSize);
+                    g2.transform(font.fontMatrix());
+                    PdfDictionary glyphResources = font.resources() != null ? font.resources() : resources;
+                    drawContentStream(g2, glyph, glyphResources, new GState(state), true, false);
+                } finally {
+                    g2.setTransform(saved);
+                    g2.setClip(savedClip);
+                }
+            }
+            float advance = (font.width(code) * state.fontSize + state.charSpacing
+                    + (code == ' ' ? state.wordSpacing : 0f)) * state.horizontalScaling;
+            AffineTransform moved = new AffineTransform(textMatrix);
+            moved.translate(advance, 0);
+            textMatrix = moved;
+        }
+    }
+
+    /**
+     * Finds a Type 3 font in the resources.
+     *
+     * @return the font, or {@code null} if there is no font with this name or it is of another type
+     */
+    private Type3Font lookupType3Font(PdfName name) {
+        PdfDictionary fonts = resources == null ? null : resources.getAsDict(PdfName.FONT);
+        if (fonts == null) {
+            return null;
+        }
+        PdfObject entry = fonts.get(name);
+        if (!(entry instanceof PRIndirectReference reference)) {
+            return entry instanceof PdfDictionary direct ? Type3Font.of(direct) : null;
+        }
+        if (!page.type3Fonts.containsKey(reference.getNumber())) {
+            PdfObject font = PdfReader.getPdfObject(reference);
+            page.type3Fonts.put(reference.getNumber(),
+                    font instanceof PdfDictionary dictionary ? Type3Font.of(dictionary) : null);
+        }
+        return page.type3Fonts.get(reference.getNumber());
     }
 
     /**
@@ -1778,7 +2495,7 @@ final class OpenPdfCorePageRenderer {
     private void showTextArray(PdfArray array) {
         for (PdfObject obj : array.getElements()) {
             if (obj instanceof PdfString s) {
-                showText(decodeString(s));
+                showString(s);
             } else if (obj instanceof PdfNumber n) {
                 // Negative number = leftward shift in thousandths of font size.
                 float adj = n.floatValue();
@@ -1856,7 +2573,16 @@ final class OpenPdfCorePageRenderer {
         }
         try {
             byte[] bytes = PdfReader.getStreamBytes(program);
-            Font font = Font.createFont(Font.TRUETYPE_FONT, new ByteArrayInputStream(bytes));
+            Font font;
+            if (resolveIndirect(descriptor.get(PdfName.FONTFILE)) == program) {
+                PdfNumber length1 = program.getAsNumber(PdfName.LENGTH1);
+                PdfNumber length2 = program.getAsNumber(LENGTH2);
+                byte[] pfb = toPfb(bytes, length1 == null ? 0 : length1.intValue(),
+                        length2 == null ? 0 : length2.intValue());
+                font = Font.createFont(Font.TYPE1_FONT, new ByteArrayInputStream(pfb));
+            } else {
+                font = Font.createFont(Font.TRUETYPE_FONT, new ByteArrayInputStream(bytes));
+            }
             awtFontCache.put(descriptor, font);
             return font;
         } catch (FontFormatException | IOException | RuntimeException e) {
@@ -1864,6 +2590,71 @@ final class OpenPdfCorePageRenderer {
             awtFontCache.put(descriptor, null);
             return null;
         }
+    }
+
+    /**
+     * Wraps a Type 1 font program from a PDF file in the PFB format that Java reads. A PDF file
+     * holds the three parts of the program one after the other: the clear text, the encrypted
+     * part in binary form and the trailer. PFB puts a header with a type and a length in front
+     * of each part.
+     *
+     * @param data    the font program
+     * @param length1 the length of the clear text part, from {@code /Length1}
+     * @param length2 the length of the encrypted part, from {@code /Length2}
+     * @return the font program in PFB format; the data as it is if it is in PFB format already
+     *         or its parts cannot be told apart
+     */
+    static byte[] toPfb(byte[] data, int length1, int length2) {
+        if (data.length == 0 || (data[0] & 0xFF) == 0x80) {
+            return data;
+        }
+        int clear = length1;
+        int encrypted = length2;
+        if (clear <= 0 || clear > data.length || encrypted < 0 || encrypted > data.length - clear) {
+            // the lengths are missing or wrong: the clear text ends after the word eexec
+            clear = endOfClearText(data);
+            if (clear < 0) {
+                return data;
+            }
+            encrypted = data.length - clear;
+        }
+        int trailer = data.length - clear - encrypted;
+        ByteArrayOutputStream pfb = new ByteArrayOutputStream(data.length + 20);
+        writePfbSegment(pfb, 1, data, 0, clear);
+        writePfbSegment(pfb, 2, data, clear, encrypted);
+        if (trailer > 0) {
+            writePfbSegment(pfb, 1, data, clear + encrypted, trailer);
+        }
+        pfb.write(0x80);
+        pfb.write(3);
+        return pfb.toByteArray();
+    }
+
+    private static void writePfbSegment(ByteArrayOutputStream pfb, int type, byte[] data, int offset, int length) {
+        pfb.write(0x80);
+        pfb.write(type);
+        pfb.write(length);
+        pfb.write(length >> 8);
+        pfb.write(length >> 16);
+        pfb.write(length >> 24);
+        pfb.write(data, offset, length);
+    }
+
+    private static int endOfClearText(byte[] data) {
+        byte[] word = "eexec".getBytes(StandardCharsets.ISO_8859_1);
+        for (int start = 0; start + word.length <= data.length; start++) {
+            if (Arrays.equals(data, start, start + word.length, word, 0, word.length)) {
+                int end = start + word.length;
+                if (end < data.length && data[end] == '\r') {
+                    end++;
+                }
+                if (end < data.length && data[end] == '\n') {
+                    end++;
+                }
+                return end;
+            }
+        }
+        return -1;
     }
 
     private static PRStream fontProgramStream(PdfDictionary descriptor) {
@@ -1933,11 +2724,21 @@ final class OpenPdfCorePageRenderer {
         if (!(ref instanceof PRIndirectReference indirect)) {
             return null;
         }
+        // a form that is drawn many times gets a new renderer every time, so the fonts are kept for the page
+        if (page.fonts.containsKey(indirect.getNumber())) {
+            CMapAwareDocumentFont known = page.fonts.get(indirect.getNumber());
+            if (known != null) {
+                fontCache.put(name, known);
+            }
+            return known;
+        }
         try {
             CMapAwareDocumentFont font = new CMapAwareDocumentFont(indirect);
+            page.fonts.put(indirect.getNumber(), font);
             fontCache.put(name, font);
             return font;
         } catch (RuntimeException ignored) {
+            page.fonts.put(indirect.getNumber(), null);
             return null;
         }
     }
@@ -1948,19 +2749,19 @@ final class OpenPdfCorePageRenderer {
         return ((PdfNumber) operands.get(index)).floatValue();
     }
 
-    private static Color gray(float v) {
+    static Color gray(float v) {
         float c = clamp01(v);
         return new Color(c, c, c);
     }
 
-    private static Color rgb(float r, float g, float b) {
+    static Color rgb(float r, float g, float b) {
         return new Color(clamp01(r), clamp01(g), clamp01(b));
     }
 
     /**
      * Naive CMYK to sRGB approximation: r = (1-c)(1-k), g = (1-m)(1-k), b = (1-y)(1-k).
      */
-    private static Color cmyk(float c, float m, float y, float k) {
+    static Color cmyk(float c, float m, float y, float k) {
         float cc = clamp01(c);
         float mm = clamp01(m);
         float yy = clamp01(y);
@@ -2142,7 +2943,7 @@ final class OpenPdfCorePageRenderer {
      * treating them as raw RGB &mdash; the previous fallback behavior for an unrecognized color
      * space &mdash; produced wrong colors; this does the standard inverse Lab transform instead.
      */
-    private static Color labToRgb(float[] whitePoint, float lStar, float aStar, float bStar) {
+    static Color labToRgb(float[] whitePoint, float lStar, float aStar, float bStar) {
         float[] white = whitePoint.length >= 3 ? whitePoint : DEFAULT_LAB_WHITE_POINT;
         float fy = (lStar + 16f) / 116f;
         float fx = fy + aStar / 500f;
@@ -2236,7 +3037,13 @@ final class OpenPdfCorePageRenderer {
         boolean hasPendingClip;
         int pendingClipRule = Path2D.WIND_NON_ZERO;
 
+        // A pattern that is the fill or stroke colour (set with scn / SCN); null for a plain colour.
+        PatternPaint fillPattern;
+        PatternPaint strokePattern;
+
         CMapAwareDocumentFont font;
+        // Set instead of font when the current font is a Type 3 font.
+        Type3Font type3Font;
         float fontSize;
         float charSpacing;
         float wordSpacing;
@@ -2268,7 +3075,10 @@ final class OpenPdfCorePageRenderer {
             this.dashPattern = other.dashPattern == null ? null : other.dashPattern.clone();
             this.dashPhase = other.dashPhase;
             this.strokeAdjust = other.strokeAdjust;
+            this.fillPattern = other.fillPattern;
+            this.strokePattern = other.strokePattern;
             this.font = other.font;
+            this.type3Font = other.type3Font;
             this.fontSize = other.fontSize;
             this.charSpacing = other.charSpacing;
             this.wordSpacing = other.wordSpacing;

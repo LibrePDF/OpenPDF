@@ -51,12 +51,14 @@ package org.openpdf.text.pdf;
  * that the code of this is the original work of Paulo Soares. Hence it is perfectly justifiable to distribute it under
  * the MPL.
  *
+ * <p>
+ * This class is not part of the API of the library since OpenPDF 4.0.0. It is used for text with a run direction
+ * from right to left, through the Arabic options of {@link ColumnText} and {@link PdfPCell}. A
+ * {@link GlyphLayoutManager} shapes text with the tables of the font instead.
+ *
  * @author Paulo Soares (psoares@consiste.pt)
- * @deprecated Deprecated due lack of maintainer. Please use {@link LayoutProcessor} or render your Fonts using FOP so
- * glyph substitution is done correctly.
  */
-@Deprecated(since = "2.0.4")
-public class ArabicLigaturizer {
+final class ArabicLigaturizer {
 
     public static final int ar_nothing = 0x0;
     public static final int ar_novowel = 0x1;
@@ -251,6 +253,9 @@ public class ArabicLigaturizer {
      * Not a valid option value.
      */
     private static final int DIGITS_RESERVED = 0xa0;
+
+    private ArabicLigaturizer() {
+    }
 
     static boolean isVowel(char s) {
         return ((s >= 0x064B) && (s <= 0x0655)) || (s == 0x0670);
