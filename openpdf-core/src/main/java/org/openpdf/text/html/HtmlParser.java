@@ -60,6 +60,14 @@ import org.xml.sax.SAXException;
 
 /**
  * This class can be used to parse some HTML files.
+ * <p>
+ * The input is read with an XML parser, so it has to be well-formed: every tag is closed, attribute values are
+ * quoted, and the only named entities are those of XML. That is XHTML. HTML as browsers accept it, with tags that
+ * are left open, is not read; use <CODE>HTMLWorker</CODE> or the <CODE>openpdf-html</CODE> module for that. A
+ * document type declaration is allowed, but the DTD it names is not loaded.
+ * <p>
+ * Input that cannot be read ends in an {@link ExceptionConverter}, whatever goes wrong: text that is not
+ * well-formed, an input stream that fails, or content that does not fit together as a document.
  *
  * Security consideration: This method accepts input and processes it without built-in validation,
  * filtering, or access restrictions. It may load resources such as local files or external URLs,
@@ -174,8 +182,8 @@ public class HtmlParser extends XmlParser {
     public void go(DocListener document, InputSource is) {
         try {
             parser.parse(is, new SAXmyHtmlHandler(document));
-        } catch (SAXException | IOException se) {
-            throw new ExceptionConverter(se);
+        } catch (SAXException | IOException | RuntimeException e) {
+            throw converted(e);
         }
     }
 
@@ -198,8 +206,8 @@ public class HtmlParser extends XmlParser {
     public void go(DocListener document, String file) {
         try {
             parser.parse(file, new SAXmyHtmlHandler(document));
-        } catch (SAXException | IOException se) {
-            throw new ExceptionConverter(se);
+        } catch (SAXException | IOException | RuntimeException e) {
+            throw converted(e);
         }
     }
 
@@ -221,8 +229,8 @@ public class HtmlParser extends XmlParser {
     public void go(DocListener document, InputStream is) {
         try {
             parser.parse(new InputSource(is), new SAXmyHtmlHandler(document));
-        } catch (SAXException | IOException se) {
-            throw new ExceptionConverter(se);
+        } catch (SAXException | IOException | RuntimeException e) {
+            throw converted(e);
         }
     }
 
@@ -244,8 +252,15 @@ public class HtmlParser extends XmlParser {
     public void go(DocListener document, Reader is) {
         try {
             parser.parse(new InputSource(is), new SAXmyHtmlHandler(document));
-        } catch (SAXException | IOException se) {
-            throw new ExceptionConverter(se);
+        } catch (SAXException | IOException | RuntimeException e) {
+            throw converted(e);
         }
+    }
+
+    /**
+     * Turns what went wrong while parsing into the one exception that the methods of this class throw.
+     */
+    private static ExceptionConverter converted(Exception e) {
+        return e instanceof ExceptionConverter converter ? converter : new ExceptionConverter(e);
     }
 }

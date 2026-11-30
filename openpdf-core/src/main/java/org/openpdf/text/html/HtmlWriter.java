@@ -78,9 +78,15 @@ import org.openpdf.text.Section;
 import org.openpdf.text.SimpleTable;
 import org.openpdf.text.Table;
 import org.openpdf.text.pdf.BaseFont;
+import org.openpdf.text.pdf.PdfPCell;
+import org.openpdf.text.pdf.PdfPRow;
+import org.openpdf.text.pdf.PdfPTable;
 import org.openpdf.text.xml.XMLUtil;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Base64;
 import java.util.Date;
 import java.util.EmptyStackException;
 import java.util.Enumeration;
@@ -170,6 +176,11 @@ public class HtmlWriter extends DocWriter {
      */
     protected Properties markup = new Properties();
 
+    /**
+     * Whether the date and time of writing are written as a comment in the head of the document.
+     */
+    private boolean creationDateWritten = true;
+
     // constructor
 
     /**
@@ -185,6 +196,8 @@ public class HtmlWriter extends DocWriter {
         document.addDocListener(this);
         this.pageN = document.getPageNumber();
         try {
+            os.write(getISOBytes("<!DOCTYPE html>"));
+            os.write(NEWLINE);
             os.write(LT);
             os.write(getISOBytes(HtmlTags.HTML));
             os.write(GT);
@@ -193,6 +206,10 @@ public class HtmlWriter extends DocWriter {
             os.write(LT);
             os.write(getISOBytes(HtmlTags.HEAD));
             os.write(GT);
+            os.write(NEWLINE);
+            os.write(TAB);
+            os.write(TAB);
+            os.write(getISOBytes("<meta charset=\"UTF-8\" />"));
         } catch (IOException ioe) {
             throw new ExceptionConverter(ioe);
         }
@@ -329,7 +346,9 @@ public class HtmlWriter extends DocWriter {
         super.open();
         try {
             writeComment(Document.getVersion());
-            writeComment("CreationDate: " + new Date());
+            if (creationDateWritten) {
+                writeComment("CreationDate: " + new Date());
+            }
             addTabs(1);
             writeEnd(HtmlTags.HEAD);
             addTabs(1);
@@ -356,7 +375,7 @@ public class HtmlWriter extends DocWriter {
                 write(HtmlTags.JAVASCRIPT_ONUNLOAD, HtmlEncoder.encode(document.getJavaScript_onUnLoad()));
             }
             if (document.getHtmlStyleClass() != null) {
-                write(Markup.HTML_ATTR_CSS_CLASS, document.getHtmlStyleClass());
+                writeAttribute(Markup.HTML_ATTR_CSS_CLASS, document.getHtmlStyleClass());
             }
             os.write(GT);
             initHeader(); // line added by David Freels
@@ -488,7 +507,8 @@ public class HtmlWriter extends DocWriter {
             os.write(GT);
             addTabs(2);
             write(new String(BEGINCOMMENT) + "\n");
-            write(header.getContent());
+            // the script ends at the first end tag, so there must be none in it
+            write(header.getContent().replace("</", "<\\/"));
             addTabs(2);
             write("//" + new String(ENDCOMMENT));
             addTabs(2);
@@ -507,11 +527,52 @@ public class HtmlWriter extends DocWriter {
     protected void writeComment(String comment) throws IOException {
         addTabs(2);
         os.write(BEGINCOMMENT);
-        write(comment);
+        // two hyphens in a row would let the text end the comment
+        write(comment.replaceAll("-(?=-)", "- "));
         os.write(ENDCOMMENT);
     }
 
+    /**
+     * Writes text in the character set that the document declares, UTF-8.
+     *
+     * @param string the text
+     * @throws IOException thrown when an I/O operation fails
+     */
+    @Override
+    protected void write(String string) throws IOException {
+        os.write(string.getBytes(StandardCharsets.UTF_8));
+    }
+
+    /**
+     * Writes markup attributes. The characters that could end the attribute or the tag are escaped in the values.
+     *
+     * @param markup the attributes to write, which are removed from the collection
+     * @return true, if writing the markup attributes succeeded
+     * @throws IOException thrown when an I/O operation fails
+     */
+    @Override
+    protected boolean writeMarkupAttributes(Properties markup) throws IOException {
+        if (markup == null) {
+            return false;
+        }
+        for (String name : markup.stringPropertyNames()) {
+            writeAttribute(name, markup.getProperty(name));
+        }
+        markup.clear();
+        return true;
+    }
+
     // public methods
+
+    /**
+     * Sets whether the date and time of writing are written as a comment in the head of the document. Switch it off
+     * to get the same output every time. Call this before the document is opened.
+     *
+     * @param creationDateWritten <CODE>false</CODE> to leave the comment out
+     */
+    public void setCreationDateWritten(boolean creationDateWritten) {
+        this.creationDateWritten = creationDateWritten;
+    }
 
     /**
      * Changes the standardfont.
@@ -937,6 +998,10 @@ public class HtmlWriter extends DocWriter {
                 writeEnd(HtmlTags.TABLE);
                 return;
             }
+            case Element.PTABLE: {
+                writePdfPTable((PdfPTable) element, indent);
+                return;
+            }
             case Element.ANNOTATION: {
                 Annotation annotation = (Annotation) element;
                 writeComment(annotation.title() + ": " + annotation.content());
@@ -947,21 +1012,14 @@ public class HtmlWriter extends DocWriter {
             case Element.JPEG2000:
             case Element.IMGTEMPLATE: {
                 Image image = (Image) element;
-                if (image.getUrl() == null) {
+                String path = imageSource(image);
+                if (path == null) {
                     return;
                 }
 
                 // start tag
                 addTabs(indent);
                 writeStart(HtmlTags.IMAGE);
-                String path = image.getUrl().toString();
-                if (imagepath != null) {
-                    if (path.indexOf('/') > 0) {
-                        path = imagepath + path.substring(path.lastIndexOf('/') + 1);
-                    } else {
-                        path = imagepath + path;
-                    }
-                }
                 writeAttribute(HtmlTags.URL, path);
                 if ((image.getAlignment() & Image.RIGHT) > 0) {
                     write(HtmlTags.ALIGN, HtmlTags.ALIGN_RIGHT);
@@ -982,6 +1040,135 @@ public class HtmlWriter extends DocWriter {
 
             default:
         }
+    }
+
+    /**
+     * Gets what is written as the source of an image: its URL, changed by the image path if one is set, or the
+     * image itself as a data URL if it is a JPEG image that was created from bytes.
+     *
+     * @param image the image
+     * @return the source, or <CODE>null</CODE> if the image has no URL and cannot be written into the document
+     */
+    private String imageSource(Image image) {
+        if (image.getUrl() == null) {
+            if (image.getOriginalType() == Image.ORIGINAL_JPEG && image.getOriginalData() != null) {
+                return "data:image/jpeg;base64," + Base64.getEncoder().encodeToString(image.getOriginalData());
+            }
+            return null;
+        }
+        String path = image.getUrl().toString();
+        if (imagepath != null) {
+            if (path.indexOf('/') > 0) {
+                path = imagepath + path.substring(path.lastIndexOf('/') + 1);
+            } else {
+                path = imagepath + path;
+            }
+        }
+        return path;
+    }
+
+    /**
+     * Writes a <CODE>PdfPTable</CODE> as an HTML table.
+     *
+     * @param table  the table
+     * @param indent the indentation
+     * @throws IOException thrown when an I/O operation fails
+     */
+    private void writePdfPTable(PdfPTable table, int indent) throws IOException {
+        addTabs(indent);
+        writeStart(HtmlTags.TABLE);
+        writeMarkupAttributes(markup);
+        if (table.isLockedWidth()) {
+            write(HtmlTags.WIDTH, String.valueOf(table.getTotalWidth()));
+        } else {
+            write(HtmlTags.WIDTH, table.getWidthPercentage() + "%");
+        }
+        String alignment = HtmlEncoder.getAlignment(table.getHorizontalAlignment());
+        if (!"".equals(alignment)) {
+            write(HtmlTags.ALIGN, alignment);
+        }
+        ArrayList<PdfPRow> rows = table.getRows();
+        if (hasBorders(rows)) {
+            write(HtmlTags.BORDERWIDTH, "1");
+        }
+        write(HtmlTags.CELLSPACING, "0");
+        os.write(GT);
+        for (int k = 0; k < rows.size(); k++) {
+            PdfPRow row = rows.get(k);
+            if (row == null) {
+                continue;
+            }
+            addTabs(indent + 1);
+            writeStart(HtmlTags.ROW);
+            os.write(GT);
+            for (PdfPCell cell : row.getCells()) {
+                // a position that a cell of another row or column spans has no cell of its own
+                if (cell != null) {
+                    writePdfPCell(cell, k < table.getHeaderRows(), indent + 2);
+                }
+            }
+            addTabs(indent + 1);
+            writeEnd(HtmlTags.ROW);
+        }
+        addTabs(indent);
+        writeEnd(HtmlTags.TABLE);
+    }
+
+    private static boolean hasBorders(ArrayList<PdfPRow> rows) {
+        for (PdfPRow row : rows) {
+            if (row == null) {
+                continue;
+            }
+            for (PdfPCell cell : row.getCells()) {
+                if (cell != null && cell.getBorder() != Rectangle.NO_BORDER && cell.getBorderWidth() > 0) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private void writePdfPCell(PdfPCell cell, boolean header, int indent) throws IOException {
+        String tag = header ? HtmlTags.HEADERCELL : HtmlTags.CELL;
+        addTabs(indent);
+        writeStart(tag);
+        if (cell.getBackgroundColor() != null) {
+            write(HtmlTags.BACKGROUNDCOLOR, HtmlEncoder.encode(cell.getBackgroundColor()));
+        }
+        String alignment = HtmlEncoder.getAlignment(cell.getHorizontalAlignment());
+        if (!"".equals(alignment)) {
+            write(HtmlTags.HORIZONTALALIGN, alignment);
+        }
+        alignment = HtmlEncoder.getAlignment(cell.getVerticalAlignment());
+        if (!"".equals(alignment)) {
+            write(HtmlTags.VERTICALALIGN, alignment);
+        }
+        if (cell.getColspan() != 1) {
+            write(HtmlTags.COLSPAN, String.valueOf(cell.getColspan()));
+        }
+        if (cell.getRowspan() != 1) {
+            write(HtmlTags.ROWSPAN, String.valueOf(cell.getRowspan()));
+        }
+        if (cell.isNoWrap()) {
+            write(HtmlTags.STYLE, "white-space: nowrap;");
+        }
+        os.write(GT);
+        java.util.List<?> elements = cell.getCompositeElements();
+        if (cell.getTable() != null) {
+            writePdfPTable(cell.getTable(), indent + 1);
+        } else if (cell.getImage() != null) {
+            write(cell.getImage(), indent + 1);
+        } else if (elements != null && !elements.isEmpty()) {
+            for (Object element : elements) {
+                write((Element) element, indent + 1);
+            }
+        } else if (cell.getPhrase() != null && !cell.getPhrase().isEmpty()) {
+            write(cell.getPhrase(), indent + 1);
+        } else {
+            write(NBSP);
+        }
+        addTabs(indent);
+        writeEnd(tag);
     }
 
     /**
@@ -1089,12 +1276,15 @@ public class HtmlWriter extends DocWriter {
                         break;
                 }
 
-                // CSS only supports one decoration tag so if both are specified
-                // only one of the two will display
-                if ((fontstyle & Font.UNDERLINE) > 0) {
+                // a property can only be given once, so both decorations go into one value
+                boolean underline = (fontstyle & Font.UNDERLINE) > 0;
+                boolean strikethru = (fontstyle & Font.STRIKETHRU) > 0;
+                if (underline && strikethru) {
+                    writeCssProperty(Markup.CSS_KEY_TEXTDECORATION,
+                            Markup.CSS_VALUE_UNDERLINE + " " + Markup.CSS_VALUE_LINETHROUGH);
+                } else if (underline) {
                     writeCssProperty(Markup.CSS_KEY_TEXTDECORATION, Markup.CSS_VALUE_UNDERLINE);
-                }
-                if ((fontstyle & Font.STRIKETHRU) > 0) {
+                } else if (strikethru) {
                     writeCssProperty(Markup.CSS_KEY_TEXTDECORATION, Markup.CSS_VALUE_LINETHROUGH);
                 }
             }
@@ -1115,13 +1305,15 @@ public class HtmlWriter extends DocWriter {
     }
 
     /**
-     * Writes out a CSS property.
+     * Writes out a CSS property in a style attribute. The value cannot end the property, the attribute or the tag:
+     * semicolons are left out and the characters that are special in an attribute are escaped.
      *
      * @param prop  a CSS property
      * @param value the value of the CSS property
      * @throws IOException thrown when an I/O operation fails
      */
     protected void writeCssProperty(String prop, String value) throws IOException {
-        write(prop + ": " + value + "; ");
+        String safe = value == null ? "" : XMLUtil.escapeXML(value.replace(";", ""), true);
+        write(prop + ": " + safe + "; ");
     }
 }
