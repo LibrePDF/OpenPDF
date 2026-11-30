@@ -64,7 +64,6 @@
     <dependency>
       <groupId>org.verapdf</groupId>
       <artifactId>validation-model</artifactId>
-      <version>1.30.4</version>
       <optional>true</optional>
       <scope>test</scope>
     </dependency>
