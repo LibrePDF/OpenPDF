@@ -302,6 +302,10 @@ public class PdfDocument extends Document {
      * This is the flag meaning whether document is creating footer.
      */
     private boolean isDoFooter = false;
+    /**
+     * Whether annotations placed on a later page were still waiting for it when the current page was started.
+     */
+    private boolean delayedAnnotationsPending;
 
     /**
      * Constructs a new PDF document.
@@ -327,19 +331,20 @@ public class PdfDocument extends Document {
         cell.setBorder(Table.NO_BORDER);
         cell.setPadding(0);
         for (int i = 0; i < paragraph.size(); i++) {
-            if (paragraph.get(i) instanceof Chunk) {
+            if (isInlineElement(paragraph.get(i))) {
                 Paragraph subParagraph = new Paragraph();
                 boolean hasNewLine = false;
                 do {
-                    Chunk chunk = (Chunk) paragraph.get(i);
+                    Element inline = paragraph.get(i);
                     i++;
-                    if (chunk.getContent().equals("\n")) {
+                    if (inline instanceof Chunk && ((Chunk) inline).getContent().equals("\n")) {
                         hasNewLine = true;
                         break;
                     } else {
-                        subParagraph.add(chunk);
+                        // anchors are kept as they are, so that their links are preserved
+                        subParagraph.add(inline);
                     }
-                } while (i < paragraph.size() && paragraph.get(i) instanceof Chunk);
+                } while (i < paragraph.size() && isInlineElement(paragraph.get(i)));
                 i--;
                 // It's important to set the leading here.
                 subParagraph.setLeading(paragraph.getLeading());
@@ -353,6 +358,10 @@ public class PdfDocument extends Document {
         }
         table.addCell(cell);
         return table;
+    }
+
+    private static boolean isInlineElement(Element element) {
+        return element instanceof Chunk || element instanceof Anchor;
     }
 
     /**
@@ -654,6 +663,15 @@ public class PdfDocument extends Document {
                     leading = listItem.getTotalLeading();
                     carriageReturn();
 
+                    // Keep the ListItem together on a single page when possible.
+                    if (listItem.getKeepTogether() && currentHeight > 0) {
+                        PdfPTable table = createInOneCell(listItem);
+
+                        if (!fitsPage(table, 0f)) {
+                            newPage();
+                        }
+                    }
+
                     // we prepare the current line to be able to show us the listsymbol
                     line.setListItem(listItem);
                     // we process the item
@@ -831,7 +849,7 @@ public class PdfDocument extends Document {
             if (imageWait != null || wasImage) {
                 newPage();
             }
-            if (annotationsImp.hasUnusedAnnotations()) {
+            if (delayedAnnotationsPending) {
                 throw new RuntimeException(MessageLocalization.getComposedMessage(
                         "not.all.annotations.could.be.added.to.the.document.the.document.doesn.t.have.enough.pages"));
             }
@@ -1149,6 +1167,9 @@ public class PdfDocument extends Document {
 
         // initialization of some page objects
         annotationsImp.resetAnnotations();
+        // Only annotations waiting for a later page are held at this point. The header and footer drawn below may
+        // add annotations of their own, which are no sign of a missing page if this page is never written.
+        delayedAnnotationsPending = annotationsImp.hasUnusedAnnotations();
         pageResources = new PageResources();
 
         writer.resetContent();
@@ -2641,8 +2662,7 @@ public class PdfDocument extends Document {
                 loop = 0;
             }
             if (loop == 3) {
-                add(new Paragraph("ERROR: Infinite table loop"));
-                break;
+                throw new DocumentException(MessageLocalization.getComposedMessage("infinite.table.loop"));
             }
             newPage();
         }
