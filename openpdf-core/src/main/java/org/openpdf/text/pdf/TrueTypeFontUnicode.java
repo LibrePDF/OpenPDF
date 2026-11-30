@@ -60,6 +60,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Represents a True Type font with Unicode encoding. All the character in the font can be used directly by using the
@@ -259,7 +260,7 @@ class TrueTypeFontUnicode extends TrueTypeFont implements Comparator<int[]> {
      * @param metrics metrics[0] contains the glyph index and metrics[2] contains the Unicode code
      * @return the stream representing this CMap or <CODE>null</CODE>
      */
-    private PdfStream getToUnicode(int[][] metrics) {
+    private PdfStream getToUnicode(int[][] metrics, boolean unicodeAtZero) {
         metrics = filterCmapMetrics(metrics);
         if (metrics.length == 0) {
             return null;
@@ -292,9 +293,15 @@ class TrueTypeFontUnicode extends TrueTypeFont implements Comparator<int[]> {
             --size;
             int[] metric = metrics[k];
             String fromTo = toHex(metric[0]);
-            String hexString;
-            hexString = metric.length == 4 ? toHex(metric[2], metric[3]) : toHex(metric[2]);
-            buf.append(fromTo).append(fromTo).append(hexString).append('\n');
+            String unicode;
+            if (metric.length == 4) {
+                unicode = toHex(metric[2], metric[3]);
+            } else if (unicodeAtZero && metric[2] <= 0xFFFF) {
+                unicode = fromTo;
+            } else {
+                unicode = toHex(metric[2]);
+            }
+            buf.append(fromTo).append(fromTo).append(unicode).append('\n');
         }
         buf.append(
                 """
@@ -340,9 +347,10 @@ class TrueTypeFontUnicode extends TrueTypeFont implements Comparator<int[]> {
      * @param metrics        the horizontal width metrics
      * @return a stream
      */
-    private PdfDictionary getCIDFontType2(PdfIndirectReference fontDescriptor, String subsetPrefix, int[][] metrics) {
+    private PdfDictionary getCIDFontType2(PdfWriter writer, PdfIndirectReference fontDescriptor,
+            String subsetPrefix, int[][] metrics, boolean unicodeMode,
+            Set<Integer> glyphCodeCids) throws DocumentException {
         PdfDictionary dic = new PdfDictionary(PdfName.FONT);
-        // sivan; cff
         if (cff) {
             dic.put(PdfName.SUBTYPE, PdfName.CIDFONTTYPE0);
             dic.put(PdfName.BASEFONT, new PdfName(subsetPrefix + fontName + "-" + encoding));
@@ -351,7 +359,9 @@ class TrueTypeFontUnicode extends TrueTypeFont implements Comparator<int[]> {
             dic.put(PdfName.BASEFONT, new PdfName(subsetPrefix + fontName));
         }
         dic.put(PdfName.FONTDESCRIPTOR, fontDescriptor);
-        if (!cff) {
+        if (unicodeMode) {
+            putCidToGidMap(writer, dic, metrics, glyphCodeCids);
+        } else if (!cff) {
             dic.put(PdfName.CIDTOGIDMAP, PdfName.IDENTITY);
         }
         PdfDictionary cdic = new PdfDictionary();
@@ -361,31 +371,77 @@ class TrueTypeFontUnicode extends TrueTypeFont implements Comparator<int[]> {
         dic.put(PdfName.CIDSYSTEMINFO, cdic);
         if (!vertical) {
             dic.put(PdfName.DW, new PdfNumber(1000));
-            StringBuilder buf = new StringBuilder("[");
-            int lastNumber = -10;
-            boolean firstTime = true;
-            for (int[] metric : metrics) {
-                if (metric[1] == 1000) {
-                    continue;
-                }
-                int m = metric[0];
-                if (m == lastNumber + 1) {
-                    buf.append(' ').append(metric[1]);
-                } else {
-                    if (!firstTime) {
-                        buf.append(']');
-                    }
-                    firstTime = false;
-                    buf.append(m).append('[').append(metric[1]);
-                }
-                lastNumber = m;
-            }
-            if (buf.length() > 1) {
-                buf.append("]]");
-                dic.put(PdfName.W, new PdfLiteral(buf.toString()));
+            PdfLiteral widths = buildWidthLiteral(metrics);
+            if (widths != null) {
+                dic.put(PdfName.W, widths);
             }
         }
         return dic;
+    }
+
+    /**
+     * Writes the CIDToGIDMap as a flate compressed stream. Every Unicode code point CID maps to
+     * the glyph the font maps the character to, and every glyph that was emitted with its glyph
+     * index as CID maps to itself. The Unicode entries win over the identity entries, because a
+     * Unicode CID that was already emitted must keep rendering its mapped glyph.
+     */
+    private void putCidToGidMap(PdfWriter writer, PdfDictionary dic, int[][] metrics,
+            Set<Integer> glyphCodeCids) throws DocumentException {
+        try {
+            byte[] cidToGid = new byte[65536 * 2];
+            for (int glyph : glyphCodeCids) {
+                if (glyph >= 0 && glyph < 65536) {
+                    cidToGid[glyph * 2] = (byte) (glyph >> 8);
+                    cidToGid[glyph * 2 + 1] = (byte) (glyph & 0xff);
+                }
+            }
+            for (int[] metric : metrics) {
+                if (isGlyphKeyedCidEntry(metric)) {
+                    continue;
+                }
+                int cid = metric[0];
+                int gid = metric[2];
+                if (cid >= 0 && cid < 65536) {
+                    cidToGid[cid * 2] = (byte) (gid >> 8);
+                    cidToGid[cid * 2 + 1] = (byte) (gid & 0xff);
+                }
+            }
+            PdfStream cidToGidStream = new PdfStream(cidToGid);
+            cidToGidStream.flateCompress(compressionLevel);
+            dic.put(PdfName.CIDTOGIDMAP, writer.addToBody(cidToGidStream).getIndirectReference());
+        } catch (IOException e) {
+            throw new DocumentException(e);
+        }
+    }
+
+    /**
+     * Builds the widths array keyed by CID, leaving out the glyphs that use the default width.
+     */
+    private static PdfLiteral buildWidthLiteral(int[][] metrics) {
+        StringBuilder buf = new StringBuilder("[");
+        int lastNumber = -10;
+        boolean firstTime = true;
+        for (int[] metric : metrics) {
+            if (metric[1] == 1000) {
+                continue;
+            }
+            int m = metric[0];
+            if (m == lastNumber + 1) {
+                buf.append(' ').append(metric[1]);
+            } else {
+                if (!firstTime) {
+                    buf.append(']');
+                }
+                firstTime = false;
+                buf.append(m).append('[').append(metric[1]);
+            }
+            lastNumber = m;
+        }
+        if (buf.length() > 1) {
+            buf.append("]]");
+            return new PdfLiteral(buf.toString());
+        }
+        return null;
     }
 
     /**
@@ -428,6 +484,13 @@ class TrueTypeFontUnicode extends TrueTypeFont implements Comparator<int[]> {
         return Integer.compare(m1, m2);
     }
 
+    private static void checkWriteFontParams(Object[] params) {
+        if (params == null || params.length < 3) {
+            throw new IllegalArgumentException(
+                    "The parameters must contain the used glyphs, the subset flag and the filler cmap");
+        }
+    }
+
     /**
      * Outputs to the writer the font dictionaries and streams.
      *
@@ -437,53 +500,107 @@ class TrueTypeFontUnicode extends TrueTypeFont implements Comparator<int[]> {
      * @throws IOException       on error
      * @throws DocumentException error in generating the object
      */
-    private static void checkWriteFontParams(Object[] params) {
-        if (params == null || params.length < 3) {
-            throw new IllegalArgumentException(
-                    "The parameters must contain the used glyphs, the subset flag and the filler cmap");
-        }
-    }
-
     @Override
     @SuppressWarnings("unchecked")
     void writeFont(PdfWriter writer, PdfIndirectReference ref, Object[] params) throws DocumentException, IOException {
         checkWriteFontParams(params);
         HashMap<Integer, int[]> longTag = (HashMap<Integer, int[]>) params[0];
         Map<Integer, int[]> fillerCmap = (Map<Integer, int[]>) params[2];
+        boolean glyphCodeCidsUsed = params.length > 3 && Boolean.TRUE.equals(params[3]);
+        boolean unicodeCidsEmitted = params.length > 4 && Boolean.TRUE.equals(params[4]);
+        Set<Integer> glyphCodeCids = params.length > 5 && params[5] instanceof Set<?> emitted
+                ? (Set<Integer>) emitted : Set.of();
         addRangeUni(longTag, true, subset);
-        int[][] metrics = longTag.values().toArray(new int[0][]);
-        Arrays.sort(metrics, this);
-        PdfIndirectReference indFont;
+        boolean unicodeMode = !cff && !fontSpecific && !glyphCodeCidsUsed;
+        UnicodeCidMetrics unicodeMetrics = null;
+        if (unicodeMode) {
+            unicodeMetrics = buildUnicodeCidMetrics(longTag, fillerCmap, glyphCodeCids, unicodeCidsEmitted);
+            if (unicodeMetrics == null) {
+                unicodeMode = false;
+            }
+        }
+        int[][] metrics;
+        int[][] toUnicodeMetrics;
+        if (unicodeMode) {
+            metrics = unicodeMetrics.widths();
+            toUnicodeMetrics = unicodeMetrics.toUnicode();
+        } else {
+            metrics = longTag.values().toArray(new int[0][]);
+            Arrays.sort(metrics, this);
+            toUnicodeMetrics = mergeMetricsAndFillerCmap(metrics, fillerCmap);
+        }
         PdfObject pobj;
         PdfIndirectObject obj;
-        PdfIndirectReference cidset = null;
-        if (includeCidSet || writer.getPDFXConformance() == PdfWriter.PDFA1A
-                || writer.getPDFXConformance() == PdfWriter.PDFA1B) {
-            PdfStream stream;
-            if (metrics.length == 0) {
-                stream = new PdfStream(new byte[]{(byte) 0x80});
-            } else {
-                int top = metrics[metrics.length - 1][0];
-                byte[] bt = new byte[top / 8 + 1];
-                for (int[] metric : metrics) {
-                    int v = metric[0];
-                    bt[v / 8] |= rotbits[v % 8];
-                }
-                stream = new PdfStream(bt);
-                stream.flateCompress(compressionLevel);
-            }
-            cidset = writer.addToBody(stream).getIndirectReference();
+        PdfIndirectReference cidset = writeCidSet(writer, metrics);
+        PdfIndirectReference indFont = writeFontProgram(writer, longTag);
+        String subsetPrefix = "";
+        if (subset) {
+            subsetPrefix = createSubsetPrefix();
         }
+        PdfDictionary dic = getFontDescriptor(indFont, subsetPrefix, cidset);
+        obj = writer.addToBody(dic);
+        indFont = obj.getIndirectReference();
+
+        pobj = getCIDFontType2(writer, indFont, subsetPrefix, metrics, unicodeMode, glyphCodeCids);
+        obj = writer.addToBody(pobj);
+        indFont = obj.getIndirectReference();
+
+        pobj = getToUnicode(toUnicodeMetrics, unicodeMode);
+        PdfIndirectReference toUnicodeRef = null;
+
+        if (pobj != null) {
+            obj = writer.addToBody(pobj);
+            toUnicodeRef = obj.getIndirectReference();
+        }
+
+        pobj = getFontBaseType(indFont, subsetPrefix, toUnicodeRef);
+        writer.addToBody(pobj, ref);
+    }
+
+    /**
+     * Writes the CIDSet stream, which has one bit for every CID that is used, when the document needs one.
+     *
+     * @param metrics the metrics of the used CIDs, sorted by CID
+     * @return the reference of the stream, or <CODE>null</CODE> if the document does not need a CIDSet
+     */
+    private PdfIndirectReference writeCidSet(PdfWriter writer, int[][] metrics) throws IOException {
+        if (!includeCidSet && writer.getPDFXConformance() != PdfWriter.PDFA1A
+                && writer.getPDFXConformance() != PdfWriter.PDFA1B) {
+            return null;
+        }
+        PdfStream stream;
+        if (metrics.length == 0) {
+            stream = new PdfStream(new byte[]{(byte) 0x80});
+        } else {
+            int top = metrics[metrics.length - 1][0];
+            byte[] bt = new byte[top / 8 + 1];
+            for (int[] metric : metrics) {
+                int v = metric[0];
+                bt[v / 8] |= rotbits[v % 8];
+            }
+            stream = new PdfStream(bt);
+            stream.flateCompress(compressionLevel);
+        }
+        return writer.addToBody(stream).getIndirectReference();
+    }
+
+    /**
+     * Writes the font program: the CFF or the TrueType font, as a subset if the font is subsetted.
+     *
+     * @param longTag the used glyphs
+     * @return the reference of the font program
+     */
+    private PdfIndirectReference writeFontProgram(PdfWriter writer, HashMap<Integer, int[]> longTag)
+            throws IOException, DocumentException {
+        PdfObject fontProgram;
         // sivan: cff
         if (cff) {
             byte[] b = readCffFont();
             if (subset || subsetRanges != null) {
-                CFFFontSubset cff = new CFFFontSubset(new RandomAccessFileOrArray(b), longTag);
-                b = cff.Process(cff.getNames()[0]);
+                CFFFontSubset cffSubset = new CFFFontSubset(new RandomAccessFileOrArray(b), longTag);
+                b = cffSubset.Process(cffSubset.getNames()[0]);
             }
-            pobj = new StreamFont(b, "CIDFontType0C", compressionLevel);
-            obj = writer.addToBody(pobj);
-            indFont = obj.getIndirectReference();
+            fontProgram = new StreamFont(b, "CIDFontType0C", compressionLevel);
         } else {
             byte[] b;
             if (subset || directoryOffset != 0) {
@@ -494,32 +611,123 @@ class TrueTypeFontUnicode extends TrueTypeFont implements Comparator<int[]> {
                 b = getFullFont();
             }
             int[] lengths = new int[]{b.length};
-            pobj = new StreamFont(b, lengths, compressionLevel);
-            obj = writer.addToBody(pobj);
-            indFont = obj.getIndirectReference();
+            fontProgram = new StreamFont(b, lengths, compressionLevel);
         }
-        String subsetPrefix = "";
-        if (subset) {
-            subsetPrefix = createSubsetPrefix();
-        }
-        PdfDictionary dic = getFontDescriptor(indFont, subsetPrefix, cidset);
-        obj = writer.addToBody(dic);
-        indFont = obj.getIndirectReference();
+        return writer.addToBody(fontProgram).getIndirectReference();
+    }
 
-        pobj = getCIDFontType2(indFont, subsetPrefix, metrics);
-        obj = writer.addToBody(pobj);
-        indFont = obj.getIndirectReference();
+    /**
+     * The metrics of a font written with Unicode code point CIDs. This is not a record, because a record compares
+     * arrays by identity.
+     */
+    private static final class UnicodeCidMetrics {
 
-        pobj = getToUnicode(mergeMetricsAndFillerCmap(metrics, fillerCmap));
-        PdfIndirectReference toUnicodeRef = null;
+        private final int[][] widths;
+        private final int[][] toUnicode;
 
-        if (pobj != null) {
-            obj = writer.addToBody(pobj);
-            toUnicodeRef = obj.getIndirectReference();
+        UnicodeCidMetrics(int[][] widths, int[][] toUnicode) {
+            this.widths = widths;
+            this.toUnicode = toUnicode;
         }
 
-        pobj = getFontBaseType(indFont, subsetPrefix, toUnicodeRef);
-        writer.addToBody(pobj, ref);
+        int[][] widths() {
+            return widths;
+        }
+
+        int[][] toUnicode() {
+            return toUnicode;
+        }
+    }
+
+    /**
+     * Builds the metrics of the Unicode CID mode: the widths keyed by CID and the entries of the
+     * ToUnicode map. Returns {@code null} when a glyph that was emitted with its glyph index as
+     * CID collides with a used Unicode code point CID and no Unicode CID was emitted yet, so the
+     * whole font falls back to glyph-code CIDs. After Unicode CIDs were emitted the Unicode
+     * entry wins and the glyph-code CID is not mappable.
+     */
+    private UnicodeCidMetrics buildUnicodeCidMetrics(Map<Integer, int[]> longTag,
+            Map<Integer, int[]> fillerCmap, Set<Integer> glyphCodeCids, boolean unicodeCidsEmitted) {
+        Map<Integer, int[]> metricsMap = new HashMap<>();
+        for (int[] m : buildUnicodeMetrics(longTag)) {
+            metricsMap.put(m[0], m);
+        }
+        for (int[] m : longTag.values()) {
+            if (m == null || !isGlyphKeyedCidEntry(m)) {
+                continue;
+            }
+            metricsMap.putIfAbsent(m[0], m);
+        }
+        if (!unicodeCidsEmitted && glyphCodeCidCollidesWithUnicodeCid(glyphCodeCids, metricsMap)) {
+            return null;
+        }
+        int[][] widths = metricsMap.values().toArray(new int[0][]);
+        Arrays.sort(widths, this);
+        Map<Integer, int[]> toUnicodeMap = new HashMap<>(metricsMap);
+        for (int[] row : fillerCmap.values()) {
+            toUnicodeMap.putIfAbsent(row[1], new int[]{row[1], 0, row[0]});
+        }
+        int[][] toUnicode = toUnicodeMap.values().toArray(new int[0][]);
+        Arrays.sort(toUnicode, this);
+        return new UnicodeCidMetrics(widths, toUnicode);
+    }
+
+    /**
+     * Tells whether a glyph that was emitted with its glyph index as CID has the same number as
+     * a used Unicode code point CID, which one CIDToGIDMap entry cannot serve.
+     */
+    private static boolean glyphCodeCidCollidesWithUnicodeCid(Set<Integer> glyphCodeCids,
+            Map<Integer, int[]> metricsMap) {
+        for (int[] m : metricsMap.values()) {
+            if (!isGlyphKeyedCidEntry(m) && glyphCodeCids.contains(m[0])) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Tells a metric that keeps a glyph index as CID: a variation sequence glyph, a glyph
+     * without a Unicode mapping or a character outside the BMP.
+     */
+    private static boolean isGlyphKeyedCidEntry(int[] metric) {
+        return metric.length == 4 || metric.length < 3
+                || (metric.length >= 3 && metric[2] > 0xFFFF);
+    }
+
+    private int[][] buildUnicodeMetrics(Map<Integer, int[]> longTag) {
+        Set<Integer> usedGlyphs = longTag.keySet();
+        Map<Integer, int[]> result = new HashMap<>();
+        addBmpCmapEntries(result, cmapExt, usedGlyphs);
+        addBmpCmapEntries(result, cmap31, usedGlyphs);
+        addBmpCmapEntries(result, cmap10, usedGlyphs);
+        for (int[] m : longTag.values()) {
+            // entries with a variation selector keep their glyph code as CID and are covered by
+            // the identity entries of the CIDToGIDMap stream; they must not claim the base code
+            // point of another entry
+            if (m == null || isGlyphKeyedCidEntry(m)) {
+                continue;
+            }
+            result.putIfAbsent(m[2], new int[]{m[2], m[1], m[0]});
+        }
+        return result.values().toArray(new int[0][]);
+    }
+
+    private static void addBmpCmapEntries(Map<Integer, int[]> result,
+            Map<Integer, int[]> cmap, Set<Integer> usedGlyphs) {
+        if (cmap == null) {
+            return;
+        }
+        for (Map.Entry<Integer, int[]> e : cmap.entrySet()) {
+            int unicode = e.getKey();
+            if (unicode > 0xFFFF) {
+                continue;
+            }
+            int[] v = e.getValue();
+            if (usedGlyphs.contains(v[0])) {
+                result.putIfAbsent(unicode, new int[]{unicode, v[1], v[0]});
+            }
+        }
     }
 
     public int[][] mergeMetricsAndFillerCmap(int[][] metric, Map<Integer, int[]> fillerCmap) {
