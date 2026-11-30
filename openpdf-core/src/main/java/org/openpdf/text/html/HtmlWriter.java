@@ -1132,17 +1132,19 @@ public class HtmlWriter extends DocWriter {
         String tag = header ? HtmlTags.HEADERCELL : HtmlTags.CELL;
         addTabs(indent);
         writeStart(tag);
+        writePdfPCellAttributes(cell);
+        os.write(GT);
+        writePdfPCellContent(cell, indent + 1);
+        addTabs(indent);
+        writeEnd(tag);
+    }
+
+    private void writePdfPCellAttributes(PdfPCell cell) throws IOException {
         if (cell.getBackgroundColor() != null) {
             write(HtmlTags.BACKGROUNDCOLOR, HtmlEncoder.encode(cell.getBackgroundColor()));
         }
-        String alignment = HtmlEncoder.getAlignment(cell.getHorizontalAlignment());
-        if (!"".equals(alignment)) {
-            write(HtmlTags.HORIZONTALALIGN, alignment);
-        }
-        alignment = HtmlEncoder.getAlignment(cell.getVerticalAlignment());
-        if (!"".equals(alignment)) {
-            write(HtmlTags.VERTICALALIGN, alignment);
-        }
+        writeAlignment(HtmlTags.HORIZONTALALIGN, cell.getHorizontalAlignment());
+        writeAlignment(HtmlTags.VERTICALALIGN, cell.getVerticalAlignment());
         if (cell.getColspan() != 1) {
             write(HtmlTags.COLSPAN, String.valueOf(cell.getColspan()));
         }
@@ -1152,23 +1154,33 @@ public class HtmlWriter extends DocWriter {
         if (cell.isNoWrap()) {
             write(HtmlTags.STYLE, "white-space: nowrap;");
         }
-        os.write(GT);
+    }
+
+    private void writeAlignment(String attribute, int alignment) throws IOException {
+        String value = HtmlEncoder.getAlignment(alignment);
+        if (!value.isEmpty()) {
+            write(attribute, value);
+        }
+    }
+
+    /**
+     * Writes what a cell holds: a table, an image, the elements that were added to it, or its phrase.
+     */
+    private void writePdfPCellContent(PdfPCell cell, int indent) throws IOException {
         java.util.List<?> elements = cell.getCompositeElements();
         if (cell.getTable() != null) {
-            writePdfPTable(cell.getTable(), indent + 1);
+            writePdfPTable(cell.getTable(), indent);
         } else if (cell.getImage() != null) {
-            write(cell.getImage(), indent + 1);
+            write(cell.getImage(), indent);
         } else if (elements != null && !elements.isEmpty()) {
             for (Object element : elements) {
-                write((Element) element, indent + 1);
+                write((Element) element, indent);
             }
         } else if (cell.getPhrase() != null && !cell.getPhrase().isEmpty()) {
-            write(cell.getPhrase(), indent + 1);
+            write(cell.getPhrase(), indent);
         } else {
             write(NBSP);
         }
-        addTabs(indent);
-        writeEnd(tag);
     }
 
     /**
