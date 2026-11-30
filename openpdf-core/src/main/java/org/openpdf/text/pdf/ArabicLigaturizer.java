@@ -254,6 +254,9 @@ final class ArabicLigaturizer {
      */
     private static final int DIGITS_RESERVED = 0xa0;
 
+    private ArabicLigaturizer() {
+    }
+
     static boolean isVowel(char s) {
         return ((s >= 0x064B) && (s <= 0x0655)) || (s == 0x0670);
     }
