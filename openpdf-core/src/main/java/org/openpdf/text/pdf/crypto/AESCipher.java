@@ -48,21 +48,21 @@
  */
 package org.openpdf.text.pdf.crypto;
 
-import org.bouncycastle.crypto.BlockCipher;
-import org.bouncycastle.crypto.engines.AESEngine;
-import org.bouncycastle.crypto.modes.CBCBlockCipher;
-import org.bouncycastle.crypto.paddings.PaddedBufferedBlockCipher;
-import org.bouncycastle.crypto.params.KeyParameter;
-import org.bouncycastle.crypto.params.ParametersWithIV;
+import java.security.GeneralSecurityException;
+import javax.crypto.Cipher;
+import javax.crypto.spec.IvParameterSpec;
+import javax.crypto.spec.SecretKeySpec;
 
 /**
- * Creates an AES Cipher with CBC and padding PKCS5/7.
+ * Creates an AES Cipher with CBC and padding PKCS5/7. It uses the AES implementation of the Java runtime.
  *
  * @author Paulo Soares (psoares@consiste.pt)
  */
 public class AESCipher {
 
-    private final PaddedBufferedBlockCipher bp;
+    private static final byte[] EMPTY = new byte[0];
+
+    private final Cipher cipher;
 
     /**
      * Creates a new instance of AESCipher
@@ -70,41 +70,42 @@ public class AESCipher {
      * @param forEncryption If it is for encryption
      * @param iv            An initialization vector
      * @param key           Bytes for key
+     * @throws IllegalArgumentException if the key or the initialization vector does not have a valid length
      */
     public AESCipher(boolean forEncryption, byte[] key, byte[] iv) {
-        BlockCipher aes = new AESEngine();
-        BlockCipher cbc = new CBCBlockCipher(aes);
-        bp = new PaddedBufferedBlockCipher(cbc);
-        KeyParameter kp = new KeyParameter(key);
-        ParametersWithIV piv = new ParametersWithIV(kp, iv);
-        bp.init(forEncryption, piv);
-    }
-
-    public byte[] update(byte[] inp, int inpOff, int inpLen) {
-        int neededLen = bp.getUpdateOutputSize(inpLen);
-        byte[] outp = null;
-        if (neededLen > 0) {
-            outp = new byte[neededLen];
-        }
-        bp.processBytes(inp, inpOff, inpLen, outp, 0);
-        return outp;
-    }
-
-    public byte[] doFinal() {
-        int neededLen = bp.getOutputSize(0);
-        byte[] outp = new byte[neededLen];
-        int n;
         try {
-            n = bp.doFinal(outp, 0);
-        } catch (Exception ex) {
-            return outp;
+            cipher = Cipher.getInstance("AES/CBC/PKCS5Padding");
+            cipher.init(forEncryption ? Cipher.ENCRYPT_MODE : Cipher.DECRYPT_MODE,
+                    new SecretKeySpec(key, "AES"), new IvParameterSpec(iv));
+        } catch (GeneralSecurityException e) {
+            throw new IllegalArgumentException(e.getMessage(), e);
         }
-        if (n != outp.length) {
-            byte[] outp2 = new byte[n];
-            System.arraycopy(outp, 0, outp2, 0, n);
-            return outp2;
-        } else {
-            return outp;
+    }
+
+    /**
+     * Processes a part of the data.
+     *
+     * @param inp    the data
+     * @param inpOff the offset of the data
+     * @param inpLen the length of the data
+     * @return the output that is available, or <code>null</code> if there is none yet
+     */
+    public byte[] update(byte[] inp, int inpOff, int inpLen) {
+        byte[] outp = cipher.update(inp, inpOff, inpLen);
+        return outp == null || outp.length == 0 ? null : outp;
+    }
+
+    /**
+     * Finishes the encryption or decryption.
+     *
+     * @return the last bytes. They are empty when data that is decrypted does not end in a complete block with a
+     *         valid padding
+     */
+    public byte[] doFinal() {
+        try {
+            return cipher.doFinal();
+        } catch (GeneralSecurityException e) {
+            return EMPTY;
         }
     }
 

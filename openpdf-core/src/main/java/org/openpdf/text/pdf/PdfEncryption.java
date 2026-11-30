@@ -183,7 +183,7 @@ public class PdfEncryption {
     }
 
     public PdfEncryption() {
-        publicKeyHandler = new PdfPublicKeySecurityHandler();
+        // the handler for certificate encryption needs BouncyCastle and is created when a recipient is added
     }
 
     public PdfEncryption(PdfEncryption enc) {
@@ -594,7 +594,7 @@ public class PdfEncryption {
     public PdfDictionary getEncryptionDictionary() {
         PdfDictionary dic = new PdfDictionary();
 
-        if (publicKeyHandler.getRecipientsSize() > 0) {
+        if (publicKeyHandler != null && publicKeyHandler.getRecipientsSize() > 0) {
             PdfArray recipients = null;
 
             dic.put(PdfName.FILTER, PdfName.PUBSEC);
@@ -789,6 +789,9 @@ public class PdfEncryption {
 
     public void addRecipient(Certificate cert, int permission) {
         documentID = createDocumentId();
+        if (publicKeyHandler == null) {
+            publicKeyHandler = new PdfPublicKeySecurityHandler();
+        }
         publicKeyHandler.addRecipient(new PdfPublicKeyRecipient(cert,
                 permission));
     }
