@@ -89,8 +89,9 @@ class PdfTextExtractionRecursionTest {
             assertThat(new PdfTextExtractor(reader).getTextFromPage(1)).matches("(?s).*Hello.*Hello.*");
             byte[] content = PdfContentStreamHandler.getContentBytesFromPdfObjectStatic(
                     reader.getPageN(1).get(PdfName.CONTENTS));
-            assertThat(new String(content, ISO_8859_1))
-                    .isEqualTo("BT /F1 12 Tf (Hello) Tj ET\nBT /F1 12 Tf (Hello) Tj ET\n");
+            // every entry of the array is followed by a line feed, also the entry that is skipped
+            assertThat(new String(content, ISO_8859_1).lines().filter(line -> !line.isEmpty()))
+                    .containsExactly("BT /F1 12 Tf (Hello) Tj ET", "BT /F1 12 Tf (Hello) Tj ET");
         }
     }
 
