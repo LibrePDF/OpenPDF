@@ -11,7 +11,8 @@ Since 3.0.5 it uses `openpdf-core` (`com.github.librepdf:openpdf`) as its PDF pa
 - 📄 **PDF 1.4 Support** - Renders subset of PDF 1.4 specification
 - 🖼️ **Multiple Image Formats** - Convert to PNG, JPEG, or any ImageIO-supported format
 - 🎯 **Swing Integration** - Direct rendering to Swing components
-- 🔤 **Font Support** - Embedded TrueType and OpenType fonts, and the fonts of the platform for the others
+- 🔤 **Font Support** - Embedded TrueType, OpenType and Type 1 fonts, Type 3 fonts, and the fonts of the platform for the others
+- 🎨 **Patterns & Shadings** - Tiling patterns, shading patterns, and axial and radial shadings
 - 🌈 **Color Spaces** - RGB, CMYK, Gray, Indexed, Lab and ICC-based color spaces
 - 📝 **Annotations** - Appearance streams of annotations
 
@@ -186,9 +187,23 @@ Popup annotations, and annotations with no usable `/AP` (or an `/AS` that
 doesn't resolve to a state) are skipped; the renderer doesn't synthesize an
 appearance (e.g. a Link's default invisible border) when one isn't present.
 
-Features outside this subset, such as patterns, shadings and Type 3 fonts, are not drawn.
-The renderer that was removed in 4.0.0 drew some of them. If you need them, stay on
-OpenPDF 3.0.x for now.
+Patterns, shadings and fonts:
+
+- **Shadings** (`sh`, and shading patterns): axial (type 2) and radial (type 3) shadings, with sampled
+  (type 0), exponential (type 2) and stitching (type 3) functions. A radial shading whose circles have
+  different centres is an approximation. Function-based shadings (type 1), mesh shadings (types 4 to 7)
+  and PostScript calculator functions (type 4) are not drawn.
+- **Patterns** (`/Pattern` colour space with `scn` / `SCN`): coloured and uncoloured tiling patterns and
+  shading patterns, for fills, strokes and text. The cell of a tiling pattern is drawn once at the
+  resolution of the page, with at most 4 million pixels, and then repeated.
+- **Type 3 fonts**: the content stream of every glyph is drawn, in the colour of the text for glyphs
+  that declare themselves uncoloured (`d1`).
+- **Embedded fonts**: TrueType (`/FontFile2`), OpenType (`/FontFile3`) and Type 1 (`/FontFile`) programs
+  are loaded. A bare CFF program (`/FontFile3` with `/Type1C` or `/CIDFontType0C`) is not; such a font
+  and a font that is not embedded are drawn with a font of the platform.
+
+The renderer that was removed in 4.0.0 drew some of what is still missing here. If you need that,
+stay on OpenPDF 3.0.x for now.
 
 ## Quick Start
 
@@ -315,9 +330,12 @@ mvn javadoc:javadoc
 |---------|---------------|
 | PDF 1.4 Specification | ✅ Partial |
 | Basic Text Rendering | ✅ Full |
-| Embedded TrueType and OpenType Fonts | ✅ Full |
-| Other Fonts | ⚠️ Drawn with a font of the platform |
-| Patterns and Shadings | ❌ Not drawn |
+| Embedded TrueType, OpenType and Type 1 Fonts | ✅ Full |
+| Type 3 Fonts | ✅ Full |
+| Bare CFF Fonts and Fonts That Are Not Embedded | ⚠️ Drawn with a font of the platform |
+| Tiling and Shading Patterns | ✅ Full |
+| Axial and Radial Shadings | ✅ Partial |
+| Mesh and Function-Based Shadings | ❌ Not drawn |
 | RGB Color Space | ✅ Full |
 | CMYK Color Space | ✅ Full |
 | ICC Profiles | ✅ Full |
@@ -333,7 +351,7 @@ mvn javadoc:javadoc
 
 **Issue**: Font rendering issues
 ```
-Solution: Fonts that are not embedded as TrueType or OpenType are drawn with a font of the platform
+Solution: Fonts that are not embedded as TrueType, OpenType or Type 1 are drawn with a font of the platform
 ```
 
 **Issue**: Out of memory errors with large PDFs
