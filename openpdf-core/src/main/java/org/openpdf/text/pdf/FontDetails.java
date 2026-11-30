@@ -148,20 +148,17 @@ class FontDetails {
         this.baseFont = baseFont;
         fontType = baseFont.getFontType();
         switch (fontType) {
-            case BaseFont.FONT_TYPE_T1:
-            case BaseFont.FONT_TYPE_TT:
-                shortTag = new byte[256];
-                break;
-            case BaseFont.FONT_TYPE_CJK:
+            case BaseFont.FONT_TYPE_T1, BaseFont.FONT_TYPE_TT -> shortTag = new byte[256];
+            case BaseFont.FONT_TYPE_CJK -> {
                 cjkTag = new IntHashtable();
                 cjkFont = (CJKFont) baseFont;
-                break;
-            case BaseFont.FONT_TYPE_TTUNI:
+            }
+            case BaseFont.FONT_TYPE_TTUNI -> {
                 longTag = new HashMap<>();
                 fillerCmap = new HashMap<>();
                 ttu = (TrueTypeFontUnicode) baseFont;
                 symbolic = baseFont.isFontSpecific();
-                break;
+            }
         }
     }
 
@@ -222,10 +219,10 @@ class FontDetails {
     byte[] convertToBytes(String text, TextRenderingOptions options) {
         byte[] b = null;
         switch (fontType) {
-            case BaseFont.FONT_TYPE_T3:
+            case BaseFont.FONT_TYPE_T3 -> {
                 return baseFont.convertToBytes(text);
-            case BaseFont.FONT_TYPE_T1:
-            case BaseFont.FONT_TYPE_TT: {
+            }
+            case BaseFont.FONT_TYPE_T1, BaseFont.FONT_TYPE_TT -> {
                 b = baseFont.convertToBytes(text);
                 if (b == null) {
                     break;
@@ -234,21 +231,18 @@ class FontDetails {
                 for (byte b1 : b) {
                     shortTag[b1 & 0xff] = 1;
                 }
-                break;
             }
-            case BaseFont.FONT_TYPE_CJK: {
+            case BaseFont.FONT_TYPE_CJK -> {
                 int len = text.length();
                 for (int k = 0; k < len; ++k) {
                     cjkTag.put(cjkFont.getCidCode(text.charAt(k)), 0);
                 }
                 b = baseFont.convertToBytes(text);
-                break;
             }
-            case BaseFont.FONT_TYPE_DOCUMENT: {
+            case BaseFont.FONT_TYPE_DOCUMENT -> {
                 b = baseFont.convertToBytes(text);
-                break;
             }
-            case BaseFont.FONT_TYPE_TTUNI: {
+            case BaseFont.FONT_TYPE_TTUNI -> {
                 try {
                     int len = text.length();
                     int[] metrics = null;
@@ -289,7 +283,6 @@ class FontDetails {
                 } catch (UnsupportedEncodingException e) {
                     throw new ExceptionConverter(e);
                 }
-                break;
             }
         }
         return b;
@@ -537,11 +530,8 @@ class FontDetails {
     void writeFont(PdfWriter writer) {
         try {
             switch (fontType) {
-                case BaseFont.FONT_TYPE_T3:
-                    baseFont.writeFont(writer, indirectReference, null);
-                    break;
-                case BaseFont.FONT_TYPE_T1:
-                case BaseFont.FONT_TYPE_TT: {
+                case BaseFont.FONT_TYPE_T3 -> baseFont.writeFont(writer, indirectReference, null);
+                case BaseFont.FONT_TYPE_T1, BaseFont.FONT_TYPE_TT -> {
                     int firstChar;
                     int lastChar;
                     for (firstChar = 0; firstChar < 256; ++firstChar) {
@@ -559,16 +549,11 @@ class FontDetails {
                         lastChar = 255;
                     }
                     baseFont.writeFont(writer, indirectReference, new Object[]{firstChar, lastChar, shortTag, subset});
-                    break;
                 }
-                case BaseFont.FONT_TYPE_CJK:
-                    baseFont.writeFont(writer, indirectReference, new Object[]{cjkTag});
-                    break;
-                case BaseFont.FONT_TYPE_TTUNI:
-                    baseFont.writeFont(writer, indirectReference,
-                            new Object[]{longTag, subset, getFillerCmap(), glyphCodeCidsUsed,
-                                    unicodeCidsEmitted, glyphCodeCids});
-                    break;
+                case BaseFont.FONT_TYPE_CJK -> baseFont.writeFont(writer, indirectReference, new Object[]{cjkTag});
+                case BaseFont.FONT_TYPE_TTUNI -> baseFont.writeFont(writer, indirectReference,
+                        new Object[]{longTag, subset, getFillerCmap(), glyphCodeCidsUsed,
+                                unicodeCidsEmitted, glyphCodeCids});
             }
         } catch (Exception e) {
             throw new ExceptionConverter(e);

@@ -147,7 +147,7 @@ public class PdfTextExtractor {
             throws IOException {
         final byte[] result;
         switch (contentObject.type()) {
-            case PdfObject.INDIRECT:
+            case PdfObject.INDIRECT -> {
                 PRIndirectReference ref = (PRIndirectReference) contentObject;
                 PdfObject directObject = PdfReader.getPdfObject(ref);
                 if (PdfContentStreamHandler.isRepeatedContentContainer(ref, directObject, visited)) {
@@ -156,12 +156,12 @@ public class PdfTextExtractor {
                     break;
                 }
                 result = getContentBytesFromContentObject(directObject, visited);
-                break;
-            case PdfObject.STREAM:
+            }
+            case PdfObject.STREAM -> {
                 PRStream stream = (PRStream) PdfReader.getPdfObject(contentObject);
                 result = PdfReader.getStreamBytes(stream);
-                break;
-            case PdfObject.ARRAY:
+            }
+            case PdfObject.ARRAY -> {
                 // Stitch together all content before calling processContent(),
                 // because
                 // processContent() resets state.
@@ -173,9 +173,8 @@ public class PdfTextExtractor {
                     allBytes.write('\n');
                 }
                 result = allBytes.toByteArray();
-                break;
-            default:
-                throw new IllegalStateException("Unable to handle Content of type " + contentObject.getClass());
+            }
+            default -> throw new IllegalStateException("Unable to handle Content of type " + contentObject.getClass());
         }
         return result;
     }

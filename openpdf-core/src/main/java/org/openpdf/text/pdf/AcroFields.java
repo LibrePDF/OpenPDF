@@ -177,8 +177,8 @@ public class AcroFields {
         } catch (Exception e) {
             throw new ExceptionConverter(e);
         }
-        if (writer instanceof PdfStamperImp) {
-            append = ((PdfStamperImp) writer).isAppend();
+        if (writer instanceof PdfStamperImp pdfStamperImp) {
+            append = pdfStamperImp.isAppend();
         }
         fill();
     }
@@ -195,29 +195,29 @@ public class AcroFields {
                 if (tk.getTokenType() == PRTokeniser.TK_OTHER) {
                     String operator = tk.getStringValue();
                     switch (operator) {
-                        case "Tf":
+                        case "Tf" -> {
                             if (stack.size() >= 2) {
                                 ret[DA_FONT] = stack.get(stack.size() - 2);
                                 ret[DA_SIZE] = Float.parseFloat(stack.get(stack.size() - 1));
                             }
-                            break;
-                        case "g":
+                        }
+                        case "g" -> {
                             if (stack.size() >= 1) {
                                 float gray = Float.parseFloat(stack.get(stack.size() - 1));
                                 if (gray != 0) {
                                     ret[DA_COLOR] = new GrayColor(gray);
                                 }
                             }
-                            break;
-                        case "rg":
+                        }
+                        case "rg" -> {
                             if (stack.size() >= 3) {
                                 float red = Float.parseFloat(stack.get(stack.size() - 3));
                                 float green = Float.parseFloat(stack.get(stack.size() - 2));
                                 float blue = Float.parseFloat(stack.get(stack.size() - 1));
                                 ret[DA_COLOR] = new Color(red, green, blue);
                             }
-                            break;
-                        case "k":
+                        }
+                        case "k" -> {
                             if (stack.size() >= 4) {
                                 float cyan = Float.parseFloat(stack.get(stack.size() - 4));
                                 float magenta = Float.parseFloat(stack.get(stack.size() - 3));
@@ -225,7 +225,7 @@ public class AcroFields {
                                 float black = Float.parseFloat(stack.get(stack.size() - 1));
                                 ret[DA_COLOR] = new CMYKColor(cyan, magenta, yellow, black);
                             }
-                            break;
+                        }
                     }
                     stack.clear();
                 } else {
@@ -293,7 +293,7 @@ public class AcroFields {
         for (int k = 1; k <= reader.getNumberOfPages(); ++k) {
             PdfDictionary page = reader.getPageNRelease(k);
             Object o = PdfReader.getPdfObjectRelease(page.get(PdfName.ANNOTS), page);
-            PdfArray annots = (o instanceof PdfArray) ? (PdfArray) o : null;
+            PdfArray annots = (o instanceof PdfArray pdfArray) ? pdfArray : null;
             if (annots == null) {
                 continue;
             }
@@ -761,8 +761,8 @@ public class AcroFields {
                                     }
                                 }
                             }
-                            if (tx instanceof TextField) {
-                                ((TextField) tx).setExtensionFont(porf);
+                            if (tx instanceof TextField textField) {
+                                textField.setExtensionFont(porf);
                             }
                         } else {
                             BaseFont bf = localFonts.get(dab[DA_FONT]);
@@ -1000,16 +1000,20 @@ public class AcroFields {
             values[k] = number.floatValue();
         }
         switch (size) {
-            case 1:
+            case 1 -> {
                 return new GrayColor(values[0]);
-            case 3:
+            }
+            case 3 -> {
                 return new Color(ExtendedColor.normalize(values[0]),
                         ExtendedColor.normalize(values[1]),
                         ExtendedColor.normalize(values[2]));
-            case 4:
+            }
+            case 4 -> {
                 return new CMYKColor(values[0], values[1], values[2], values[3]);
-            default:
+            }
+            default -> {
                 return null;
+            }
         }
     }
 
@@ -1045,10 +1049,10 @@ public class AcroFields {
             }
             return "";
         }
-        if (v instanceof PRStream) {
+        if (v instanceof PRStream prStream) {
             byte[] valBytes;
             try {
-                valBytes = PdfReader.getStreamBytes((PRStream) v);
+                valBytes = PdfReader.getStreamBytes(prStream);
                 return new String(valBytes);
             } catch (IOException e) {
                 throw new ExceptionConverter(e);
@@ -1068,8 +1072,8 @@ public class AcroFields {
             String value = "";
             if (v instanceof PdfName) {
                 value = PdfName.decodeName(v.toString());
-            } else if (v instanceof PdfString) {
-                value = ((PdfString) v).toUnicodeString();
+            } else if (v instanceof PdfString pdfString) {
+                value = pdfString.toUnicodeString();
             }
             PdfArray opts = item.getValue(0).getAsArray(PdfName.OPT);
             if (opts != null) {
@@ -1084,13 +1088,13 @@ public class AcroFields {
             }
             return value;
         }
-        if (v instanceof PdfString) {
+        if (v instanceof PdfString pdfString) {
             lastWasString = true;
-            return ((PdfString) v).toUnicodeString();
+            return pdfString.toUnicodeString();
         } else if (v instanceof PdfName) {
             return PdfName.decodeName(v.toString());
-        } else if (v instanceof PdfArray) {
-            return ((PdfArray) v).toString();
+        } else if (v instanceof PdfArray pdfArray) {
+            return pdfArray.toString();
         } else {
             return "";
         }
@@ -1963,27 +1967,27 @@ public class AcroFields {
                 if (rotation != 0) {
                     Rectangle pageSize = reader.getPageSize(page);
                     switch (rotation) {
-                        case 270:
+                        case 270 -> {
                             r = new Rectangle(
                                     pageSize.getTop() - r.getBottom(),
                                     r.getLeft(),
                                     pageSize.getTop() - r.getTop(),
                                     r.getRight());
-                            break;
-                        case 180:
+                        }
+                        case 180 -> {
                             r = new Rectangle(
                                     pageSize.getRight() - r.getLeft(),
                                     pageSize.getTop() - r.getBottom(),
                                     pageSize.getRight() - r.getRight(),
                                     pageSize.getTop() - r.getTop());
-                            break;
-                        case 90:
+                        }
+                        case 90 -> {
                             r = new Rectangle(
                                     r.getBottom(),
                                     pageSize.getRight() - r.getLeft(),
                                     r.getTop(),
                                     pageSize.getRight() - r.getRight());
-                            break;
+                        }
                     }
                     r.normalize();
                 }

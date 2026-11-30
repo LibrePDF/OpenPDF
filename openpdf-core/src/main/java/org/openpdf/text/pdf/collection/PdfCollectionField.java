@@ -65,30 +65,14 @@ public class PdfCollectionField extends PdfDictionary {
         put(PdfName.N, new PdfString(name, PdfObject.TEXT_UNICODE));
         this.fieldType = type;
         switch (type) {
-            default:
-                put(PdfName.SUBTYPE, PdfName.S);
-                break;
-            case DATE:
-                put(PdfName.SUBTYPE, PdfName.D);
-                break;
-            case NUMBER:
-                put(PdfName.SUBTYPE, PdfName.N);
-                break;
-            case FILENAME:
-                put(PdfName.SUBTYPE, PdfName.F);
-                break;
-            case DESC:
-                put(PdfName.SUBTYPE, PdfName.DESC);
-                break;
-            case MODDATE:
-                put(PdfName.SUBTYPE, PdfName.MODDATE);
-                break;
-            case CREATIONDATE:
-                put(PdfName.SUBTYPE, PdfName.CREATIONDATE);
-                break;
-            case SIZE:
-                put(PdfName.SUBTYPE, PdfName.SIZE);
-                break;
+            default -> put(PdfName.SUBTYPE, PdfName.S);
+            case DATE -> put(PdfName.SUBTYPE, PdfName.D);
+            case NUMBER -> put(PdfName.SUBTYPE, PdfName.N);
+            case FILENAME -> put(PdfName.SUBTYPE, PdfName.F);
+            case DESC -> put(PdfName.SUBTYPE, PdfName.DESC);
+            case MODDATE -> put(PdfName.SUBTYPE, PdfName.MODDATE);
+            case CREATIONDATE -> put(PdfName.SUBTYPE, PdfName.CREATIONDATE);
+            case SIZE -> put(PdfName.SUBTYPE, PdfName.SIZE);
         }
     }
 
@@ -126,12 +110,12 @@ public class PdfCollectionField extends PdfDictionary {
      */
     public boolean isCollectionItem() {
         switch (fieldType) {
-            case TEXT:
-            case DATE:
-            case NUMBER:
+            case TEXT, DATE, NUMBER -> {
                 return true;
-            default:
+            }
+            default -> {
                 return false;
+            }
         }
     }
 
@@ -143,12 +127,15 @@ public class PdfCollectionField extends PdfDictionary {
      */
     public PdfObject getValue(String v) {
         switch (fieldType) {
-            case TEXT:
+            case TEXT -> {
                 return new PdfString(v, PdfObject.TEXT_UNICODE);
-            case DATE:
+            }
+            case DATE -> {
                 return new PdfDate(PdfDate.decode(v));
-            case NUMBER:
+            }
+            case NUMBER -> {
                 return new PdfNumber(v);
+            }
         }
         throw new IllegalArgumentException(
                 MessageLocalization.getComposedMessage("1.is.not.an.acceptable.value.for.the.field.2", v,

@@ -141,8 +141,8 @@ public class RupsController extends Observable
      */
     @Override
     public void notifyObservers(Object obj) {
-        if (obj instanceof FileChooserAction) {
-            File file = ((FileChooserAction) obj).getFile();
+        if (obj instanceof FileChooserAction fileChooserAction) {
+            File file = fileChooserAction.getFile();
             try {
                 pdfFile = new PdfFile(file);
                 setChanged();

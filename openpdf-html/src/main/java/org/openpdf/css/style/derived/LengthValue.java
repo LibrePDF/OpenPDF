@@ -109,25 +109,17 @@ public class LengthValue extends DerivedValue {
         // values we shouldn't be caching, unless we also check if the DPI is changed, which
         // would seem to obviate the advantage of caching anyway.
         switch (primitiveType) {
-            case CSSPrimitiveValue.CSS_PX:
-                absVal = relVal * ctx.getDotsPerPixel();
-                break;
-            case CSSPrimitiveValue.CSS_IN:
-                absVal = (((relVal * CM__PER__IN) * MM__PER__CM) / ctx.getMmPerDot());
-                break;
-            case CSSPrimitiveValue.CSS_CM:
-                absVal = ((relVal * MM__PER__CM) / ctx.getMmPerDot());
-                break;
-            case CSSPrimitiveValue.CSS_MM:
-                absVal = relVal / ctx.getMmPerDot();
-                break;
-            case CSSPrimitiveValue.CSS_PT:
+            case CSSPrimitiveValue.CSS_PX -> absVal = relVal * ctx.getDotsPerPixel();
+            case CSSPrimitiveValue.CSS_IN -> absVal = (((relVal * CM__PER__IN) * MM__PER__CM) / ctx.getMmPerDot());
+            case CSSPrimitiveValue.CSS_CM -> absVal = ((relVal * MM__PER__CM) / ctx.getMmPerDot());
+            case CSSPrimitiveValue.CSS_MM -> absVal = relVal / ctx.getMmPerDot();
+            case CSSPrimitiveValue.CSS_PT -> {
                 absVal = (((relVal * PT__PER__IN) * CM__PER__IN) * MM__PER__CM) / ctx.getMmPerDot();
-                break;
-            case CSSPrimitiveValue.CSS_PC:
+            }
+            case CSSPrimitiveValue.CSS_PC -> {
                 absVal = ((((relVal * PC__PER__PT) * PT__PER__IN) * CM__PER__IN) * MM__PER__CM) / ctx.getMmPerDot();
-                break;
-            case CSSPrimitiveValue.CSS_EMS:
+            }
+            case CSSPrimitiveValue.CSS_EMS -> {
                 // EM is equal to font-size of element on which it is used
                 // The exception is when ?em? occurs in the value of
                 // the ?font-size? property itself, in which case it refers
@@ -141,8 +133,8 @@ public class LengthValue extends DerivedValue {
                     absVal = relVal * style.getFont(ctx).size; //ctx.getFontSize2D(style.getFont(ctx));
                 }
 
-                break;
-            case CSSPrimitiveValue.CSS_EXS:
+            }
+            case CSSPrimitiveValue.CSS_EXS -> {
                 // To convert EMS to pixels, we need the height of the lowercase 'Xx' character in the current
                 // element...
                 // to the font size of the parent element (spec: 4.3.2)
@@ -156,8 +148,8 @@ public class LengthValue extends DerivedValue {
                 }
                 absVal = relVal * xHeight;
 
-                break;
-            case CSSPrimitiveValue.CSS_PERCENTAGE:
+            }
+            case CSSPrimitiveValue.CSS_PERCENTAGE -> {
                 // percentage depends on the property this value belongs to
                 if (cssName == CSSName.VERTICAL_ALIGN) {
                     baseValue = style.getParent().getLineHeight(ctx);
@@ -171,17 +163,16 @@ public class LengthValue extends DerivedValue {
                 }
                 absVal = (relVal / 100F) * baseValue;
 
-                break;
-            case CSSPrimitiveValue.CSS_NUMBER:
-                absVal = relVal;
-                break;
-            default:
+            }
+            case CSSPrimitiveValue.CSS_NUMBER -> absVal = relVal;
+            default -> {
                 // nothing to do, we only convert those listed above
                 XRLog.cascade(Level.SEVERE,
                         "Asked to convert " + cssName + " from relative to absolute, " +
                         " don't recognize the datatype " +
                         "'" + ValueConstants.stringForSACPrimitiveType(primitiveType) + "' "
                         + primitiveType + "(" + stringValue + ")");
+            }
         }
 
         if (XRLog.isLoggingEnabled()) {

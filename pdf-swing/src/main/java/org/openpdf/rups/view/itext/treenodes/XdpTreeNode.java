@@ -47,12 +47,10 @@ public class XdpTreeNode extends IconTreeNode {
      */
     public XdpTreeNode(Node node) {
         super(null, node);
-        if (node instanceof Element) {
-            Element element = (Element) node;
+        if (node instanceof Element element) {
             addChildNodes(element.attributes());
         }
-        if (node instanceof Branch) {
-            Branch branch = (Branch) node;
+        if (node instanceof Branch branch) {
             addChildNodes(branch.content());
         }
         if (node instanceof Attribute) {
@@ -93,12 +91,10 @@ public class XdpTreeNode extends IconTreeNode {
 
     public String toString() {
         Node node = getNode();
-        if (node instanceof Element) {
-            Element e = (Element) node;
+        if (node instanceof Element e) {
             return e.getName();
         }
-        if (node instanceof Attribute) {
-            Attribute a = (Attribute) node;
+        if (node instanceof Attribute a) {
             StringBuilder buf = new StringBuilder();
             buf.append(a.getName());
             buf.append("=\"");
@@ -106,12 +102,10 @@ public class XdpTreeNode extends IconTreeNode {
             buf.append('"');
             return buf.toString();
         }
-        if (node instanceof Text) {
-            Text t = (Text) node;
+        if (node instanceof Text t) {
             return t.getText();
         }
-        if (node instanceof ProcessingInstruction) {
-            ProcessingInstruction pi = (ProcessingInstruction) node;
+        if (node instanceof ProcessingInstruction pi) {
             StringBuilder buf = new StringBuilder("<?");
             buf.append(pi.getName());
             buf.append(' ');

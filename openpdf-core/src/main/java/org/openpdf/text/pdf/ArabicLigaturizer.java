@@ -317,64 +317,58 @@ final class ArabicLigaturizer {
                 retval = 2;           /* we eliminate the old vowel .. */
             }
             switch (newchar) {
-                case SHADDA:
+                case SHADDA -> {
                     if (oldchar.mark1 == 0) {
                         oldchar.mark1 = SHADDA;
                     } else {
                         return 0;         /* no ligature possible */
                     }
-                    break;
-                case HAMZABELOW:
+                }
+                case HAMZABELOW -> {
                     switch (oldchar.basechar) {
-                        case ALEF:
+                        case ALEF -> {
                             oldchar.basechar = ALEFHAMZABELOW;
                             retval = 2;
-                            break;
-                        case LAM_ALEF:
+                        }
+                        case LAM_ALEF -> {
                             oldchar.basechar = LAM_ALEFHAMZABELOW;
                             retval = 2;
-                            break;
-                        default:
-                            oldchar.mark1 = HAMZABELOW;
-                            break;
+                        }
+                        default -> oldchar.mark1 = HAMZABELOW;
                     }
-                    break;
-                case HAMZAABOVE:
+                }
+                case HAMZAABOVE -> {
                     switch (oldchar.basechar) {
-                        case ALEF:
+                        case ALEF -> {
                             oldchar.basechar = ALEFHAMZA;
                             retval = 2;
-                            break;
-                        case LAM_ALEF:
+                        }
+                        case LAM_ALEF -> {
                             oldchar.basechar = LAM_ALEFHAMZA;
                             retval = 2;
-                            break;
-                        case WAW:
+                        }
+                        case WAW -> {
                             oldchar.basechar = WAWHAMZA;
                             retval = 2;
-                            break;
-                        case YEH:
-                        case ALEFMAKSURA:
-                        case FARSIYEH:
+                        }
+                        case YEH, ALEFMAKSURA, FARSIYEH -> {
                             oldchar.basechar = YEHHAMZA;
                             retval = 2;
-                            break;
-                        default:           /* whatever sense this may make .. */
+                        }
+                        default -> {           /* whatever sense this may make .. */
                             oldchar.mark1 = HAMZAABOVE;
-                            break;
+                        }
                     }
-                    break;
-                case MADDA:
+                }
+                case MADDA -> {
                     switch (oldchar.basechar) {
-                        case ALEF:
+                        case ALEF -> {
                             oldchar.basechar = ALEFMADDA;
                             retval = 2;
-                            break;
+                        }
                     }
-                    break;
-                default:
-                    oldchar.vowel = newchar;
-                    break;
+                }
+                default -> oldchar.vowel = newchar;
             }
             if (retval == 1) {
                 oldchar.lignum++;
@@ -386,35 +380,35 @@ final class ArabicLigaturizer {
         }
 
         switch (oldchar.basechar) {
-            case LAM:
+            case LAM -> {
                 switch (newchar) {
-                    case ALEF:
+                    case ALEF -> {
                         oldchar.basechar = LAM_ALEF;
                         oldchar.numshapes = 2;
                         retval = 3;
-                        break;
-                    case ALEFHAMZA:
+                    }
+                    case ALEFHAMZA -> {
                         oldchar.basechar = LAM_ALEFHAMZA;
                         oldchar.numshapes = 2;
                         retval = 3;
-                        break;
-                    case ALEFHAMZABELOW:
+                    }
+                    case ALEFHAMZABELOW -> {
                         oldchar.basechar = LAM_ALEFHAMZABELOW;
                         oldchar.numshapes = 2;
                         retval = 3;
-                        break;
-                    case ALEFMADDA:
+                    }
+                    case ALEFMADDA -> {
                         oldchar.basechar = LAM_ALEFMADDA;
                         oldchar.numshapes = 2;
                         retval = 3;
-                        break;
+                    }
                 }
-                break;
-            case 0:
+            }
+            case 0 -> {
                 oldchar.basechar = newchar;
                 oldchar.numshapes = shapecount(newchar);
                 retval = 1;
-                break;
+            }
         }
         return retval;
     }
@@ -587,20 +581,21 @@ final class ArabicLigaturizer {
         if ((options & DIGITS_MASK) != 0) {
             char digitBase = '\u0030'; // European digits
             switch (options & DIGIT_TYPE_MASK) {
-                case DIGIT_TYPE_AN:
+                case DIGIT_TYPE_AN -> {
                     digitBase = '\u0660';  // Arabic-Indic digits
-                    break;
+                }
 
-                case DIGIT_TYPE_AN_EXTENDED:
+                case DIGIT_TYPE_AN_EXTENDED -> {
                     digitBase = '\u06f0';  // Eastern Arabic-Indic digits (Persian and Urdu)
-                    break;
+                }
 
-                default:
-                    break;
+                default -> {
+                    // nothing to do
+                }
             }
 
             switch (options & DIGITS_MASK) {
-                case DIGITS_EN2AN: {
+                case DIGITS_EN2AN -> {
                     int digitDelta = digitBase - '\u0030';
                     for (int i = offset; i < limit; ++i) {
                         char ch = text[i];
@@ -609,9 +604,8 @@ final class ArabicLigaturizer {
                         }
                     }
                 }
-                break;
 
-                case DIGITS_AN2EN: {
+                case DIGITS_AN2EN -> {
                     char digitTop = (char) (digitBase + 9);
                     int digitDelta = '\u0030' - digitBase;
                     for (int i = offset; i < limit; ++i) {
@@ -621,18 +615,14 @@ final class ArabicLigaturizer {
                         }
                     }
                 }
-                break;
 
-                case DIGITS_EN2AN_INIT_LR:
-                    shapeToArabicDigitsWithContext(text, 0, length, digitBase, false);
-                    break;
+                case DIGITS_EN2AN_INIT_LR -> shapeToArabicDigitsWithContext(text, 0, length, digitBase, false);
 
-                case DIGITS_EN2AN_INIT_AL:
-                    shapeToArabicDigitsWithContext(text, 0, length, digitBase, true);
-                    break;
+                case DIGITS_EN2AN_INIT_AL -> shapeToArabicDigitsWithContext(text, 0, length, digitBase, true);
 
-                default:
-                    break;
+                default -> {
+                    // nothing to do
+                }
             }
         }
     }
@@ -661,20 +651,18 @@ final class ArabicLigaturizer {
         for (int i = start; i < limit; ++i) {
             char ch = dest[i];
             switch (Character.getDirectionality(ch)) {
-                case Character.DIRECTIONALITY_LEFT_TO_RIGHT:
-                case Character.DIRECTIONALITY_RIGHT_TO_LEFT:
+                case Character.DIRECTIONALITY_LEFT_TO_RIGHT, Character.DIRECTIONALITY_RIGHT_TO_LEFT -> {
                     lastStrongWasAL = false;
-                    break;
-                case Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC:
-                    lastStrongWasAL = true;
-                    break;
-                case Character.DIRECTIONALITY_EUROPEAN_NUMBER:
+                }
+                case Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC -> lastStrongWasAL = true;
+                case Character.DIRECTIONALITY_EUROPEAN_NUMBER -> {
                     if (lastStrongWasAL && ch <= '\u0039') {
                         dest[i] = (char) (ch + digitBase);
                     }
-                    break;
-                default:
-                    break;
+                }
+                default -> {
+                    // nothing to do
+                }
             }
         }
     }

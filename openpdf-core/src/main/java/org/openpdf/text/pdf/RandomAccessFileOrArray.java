@@ -639,20 +639,15 @@ public class RandomAccessFileOrArray implements DataInput, Closeable {
 
         while (!eol) {
             switch (c = read()) {
-                case -1:
-                case '\n':
-                    eol = true;
-                    break;
-                case '\r':
+                case -1, '\n' -> eol = true;
+                case '\r' -> {
                     eol = true;
                     long cur = getFilePointer();
                     if ((read()) != '\n') {
                         seek(cur);
                     }
-                    break;
-                default:
-                    input.append((char) c);
-                    break;
+                }
+                default -> input.append((char) c);
             }
         }
 

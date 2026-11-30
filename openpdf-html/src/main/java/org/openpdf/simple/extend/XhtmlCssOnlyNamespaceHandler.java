@@ -118,22 +118,17 @@ public class XhtmlCssOnlyNamespaceHandler extends NoNamespaceHandler {
     public String getElementStyling(Element e) {
         StringBuilder style = new StringBuilder();
         switch (e.getNodeName()) {
-            case "td":
-            case "th": {
+            case "td", "th" -> {
                 appendInteger(style, e, "colspan", "-fs-table-cell-colspan: ");
                 appendInteger(style, e, "rowspan", "-fs-table-cell-rowspan: ");
-                break;
             }
-            case "img": {
+            case "img" -> {
                 appendLength(style, e, "width", "width: ", ";");
                 appendLength(style, e, "height", "height: ", ";");
-                break;
             }
-            case "colgroup":
-            case "col": {
+            case "colgroup", "col" -> {
                 appendInteger(style, e, "span", "-fs-table-cell-colspan: ");
                 appendLength(style, e, "width", "width: ", ";");
-                break;
             }
         }
         style.append(e.getAttribute("style"));
@@ -261,8 +256,8 @@ public class XhtmlCssOnlyNamespaceHandler extends NoNamespaceHandler {
         StringBuilder buf = new StringBuilder();
         Node current = style.getFirstChild();
         while (current != null) {
-            if (current instanceof CharacterData) {
-                buf.append(((CharacterData) current).getData());
+            if (current instanceof CharacterData characterData) {
+                buf.append(characterData.getData());
             }
             current = current.getNextSibling();
         }

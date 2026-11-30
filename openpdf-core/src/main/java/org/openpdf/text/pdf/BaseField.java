@@ -228,15 +228,9 @@ public abstract class BaseField {
             int maxCharacterLength) {
         PdfAppearance app = PdfAppearance.createAppearance(writer, box.getWidth(), box.getHeight());
         switch (rotation) {
-            case 90:
-                app.setMatrix(0, 1, -1, 0, box.getHeight(), 0);
-                break;
-            case 180:
-                app.setMatrix(-1, 0, 0, -1, box.getWidth(), box.getHeight());
-                break;
-            case 270:
-                app.setMatrix(0, -1, 1, 0, 0, box.getWidth());
-                break;
+            case 90 -> app.setMatrix(0, 1, -1, 0, box.getHeight(), 0);
+            case 180 -> app.setMatrix(-1, 0, 0, -1, box.getWidth(), box.getHeight());
+            case 270 -> app.setMatrix(0, -1, 1, 0, 0, box.getWidth());
         }
         app.saveState();
         // background
@@ -365,7 +359,7 @@ public abstract class BaseField {
             for (int k = 0; k < len; ++k) {
                 c = cs[k];
                 switch (state) {
-                    case 0:
+                    case 0 -> {
                         w += font.getWidthPoint(c, fontSize);
                         buf.append(c);
                         if (w > width) {
@@ -387,8 +381,8 @@ public abstract class BaseField {
                                 state = 1;
                             }
                         }
-                        break;
-                    case 1:
+                    }
+                    case 1 -> {
                         w += font.getWidthPoint(c, fontSize);
                         buf.append(c);
                         if (c == ' ') {
@@ -418,14 +412,14 @@ public abstract class BaseField {
                                 }
                             }
                         }
-                        break;
-                    case 2:
+                    }
+                    case 2 -> {
                         if (c != ' ') {
                             w = 0;
                             --k;
                             state = 1;
                         }
-                        break;
+                    }
                 }
             }
             trimRight(buf);

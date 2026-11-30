@@ -240,10 +240,8 @@ public class FactoryProperties {
         for (Object o : prop.keySet()) {
             String key = (String) o;
             switch (key) {
-                case Markup.CSS_KEY_FONTFAMILY:
-                    h.put(ElementTags.FACE, prop.getProperty(key));
-                    break;
-                case Markup.CSS_KEY_FONTSIZE: {
+                case Markup.CSS_KEY_FONTFAMILY -> h.put(ElementTags.FACE, prop.getProperty(key));
+                case Markup.CSS_KEY_FONTSIZE -> {
                     float actualFontSize = parseLength(cprops.getProperty(ElementTags.SIZE), Markup.DEFAULT_FONT_SIZE);
                     if (actualFontSize <= 0f) {
                         actualFontSize = Markup.DEFAULT_FONT_SIZE;
@@ -251,35 +249,30 @@ public class FactoryProperties {
                     h.put(ElementTags.SIZE, parseLength(prop
                             .getProperty(key), actualFontSize)
                             + "pt");
-                    break;
                 }
-                case Markup.CSS_KEY_FONTSTYLE: {
+                case Markup.CSS_KEY_FONTSTYLE -> {
                     String ss = prop.getProperty(key).trim().toLowerCase();
                     if (ss.equals("italic") || ss.equals("oblique")) {
                         h.put("i", null);
                     }
-                    break;
                 }
-                case Markup.CSS_KEY_FONTWEIGHT: {
+                case Markup.CSS_KEY_FONTWEIGHT -> {
                     String ss = prop.getProperty(key).trim().toLowerCase();
                     if (ss.equals("bold") || ss.equals("700") || ss.equals("800")
                             || ss.equals("900")) {
                         h.put("b", null);
                     }
-                    break;
                 }
-                case Markup.CSS_KEY_TEXTDECORATION: {
+                case Markup.CSS_KEY_TEXTDECORATION -> {
                     String ss = prop.getProperty(key).trim().toLowerCase();
                     if (ss.equals(Markup.CSS_VALUE_UNDERLINE)) {
                         h.put("u", null);
                     }
-                    break;
                 }
-                case Markup.CSS_KEY_BGCOLOR: {
+                case Markup.CSS_KEY_BGCOLOR -> {
                     h.put(Markup.CSS_KEY_BGCOLOR, prop.getProperty(key));
-                    break;
                 }
-                case Markup.CSS_KEY_BG: {
+                case Markup.CSS_KEY_BG -> {
                     for (String attribute : prop.getProperty(key).split(" ")) {
                         Color c = Markup.decodeColor(attribute.trim());
                         if (c != null) {
@@ -287,12 +280,9 @@ public class FactoryProperties {
                             break;
                         }
                     }
-                    break;
                 }
-                case Markup.CSS_KEY_COLOR:
-                    h.put(Markup.CSS_KEY_COLOR, prop.getProperty(key));
-                    break;
-                case Markup.CSS_KEY_LINEHEIGHT: {
+                case Markup.CSS_KEY_COLOR -> h.put(Markup.CSS_KEY_COLOR, prop.getProperty(key));
+                case Markup.CSS_KEY_LINEHEIGHT -> {
                     String ss = prop.getProperty(key).trim();
                     float actualFontSize = parseLength(cprops.getProperty(ElementTags.SIZE),
                             Markup.DEFAULT_FONT_SIZE);
@@ -314,17 +304,14 @@ public class FactoryProperties {
                     } else {
                         h.put("leading", v + ",0");
                     }
-                    break;
                 }
-                case Markup.CSS_KEY_TEXTALIGN: {
+                case Markup.CSS_KEY_TEXTALIGN -> {
                     String ss = prop.getProperty(key).trim().toLowerCase();
                     h.put("align", ss);
-                    break;
                 }
-                case Markup.CSS_KEY_PADDINGLEFT: {
+                case Markup.CSS_KEY_PADDINGLEFT -> {
                     String ss = prop.getProperty(key).trim().toLowerCase();
                     h.put("indent", Float.toString(parseLength(ss)));
-                    break;
                 }
             }
         }

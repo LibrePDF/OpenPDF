@@ -131,15 +131,14 @@ public class Normalize
                     new Rectangle(curwidth, curheight));
 
             switch (ausr.type) {
-                case Ausrichtung.A4Landscape:
-                case Ausrichtung.A3Portrait:
+                case Ausrichtung.A4Landscape, Ausrichtung.A3Portrait -> {
                     ausr.rotate();
                     page.put(PdfName.ROTATE, new PdfNumber(ausr.getRotation()));
                     System.out.println("rotate page:" + (pagecount + 1) + " targetformat: " +
                             ausr);
                     this.pagecountrotatedpages++;
 
-                    break;
+                }
             }
 
             curwidth = ausr.getM5();
@@ -378,23 +377,12 @@ public class Normalize
         public String toString() {
             String back;
             switch (type) {
-                case UNKNOWN:
-                    back = rect.getWidth() + "*" + rect.getHeight();
-                    break;
-                case A3Landscape:
-                    back = "A3 Landscape";
-                    break;
-                case A3Portrait:
-                    back = "A3 Portrait";
-                    break;
-                case A4Landscape:
-                    back = "A4 Landscape";
-                    break;
-                case A4Portrait:
-                    back = "A4 Portrait";
-                    break;
-                default:
-                    back = "";
+                case UNKNOWN -> back = rect.getWidth() + "*" + rect.getHeight();
+                case A3Landscape -> back = "A3 Landscape";
+                case A3Portrait -> back = "A3 Portrait";
+                case A4Landscape -> back = "A4 Landscape";
+                case A4Portrait -> back = "A4 Portrait";
+                default -> back = "";
             }
             return back;
         }

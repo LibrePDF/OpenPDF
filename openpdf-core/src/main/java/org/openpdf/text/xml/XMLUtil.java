@@ -57,22 +57,12 @@ public class XMLUtil {
         StringBuilder sb = new StringBuilder();
         for (int c : cc) {
             switch (c) {
-                case '<':
-                    sb.append("&lt;");
-                    break;
-                case '>':
-                    sb.append("&gt;");
-                    break;
-                case '&':
-                    sb.append("&amp;");
-                    break;
-                case '"':
-                    sb.append("&quot;");
-                    break;
-                case '\'':
-                    sb.append("&apos;");
-                    break;
-                default:
+                case '<' -> sb.append("&lt;");
+                case '>' -> sb.append("&gt;");
+                case '&' -> sb.append("&amp;");
+                case '"' -> sb.append("&quot;");
+                case '\'' -> sb.append("&apos;");
+                default -> {
                     if ((c == 0x9) || (c == 0xA) || (c == 0xD)
                             || ((c >= 0x20) && (c <= 0xD7FF))
                             || ((c >= 0xE000) && (c <= 0xFFFD))
@@ -83,6 +73,7 @@ public class XMLUtil {
                             sb.append((char) c);
                         }
                     }
+                }
             }
         }
         return sb.toString();

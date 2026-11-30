@@ -365,8 +365,7 @@ public class Section extends ArrayList<Element> implements TextElementArray, Lar
                 Section section = (Section) o;
                 section.setNumbers(++subsections, numbers);
                 return super.add(section);
-            } else if (o instanceof MarkedSection && ((MarkedObject) o).element.type() == Element.SECTION) {
-                MarkedSection mo = (MarkedSection) o;
+            } else if (o instanceof MarkedSection mo && ((MarkedObject) o).element.type() == Element.SECTION) {
                 Section section = (Section) mo.element;
                 section.setNumbers(++subsections, numbers);
                 return super.add(mo);
@@ -766,8 +765,7 @@ public class Section extends ArrayList<Element> implements TextElementArray, Lar
         Element element;
         for (Iterator i = iterator(); i.hasNext(); ) {
             element = (Element) i.next();
-            if (element instanceof Section) {
-                Section s = (Section) element;
+            if (element instanceof Section s) {
                 if (!s.isComplete() && size() == 1) {
                     s.flushContent();
                     return;

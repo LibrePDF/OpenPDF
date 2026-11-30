@@ -535,24 +535,31 @@ public class BarcodeDatamatrix {
             return e;
         }
         switch (options) {
-            case DM_ASCII:
+            case DM_ASCII -> {
                 return asciiEncodation(text, textOffset, textSize, data, dataOffset, dataSize);
-            case DM_C40:
+            }
+            case DM_C40 -> {
                 return C40OrTextEncodation(text, textOffset, textSize, data, dataOffset, dataSize, true);
-            case DM_TEXT:
+            }
+            case DM_TEXT -> {
                 return C40OrTextEncodation(text, textOffset, textSize, data, dataOffset, dataSize, false);
-            case DM_B256:
+            }
+            case DM_B256 -> {
                 return b256Encodation(text, textOffset, textSize, data, dataOffset, dataSize);
-            case DM_X21:
+            }
+            case DM_X21 -> {
                 return X12Encodation(text, textOffset, textSize, data, dataOffset, dataSize);
-            case DM_EDIFACT:
+            }
+            case DM_EDIFACT -> {
                 return EdifactEncodation(text, textOffset, textSize, data, dataOffset, dataSize);
-            case DM_RAW:
+            }
+            case DM_RAW -> {
                 if (textSize > dataSize) {
                     return -1;
                 }
                 System.arraycopy(text, textOffset, data, dataOffset, textSize);
                 return textSize;
+            }
         }
         return -1;
     }
@@ -632,10 +639,11 @@ public class BarcodeDatamatrix {
             int c = text[textOffset + ptrIn++] & 0xff;
             ++order;
             switch (c) {
-                case '.':
+                case '.' -> {
                     extOut = ptrIn;
                     return ptrOut;
-                case 'e':
+                }
+                case 'e' -> {
                     if (ptrIn + 6 > textSize) {
                         return -1;
                     }
@@ -655,8 +663,8 @@ public class BarcodeDatamatrix {
                         data[ptrOut++] = (byte) ((((eci - 16383) / 254) % 254) + 1);
                         data[ptrOut++] = (byte) (((eci - 16383) % 254) + 1);
                     }
-                    break;
-                case 's':
+                }
+                case 's' -> {
                     if (order != 1) {
                         return -1;
                     }
@@ -682,14 +690,14 @@ public class BarcodeDatamatrix {
                     data[ptrOut++] = (byte) (((fn - 1) << 4) | (17 - ft));
                     data[ptrOut++] = (byte) (fi / 254 + 1);
                     data[ptrOut++] = (byte) ((fi % 254) + 1);
-                    break;
-                case 'p':
+                }
+                case 'p' -> {
                     if (order != 1) {
                         return -1;
                     }
                     data[ptrOut++] = (byte) (234);
-                    break;
-                case 'm':
+                }
+                case 'm' -> {
                     if (order != 1) {
                         return -1;
                     }
@@ -702,12 +710,13 @@ public class BarcodeDatamatrix {
                     }
                     data[ptrOut++] = (byte) (234);
                     data[ptrOut++] = (byte) (c == '5' ? 236 : 237);
-                    break;
-                case 'f':
+                }
+                case 'f' -> {
                     if (order != 1 && (order != 2 || (text[textOffset] != 's' && text[textOffset] != 'm'))) {
                         return -1;
                     }
                     data[ptrOut++] = (byte) (232);
+                }
             }
         }
         return -1;
@@ -1265,38 +1274,54 @@ public class BarcodeDatamatrix {
 
         private static int[] getPoly(int nc) {
             switch (nc) {
-                case 5:
+                case 5 -> {
                     return poly5;
-                case 7:
+                }
+                case 7 -> {
                     return poly7;
-                case 10:
+                }
+                case 10 -> {
                     return poly10;
-                case 11:
+                }
+                case 11 -> {
                     return poly11;
-                case 12:
+                }
+                case 12 -> {
                     return poly12;
-                case 14:
+                }
+                case 14 -> {
                     return poly14;
-                case 18:
+                }
+                case 18 -> {
                     return poly18;
-                case 20:
+                }
+                case 20 -> {
                     return poly20;
-                case 24:
+                }
+                case 24 -> {
                     return poly24;
-                case 28:
+                }
+                case 28 -> {
                     return poly28;
-                case 36:
+                }
+                case 36 -> {
                     return poly36;
-                case 42:
+                }
+                case 42 -> {
                     return poly42;
-                case 48:
+                }
+                case 48 -> {
                     return poly48;
-                case 56:
+                }
+                case 56 -> {
                     return poly56;
-                case 62:
+                }
+                case 62 -> {
                     return poly62;
-                case 68:
+                }
+                case 68 -> {
                     return poly68;
+                }
             }
             return null;
         }

@@ -472,7 +472,7 @@ public class PdfEncodings {
                 continue;
             }
             switch (state) {
-                case CIDNONE: {
+                case CIDNONE -> {
                     if (line.contains("begincidrange")) {
                         state = CIDRANGE;
                     } else if (line.contains("begincidchar")) {
@@ -482,9 +482,8 @@ public class PdfEncodings {
                         String t = tk.nextToken();
                         readCmap(t.substring(1), planes);
                     }
-                    break;
                 }
-                case CIDRANGE: {
+                case CIDRANGE -> {
                     if (line.contains("endcidrange")) {
                         state = CIDNONE;
                         break;
@@ -502,9 +501,8 @@ public class PdfEncodings {
                         encodeSequence(size, seqs, (char) cid, planes);
                         ++cid;
                     }
-                    break;
                 }
-                case CIDCHAR: {
+                case CIDCHAR -> {
                     if (line.contains("endcidchar")) {
                         state = CIDNONE;
                         break;
@@ -517,7 +515,6 @@ public class PdfEncodings {
                     int cid = Integer.parseInt(t);
                     breakLong(start, size, seqs);
                     encodeSequence(size, seqs, (char) cid, planes);
-                    break;
                 }
             }
         }

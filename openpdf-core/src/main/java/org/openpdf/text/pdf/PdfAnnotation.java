@@ -459,15 +459,9 @@ public class PdfAnnotation extends PdfDictionary {
         PdfAnnotation annot = new PdfAnnotation(writer, rect);
         PdfName name = PdfName.HIGHLIGHT;
         switch (type) {
-            case MARKUP_UNDERLINE:
-                name = PdfName.UNDERLINE;
-                break;
-            case MARKUP_STRIKEOUT:
-                name = PdfName.STRIKEOUT;
-                break;
-            case MARKUP_SQUIGGLY:
-                name = PdfName.SQUIGGLY;
-                break;
+            case MARKUP_UNDERLINE -> name = PdfName.UNDERLINE;
+            case MARKUP_STRIKEOUT -> name = PdfName.STRIKEOUT;
+            case MARKUP_SQUIGGLY -> name = PdfName.SQUIGGLY;
         }
         annot.put(PdfName.SUBTYPE, name);
         annot.put(PdfName.CONTENTS, new PdfString(contents, PdfObject.TEXT_UNICODE));
@@ -580,28 +574,26 @@ public class PdfAnnotation extends PdfDictionary {
         PdfArray array = new PdfArray();
         int type = ExtendedColor.getType(color);
         switch (type) {
-            case ExtendedColor.TYPE_GRAY: {
+            case ExtendedColor.TYPE_GRAY -> {
                 array.add(new PdfNumber(((GrayColor) color).getGray()));
-                break;
             }
-            case ExtendedColor.TYPE_CMYK: {
+            case ExtendedColor.TYPE_CMYK -> {
                 CMYKColor cmyk = (CMYKColor) color;
                 array.add(new PdfNumber(cmyk.getCyan()));
                 array.add(new PdfNumber(cmyk.getMagenta()));
                 array.add(new PdfNumber(cmyk.getYellow()));
                 array.add(new PdfNumber(cmyk.getBlack()));
-                break;
             }
-            case ExtendedColor.TYPE_SEPARATION:
-            case ExtendedColor.TYPE_PATTERN:
-            case ExtendedColor.TYPE_SHADING:
+            case ExtendedColor.TYPE_SEPARATION, ExtendedColor.TYPE_PATTERN, ExtendedColor.TYPE_SHADING -> {
                 throw new RuntimeException(
                         MessageLocalization.getComposedMessage(
                                 "separations.patterns.and.shadings.are.not.allowed.in.mk.dictionary"));
-            default:
+            }
+            default -> {
                 array.add(new PdfNumber(color.getRed() / 255f));
                 array.add(new PdfNumber(color.getGreen() / 255f));
                 array.add(new PdfNumber(color.getBlue() / 255f));
+            }
         }
         return array;
     }

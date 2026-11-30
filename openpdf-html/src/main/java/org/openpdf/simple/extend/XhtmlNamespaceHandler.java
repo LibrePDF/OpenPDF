@@ -148,15 +148,9 @@ public class XhtmlNamespaceHandler extends XhtmlCssOnlyNamespaceHandler {
         if (s != null) {
             s = s.toLowerCase(ROOT).trim();
             switch (s) {
-                case "left":
-                    style.append("float: left;");
-                    break;
-                case "right":
-                    style.append("float: right;");
-                    break;
-                case "center":
-                    style.append("margin-left: auto; margin-right: auto;");
-                    break;
+                case "left" -> style.append("float: left;");
+                case "right" -> style.append("float: right;");
+                case "center" -> style.append("margin-left: auto; margin-right: auto;");
             }
         }
     }

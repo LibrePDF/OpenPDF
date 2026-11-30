@@ -86,7 +86,7 @@ public class TreeNodeFactory {
         PdfObject object = node.getPdfObject();
         PdfObjectTreeNode leaf;
         switch (object.type()) {
-            case PdfObject.INDIRECT:
+            case PdfObject.INDIRECT -> {
                 PdfIndirectReference ref = (PdfIndirectReference) object;
                 leaf = getNode(ref.getNumber());
                 addNodes(node, leaf);
@@ -94,7 +94,8 @@ public class TreeNodeFactory {
                     expandNode(leaf);
                 }
                 return;
-            case PdfObject.ARRAY:
+            }
+            case PdfObject.ARRAY -> {
                 PdfArray array = (PdfArray) object;
                 for (PdfObject pdfObject : array.getElements()) {
                     leaf = PdfObjectTreeNode.getInstance(pdfObject);
@@ -102,8 +103,8 @@ public class TreeNodeFactory {
                     expandNode(leaf);
                 }
                 return;
-            case PdfObject.DICTIONARY:
-            case PdfObject.STREAM:
+            }
+            case PdfObject.DICTIONARY, PdfObject.STREAM -> {
                 PdfDictionary dict = (PdfDictionary) object;
                 for (PdfName pdfName : dict.getKeys()) {
                     leaf = PdfObjectTreeNode.getInstance(dict, pdfName);
@@ -111,6 +112,7 @@ public class TreeNodeFactory {
                     expandNode(leaf);
                 }
                 return;
+            }
         }
     }
 

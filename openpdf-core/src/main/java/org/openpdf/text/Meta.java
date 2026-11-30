@@ -211,20 +211,27 @@ public class Meta implements Element {
 
     public String getName() {
         switch (type) {
-            case Element.SUBJECT:
+            case Element.SUBJECT -> {
                 return ElementTags.SUBJECT;
-            case Element.KEYWORDS:
+            }
+            case Element.KEYWORDS -> {
                 return ElementTags.KEYWORDS;
-            case Element.AUTHOR:
+            }
+            case Element.AUTHOR -> {
                 return ElementTags.AUTHOR;
-            case Element.TITLE:
+            }
+            case Element.TITLE -> {
                 return ElementTags.TITLE;
-            case Element.PRODUCER:
+            }
+            case Element.PRODUCER -> {
                 return ElementTags.PRODUCER;
-            case Element.CREATIONDATE:
+            }
+            case Element.CREATIONDATE -> {
                 return ElementTags.CREATIONDATE;
-            default:
+            }
+            default -> {
                 return ElementTags.UNKNOWN;
+            }
         }
     }
 

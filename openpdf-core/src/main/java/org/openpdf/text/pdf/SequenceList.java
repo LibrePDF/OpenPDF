@@ -207,14 +207,17 @@ public class SequenceList {
                 return END;
             }
             switch (state) {
-                case FIRST:
+                case FIRST -> {
                     switch (c) {
-                        case '!':
+                        case '!' -> {
                             return NOT;
-                        case '-':
+                        }
+                        case '-' -> {
                             return MINUS;
-                        case ',':
+                        }
+                        case ',' -> {
                             return COMMA;
+                        }
                     }
                     buf.append(c);
                     if (c >= '0' && c <= '9') {
@@ -222,8 +225,8 @@ public class SequenceList {
                     } else {
                         state = OTHER;
                     }
-                    break;
-                case DIGIT:
+                }
+                case DIGIT -> {
                     if (c >= '0' && c <= '9') {
                         buf.append(c);
                     } else {
@@ -231,8 +234,8 @@ public class SequenceList {
                         number = Integer.parseInt(other = buf.toString());
                         return NUMBER;
                     }
-                    break;
-                case OTHER:
+                }
+                case OTHER -> {
                     if (NOT_OTHER.indexOf(c) < 0) {
                         buf.append(c);
                     } else {
@@ -240,7 +243,7 @@ public class SequenceList {
                         other = buf.toString().toLowerCase();
                         return TEXT;
                     }
-                    break;
+                }
             }
         }
     }
@@ -269,59 +272,54 @@ public class SequenceList {
                 return (type == END);
             }
             switch (state) {
-                case OTHER:
+                case OTHER -> {
                     switch (type) {
-                        case NOT:
-                            inverse = true;
-                            break;
-                        case MINUS:
-                            state = DIGIT2;
-                            break;
-                        default:
+                        case NOT -> inverse = true;
+                        case MINUS -> state = DIGIT2;
+                        default -> {
                             if (type == NUMBER) {
                                 low = number;
                                 state = DIGIT;
                             } else {
                                 otherProc();
                             }
-                            break;
+                        }
                     }
-                    break;
-                case DIGIT:
+                }
+                case DIGIT -> {
                     switch (type) {
-                        case NOT:
+                        case NOT -> {
                             inverse = true;
                             state = OTHER;
                             high = low;
-                            break;
-                        case MINUS:
-                            state = DIGIT2;
-                            break;
-                        default:
+                        }
+                        case MINUS -> state = DIGIT2;
+                        default -> {
                             high = low;
                             state = OTHER;
                             otherProc();
-                            break;
+                        }
                     }
-                    break;
-                case DIGIT2:
+                }
+                case DIGIT2 -> {
                     switch (type) {
-                        case NOT:
+                        case NOT -> {
                             inverse = true;
                             state = OTHER;
-                            break;
-                        case MINUS:
-                            break;
-                        case NUMBER:
+                        }
+                        case MINUS -> {
+                            // nothing to do
+                        }
+                        case NUMBER -> {
                             high = number;
                             state = OTHER;
-                            break;
-                        default:
+                        }
+                        default -> {
                             state = OTHER;
                             otherProc();
-                            break;
+                        }
                     }
-                    break;
+                }
             }
         }
     }

@@ -243,8 +243,7 @@ class PdfCopyFieldsImp extends PdfWriter {
             return;
         }
         switch (obj.type()) {
-            case PdfObject.DICTIONARY:
-            case PdfObject.STREAM: {
+            case PdfObject.DICTIONARY, PdfObject.STREAM -> {
                 PdfDictionary dic = (PdfDictionary) obj;
                 for (PdfName key : dic.getKeys()) {
                     if (restricted && (key.equals(PdfName.PARENT) || key.equals(PdfName.KIDS))) {
@@ -261,9 +260,8 @@ class PdfCopyFieldsImp extends PdfWriter {
                         propagate(ob, restricted);
                     }
                 }
-                break;
             }
-            case PdfObject.ARRAY: {
+            case PdfObject.ARRAY -> {
                 //PdfArray arr = new PdfArray();
                 for (PdfObject ob : ((PdfArray) obj).getElements()) {
                     if (ob != null && ob.isIndirect()) {
@@ -277,9 +275,8 @@ class PdfCopyFieldsImp extends PdfWriter {
                         propagate(ob, restricted);
                     }
                 }
-                break;
             }
-            case PdfObject.INDIRECT: {
+            case PdfObject.INDIRECT -> {
                 throw new RuntimeException(MessageLocalization.getComposedMessage("reference.pointing.to.reference"));
             }
         }
@@ -398,8 +395,8 @@ class PdfCopyFieldsImp extends PdfWriter {
         }
         PdfArray co = new PdfArray();
         for (Object obj : calculationOrderRefs) {
-            if (obj instanceof PdfIndirectReference) {
-                co.add((PdfIndirectReference) obj);
+            if (obj instanceof PdfIndirectReference pdfIndirectReference) {
+                co.add(pdfIndirectReference);
             }
         }
         if (co.size() > 0) {

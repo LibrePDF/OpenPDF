@@ -173,8 +173,7 @@ public class Anchor extends Phrase {
      */
     public Anchor(Phrase phrase) {
         super(phrase);
-        if (phrase instanceof Anchor) {
-            Anchor a = (Anchor) phrase;
+        if (phrase instanceof Anchor a) {
             setName(a.name);
             setReference(a.reference);
         }

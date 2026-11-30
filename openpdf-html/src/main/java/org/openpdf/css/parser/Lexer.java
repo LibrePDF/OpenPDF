@@ -1777,27 +1777,22 @@ class Lexer {
       for (zzCurrentPosL = zzStartRead; zzCurrentPosL < zzMarkedPosL;
                                                              zzCurrentPosL++) {
         switch (zzBufferL[zzCurrentPosL]) {
-        case '\u000B':
-        case '\u000C':
-        case '\u0085':
-        case '\u2028':
-        case '\u2029':
+        case '\u000B', '\u000C', '\u0085', '\u2028', '\u2029' -> {
           yyline++;
           zzR = false;
-          break;
-        case '\r':
+        }
+        case '\r' -> {
           yyline++;
           zzR = true;
-          break;
-        case '\n':
+        }
+        case '\n' -> {
           if (zzR) {
               zzR = false;
           } else {
             yyline++;
           }
-          break;
-        default:
-          zzR = false;
+        }
+        default -> zzR = false;
         }
       }
 

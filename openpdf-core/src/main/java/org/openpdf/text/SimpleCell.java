@@ -143,8 +143,8 @@ public class SimpleCell extends Rectangle implements PdfPCellEvent, TextElementA
      */
     public void addElement(Element element) throws BadElementException {
         if (cellgroup) {
-            if (element instanceof SimpleCell) {
-                if (((SimpleCell) element).isCellgroup()) {
+            if (element instanceof SimpleCell simpleCell) {
+                if (simpleCell.isCellgroup()) {
                     throw new BadElementException(
                             MessageLocalization.getComposedMessage("you.can.t.add.one.row.to.another.row"));
                 }
