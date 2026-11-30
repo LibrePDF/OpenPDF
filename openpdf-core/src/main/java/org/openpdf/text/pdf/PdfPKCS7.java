@@ -57,6 +57,7 @@ import java.io.FileInputStream;
 import java.io.IOException;
 import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
+import java.security.AsymmetricKey;
 import java.security.GeneralSecurityException;
 import java.security.InvalidKeyException;
 import java.security.KeyStore;
@@ -78,6 +79,7 @@ import java.security.cert.TrustAnchor;
 import java.security.cert.X509CRL;
 import java.security.cert.X509CertSelector;
 import java.security.cert.X509Certificate;
+import java.security.spec.NamedParameterSpec;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Calendar;
@@ -557,7 +559,7 @@ public class PdfPKCS7 {
             } else if (digestEncryptionAlgorithm.equals("EC") || digestEncryptionAlgorithm.equals("ECDSA")) {
                 digestEncryptionAlgorithm = ID_ECDSA;
             } else if (isMlDsaName(digestEncryptionAlgorithm)) {
-                digestEncryptionAlgorithm = mlDsaOid(digestEncryptionAlgorithm);
+                digestEncryptionAlgorithm = mlDsaOid(mlDsaParameterSet(privKey));
             } else {
                 throw new NoSuchAlgorithmException(
                         MessageLocalization.getComposedMessage("unknown.key.algorithm.1",
@@ -626,6 +628,19 @@ public class PdfPKCS7 {
      */
     private static boolean isMlDsaName(String name) {
         return name != null && (name.startsWith("ML-DSA") || name.startsWith("Dilithium"));
+    }
+
+    /**
+     * Returns the name of the ML-DSA parameter set of a key, for instance "ML-DSA-44". The keys of the Java runtime
+     * report the family name "ML-DSA" as their algorithm and carry the parameter set in their parameters, the keys
+     * of Bouncy Castle report the parameter set as their algorithm.
+     */
+    private static String mlDsaParameterSet(PrivateKey key) {
+        if (key instanceof AsymmetricKey asymmetricKey
+                && asymmetricKey.getParams() instanceof NamedParameterSpec parameters) {
+            return parameters.getName();
+        }
+        return key.getAlgorithm();
     }
 
     /**
