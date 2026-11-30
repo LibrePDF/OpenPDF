@@ -72,11 +72,12 @@ public class AESCipher {
      * @param key           Bytes for key
      * @throws IllegalArgumentException if the key or the initialization vector does not have a valid length
      */
-    // AES in CBC mode with PKCS#5 padding is mandated by the PDF specification for the crypt filters AESV2 and AESV3
+    // AES in CBC mode with PKCS#5 padding is mandated by the PDF specification for the crypt filters AESV2 and AESV3,
+    // ISO 32000-2 section 7.6.3. Another mode or padding would write files that no PDF reader can open.
     @SuppressWarnings("java:S5542")
     public AESCipher(boolean forEncryption, byte[] key, byte[] iv) {
         try {
-            cipher = Cipher.getInstance("AES/CBC/PKCS5Padding");
+            cipher = Cipher.getInstance("AES/CBC/PKCS5Padding"); // nosemgrep
             cipher.init(forEncryption ? Cipher.ENCRYPT_MODE : Cipher.DECRYPT_MODE,
                     new SecretKeySpec(key, "AES"), new IvParameterSpec(iv));
         } catch (GeneralSecurityException e) {
