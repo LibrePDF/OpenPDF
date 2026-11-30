@@ -403,14 +403,14 @@ public class List implements TextElementArray {
         Element o;
         for (Object o2 : list) {
             o = (Element) o2;
-            if (o instanceof ListItem) {
-                max = Math.max(max, ((ListItem) o).getIndentationLeft());
+            if (o instanceof ListItem listItem) {
+                max = Math.max(max, listItem.getIndentationLeft());
             }
         }
         for (Object o1 : list) {
             o = (Element) o1;
-            if (o instanceof ListItem) {
-                ((ListItem) o).setIndentationLeft(max);
+            if (o instanceof ListItem listItem) {
+                listItem.setIndentationLeft(max);
             }
         }
     }

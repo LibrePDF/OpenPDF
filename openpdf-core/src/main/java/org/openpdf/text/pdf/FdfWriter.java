@@ -124,8 +124,8 @@ public class FdfWriter {
         for (Map.Entry<String, Object> entry : map.entrySet()) {
             String s = entry.getKey();
             Object obj = entry.getValue();
-            if (obj instanceof HashMap) {
-                iterateFields(values, (HashMap) obj, name + "." + s);
+            if (obj instanceof HashMap hashMap) {
+                iterateFields(values, hashMap, name + "." + s);
             } else {
                 values.put((name + "." + s).substring(1), obj);
             }
@@ -380,10 +380,10 @@ public class FdfWriter {
                 Object v = entry.getValue();
                 PdfDictionary dic = new PdfDictionary();
                 dic.put(PdfName.T, new PdfString(key, PdfObject.TEXT_UNICODE));
-                if (v instanceof HashMap) {
-                    dic.put(PdfName.KIDS, calculate((HashMap) v));
-                } else if (v instanceof PdfAction) {    // (plaflamme)
-                    dic.put(PdfName.A, (PdfAction) v);
+                if (v instanceof HashMap hashMap) {
+                    dic.put(PdfName.KIDS, calculate(hashMap));
+                } else if (v instanceof PdfAction pdfAction) {    // (plaflamme)
+                    dic.put(PdfName.A, pdfAction);
                 } else {
                     dic.put(PdfName.V, (PdfObject) v);
                 }

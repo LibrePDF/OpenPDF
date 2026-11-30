@@ -63,8 +63,7 @@ public class StreamTextArea extends JScrollPane implements Observer {
      * @param object the object of which the content stream needs to be rendered
      */
     public void render(PdfObject object) {
-        if (object instanceof PRStream) {
-            PRStream stream = (PRStream) object;
+        if (object instanceof PRStream stream) {
             try {
                 TextAreaOutputStream taos = new TextAreaOutputStream(text);
                 taos.write(PdfReader.getStreamBytes(stream));

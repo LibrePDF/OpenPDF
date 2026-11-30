@@ -285,7 +285,7 @@ class CJKFont extends BaseFont {
                 continue;
             }
             switch (state) {
-                case FIRST: {
+                case FIRST -> {
                     if (cid == lastCid + 1 && value == lastValue) {
                         state = SERIAL;
                     } else if (cid == lastCid + 1) {
@@ -294,9 +294,8 @@ class CJKFont extends BaseFont {
                     } else {
                         buf.append('[').append(lastValue).append(']').append(cid);
                     }
-                    break;
                 }
-                case BRACKET: {
+                case BRACKET -> {
                     if (cid == lastCid + 1 && value == lastValue) {
                         state = SERIAL;
                         buf.append(']').append(lastCid);
@@ -306,33 +305,28 @@ class CJKFont extends BaseFont {
                         state = FIRST;
                         buf.append(' ').append(lastValue).append(']').append(cid);
                     }
-                    break;
                 }
-                case SERIAL: {
+                case SERIAL -> {
                     if (cid != lastCid + 1 || value != lastValue) {
                         buf.append(' ').append(lastCid).append(' ')
                                 .append(lastValue).append(' ').append(cid);
                         state = FIRST;
                     }
-                    break;
                 }
             }
             lastValue = value;
             lastCid = cid;
         }
         switch (state) {
-            case FIRST: {
+            case FIRST -> {
                 buf.append('[').append(lastValue).append("]]");
-                break;
             }
-            case BRACKET: {
+            case BRACKET -> {
                 buf.append(' ').append(lastValue).append("]]");
-                break;
             }
-            case SERIAL: {
+            case SERIAL -> {
                 buf.append(' ').append(lastCid).append(' ').append(lastValue)
                         .append(']');
-                break;
             }
         }
         return buf.toString();
@@ -378,7 +372,7 @@ class CJKFont extends BaseFont {
                 hValue = 1000;
             }
             switch (state) {
-                case FIRST: {
+                case FIRST -> {
                     if (cid == lastCid + 1 && value == lastValue
                             && hValue == lastHValue) {
                         state = SERIAL;
@@ -388,9 +382,8 @@ class CJKFont extends BaseFont {
                                 .append(lastHValue / 2).append(' ').append(V1Y)
                                 .append(' ').append(cid);
                     }
-                    break;
                 }
-                case SERIAL: {
+                case SERIAL -> {
                     if (cid != lastCid + 1 || value != lastValue
                             || hValue != lastHValue) {
                         buf.append(' ').append(lastCid).append(' ')
@@ -399,7 +392,6 @@ class CJKFont extends BaseFont {
                                 .append(' ').append(cid);
                         state = FIRST;
                     }
-                    break;
                 }
             }
             lastValue = value;
@@ -624,28 +616,36 @@ class CJKFont extends BaseFont {
     @Override
     public float getFontDescriptor(int key, float fontSize) {
         switch (key) {
-            case AWT_ASCENT:
-            case ASCENT:
+            case AWT_ASCENT, ASCENT -> {
                 return getDescNumber("Ascent") * fontSize / 1000;
-            case CAPHEIGHT:
+            }
+            case CAPHEIGHT -> {
                 return getDescNumber("CapHeight") * fontSize / 1000;
-            case AWT_DESCENT:
-            case DESCENT:
+            }
+            case AWT_DESCENT, DESCENT -> {
                 return getDescNumber("Descent") * fontSize / 1000;
-            case ITALICANGLE:
+            }
+            case ITALICANGLE -> {
                 return getDescNumber("ItalicAngle");
-            case BBOXLLX:
+            }
+            case BBOXLLX -> {
                 return fontSize * getBBox(0) / 1000;
-            case BBOXLLY:
+            }
+            case BBOXLLY -> {
                 return fontSize * getBBox(1) / 1000;
-            case BBOXURX:
+            }
+            case BBOXURX -> {
                 return fontSize * getBBox(2) / 1000;
-            case BBOXURY:
+            }
+            case BBOXURY -> {
                 return fontSize * getBBox(3) / 1000;
-            case AWT_LEADING:
+            }
+            case AWT_LEADING -> {
                 return 0;
-            case AWT_MAXADVANCE:
+            }
+            case AWT_MAXADVANCE -> {
                 return fontSize * (getBBox(2) - getBBox(0)) / 1000;
+            }
         }
         return 0;
     }

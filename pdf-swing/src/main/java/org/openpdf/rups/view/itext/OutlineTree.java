@@ -71,8 +71,7 @@ public class OutlineTree extends JTree implements TreeSelectionListener, Observe
             repaint();
             return;
         }
-        if (obj instanceof ObjectLoader) {
-            ObjectLoader loader = (ObjectLoader) obj;
+        if (obj instanceof ObjectLoader loader) {
             TreeNodeFactory factory = loader.getNodes();
             PdfTrailerTreeNode trailer = controller.getPdfTree().getRoot();
             PdfObjectTreeNode catalog = factory.getChildNode(trailer, PdfName.ROOT);

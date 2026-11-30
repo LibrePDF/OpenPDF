@@ -72,12 +72,15 @@ public class DictionaryTableModel extends AbstractTableModel {
      */
     public Object getValueAt(int rowIndex, int columnIndex) {
         switch (columnIndex) {
-            case 0:
+            case 0 -> {
                 return keys.get(rowIndex);
-            case 1:
+            }
+            case 1 -> {
                 return dictionary.get(keys.get(rowIndex));
-            default:
+            }
+            default -> {
                 return null;
+            }
         }
     }
 
@@ -86,12 +89,15 @@ public class DictionaryTableModel extends AbstractTableModel {
      */
     public String getColumnName(int columnIndex) {
         switch (columnIndex) {
-            case 0:
+            case 0 -> {
                 return "Key";
-            case 1:
+            }
+            case 1 -> {
                 return "Value";
-            default:
+            }
+            default -> {
                 return null;
+            }
         }
     }
 

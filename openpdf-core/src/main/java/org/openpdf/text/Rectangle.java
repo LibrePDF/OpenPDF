@@ -609,12 +609,13 @@ public class Rectangle implements Element {
      */
     public boolean hasBorders() {
         switch (border) {
-            case UNDEFINED:
-            case NO_BORDER:
+            case UNDEFINED, NO_BORDER -> {
                 return false;
-            default:
+            }
+            default -> {
                 return borderWidth > 0 || borderWidthLeft > 0 || borderWidthRight > 0
                         || borderWidthTop > 0 || borderWidthBottom > 0;
+            }
         }
     }
 

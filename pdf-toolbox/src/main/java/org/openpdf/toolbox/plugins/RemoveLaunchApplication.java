@@ -132,8 +132,8 @@ public class RemoveLaunchApplication
                     if (o == null) {
                         continue;
                     }
-                    if (o instanceof PdfDictionary) {
-                        l = (PdfDictionary) o;
+                    if (o instanceof PdfDictionary pdfDictionary) {
+                        l = pdfDictionary;
                     } else {
                         PRIndirectReference r = (PRIndirectReference) o;
                         l = (PdfDictionary) reader.getPdfObject(r.getNumber());

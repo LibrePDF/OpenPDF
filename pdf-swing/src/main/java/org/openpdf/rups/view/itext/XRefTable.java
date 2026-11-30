@@ -71,8 +71,7 @@ public class XRefTable extends JTable implements JTableAutoModelInterface, Obser
             return;
         }
         if (observable instanceof PdfReaderController
-                && obj instanceof ObjectLoader) {
-            ObjectLoader loader = (ObjectLoader) obj;
+                && obj instanceof ObjectLoader loader) {
             objects = loader.getObjects();
             setModel(new JTableAutoModel(this));
             TableColumn col = getColumnModel().getColumn(0);
@@ -102,12 +101,15 @@ public class XRefTable extends JTable implements JTableAutoModelInterface, Obser
      */
     public Object getValueAt(int rowIndex, int columnIndex) {
         switch (columnIndex) {
-            case 0:
+            case 0 -> {
                 return getObjectReferenceByRow(rowIndex);
-            case 1:
+            }
+            case 1 -> {
                 return getObjectDescriptionByRow(rowIndex);
-            default:
+            }
+            default -> {
                 return null;
+            }
         }
     }
 
@@ -140,12 +142,15 @@ public class XRefTable extends JTable implements JTableAutoModelInterface, Obser
      */
     public String getColumnName(int columnIndex) {
         switch (columnIndex) {
-            case 0:
+            case 0 -> {
                 return "Number";
-            case 1:
+            }
+            case 1 -> {
                 return "Object";
-            default:
+            }
+            default -> {
                 return null;
+            }
         }
     }
 

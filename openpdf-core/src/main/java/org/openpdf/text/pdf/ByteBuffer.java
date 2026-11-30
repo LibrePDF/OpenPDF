@@ -138,12 +138,8 @@ public class ByteBuffer extends OutputStream {
     public static void fillCache(int decimals) {
         int step = 1;
         switch (decimals) {
-            case 0:
-                step = 100;
-                break;
-            case 1:
-                step = 10;
-                break;
+            case 0 -> step = 100;
+            case 1 -> step = 10;
         }
         for (int i = 1; i < byteCacheSize; i += step) {
             if (byteCache[i] != null) {

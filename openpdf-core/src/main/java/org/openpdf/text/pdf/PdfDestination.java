@@ -145,17 +145,10 @@ public class PdfDestination extends PdfArray {
     public PdfDestination(int type, float parameter) {
         super(new PdfNumber(parameter));
         switch (type) {
-            default:
-                addFirst(PdfName.FITH);
-                break;
-            case FITV:
-                addFirst(PdfName.FITV);
-                break;
-            case FITBH:
-                addFirst(PdfName.FITBH);
-                break;
-            case FITBV:
-                addFirst(PdfName.FITBV);
+            default -> addFirst(PdfName.FITH);
+            case FITV -> addFirst(PdfName.FITV);
+            case FITBH -> addFirst(PdfName.FITBH);
+            case FITBV -> addFirst(PdfName.FITBV);
         }
     }
 

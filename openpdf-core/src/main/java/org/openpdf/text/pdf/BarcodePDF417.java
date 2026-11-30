@@ -775,15 +775,9 @@ public class BarcodePDF417 {
             outStartPattern();
             int edge = 0;
             switch (rowMod) {
-                case 0:
-                    edge = 30 * (row / 3) + ((codeRows - 1) / 3);
-                    break;
-                case 1:
-                    edge = 30 * (row / 3) + errorLevel * 3 + ((codeRows - 1) % 3);
-                    break;
-                default:
-                    edge = 30 * (row / 3) + codeColumns - 1;
-                    break;
+                case 0 -> edge = 30 * (row / 3) + ((codeRows - 1) / 3);
+                case 1 -> edge = 30 * (row / 3) + errorLevel * 3 + ((codeRows - 1) % 3);
+                default -> edge = 30 * (row / 3) + codeColumns - 1;
             }
             outCodeword(cluster[edge]);
 
@@ -792,15 +786,9 @@ public class BarcodePDF417 {
             }
 
             switch (rowMod) {
-                case 0:
-                    edge = 30 * (row / 3) + codeColumns - 1;
-                    break;
-                case 1:
-                    edge = 30 * (row / 3) + ((codeRows - 1) / 3);
-                    break;
-                default:
-                    edge = 30 * (row / 3) + errorLevel * 3 + ((codeRows - 1) % 3);
-                    break;
+                case 0 -> edge = 30 * (row / 3) + codeColumns - 1;
+                case 1 -> edge = 30 * (row / 3) + ((codeRows - 1) / 3);
+                default -> edge = 30 * (row / 3) + errorLevel * 3 + ((codeRows - 1) % 3);
             }
             outCodeword(cluster[edge]);
             outStopPattern();
@@ -866,7 +854,7 @@ public class BarcodePDF417 {
                 continue;
             }
             switch (mode) {
-                case ALPHA:
+                case ALPHA -> {
                     if ((v & LOWER) != 0) {
                         dest[ptr++] = LL;
                         dest[ptr++] = v & 0xff;
@@ -885,8 +873,8 @@ public class BarcodePDF417 {
                         dest[ptr++] = PS;
                         dest[ptr++] = v & 0xff;
                     }
-                    break;
-                case LOWER:
+                }
+                case LOWER -> {
                     if ((v & ALPHA) != 0) {
                         if ((getTextTypeAndValue(input, length, k + 1) & getTextTypeAndValue(input, length, k + 2)
                                 & ALPHA) != 0) {
@@ -911,8 +899,8 @@ public class BarcodePDF417 {
                         dest[ptr++] = PS;
                         dest[ptr++] = v & 0xff;
                     }
-                    break;
-                case MIXED:
+                }
+                case MIXED -> {
                     if ((v & LOWER) != 0) {
                         dest[ptr++] = LL;
                         dest[ptr++] = v & 0xff;
@@ -930,12 +918,12 @@ public class BarcodePDF417 {
                         dest[ptr++] = PS;
                         dest[ptr++] = v & 0xff;
                     }
-                    break;
-                case PUNCTUATION:
+                }
+                case PUNCTUATION -> {
                     dest[ptr++] = PAL;
                     mode = ALPHA;
                     --k;
-                    break;
+                }
             }
         }
         if ((ptr & 1) != 0) {
@@ -1209,20 +1197,20 @@ public class BarcodePDF417 {
         for (k = 0; k < segmentList.size(); ++k) {
             Segment v = segmentList.get(k);
             switch (v.type) {
-                case 'T':
+                case 'T' -> {
                     if (k != 0) {
                         codewords[cwPtr++] = TEXT_MODE;
                     }
                     textCompaction(v.start, getSegmentLength(v));
-                    break;
-                case 'N':
+                }
+                case 'N' -> {
                     codewords[cwPtr++] = NUMERIC_MODE;
                     numberCompaction(v.start, getSegmentLength(v));
-                    break;
-                case 'B':
+                }
+                case 'B' -> {
                     codewords[cwPtr++] = (getSegmentLength(v) % 6) != 0 ? BYTE_MODE : BYTE_MODE_6;
                     byteCompaction(v.start, getSegmentLength(v));
-                    break;
+                }
             }
         }
 

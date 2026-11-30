@@ -837,15 +837,9 @@ class TrueTypeFont extends BaseFont {
             rf.seek(table_location[0] + map10);
             int format = rf.readUnsignedShort();
             switch (format) {
-                case 0:
-                    cmap10 = readFormat0();
-                    break;
-                case 4:
-                    cmap10 = readFormat4();
-                    break;
-                case 6:
-                    cmap10 = readFormat6();
-                    break;
+                case 0 -> cmap10 = readFormat0();
+                case 4 -> cmap10 = readFormat4();
+                case 6 -> cmap10 = readFormat6();
             }
         }
         if (map31 > 0) {
@@ -866,18 +860,10 @@ class TrueTypeFont extends BaseFont {
             rf.seek(table_location[0] + mapExt);
             int format = rf.readUnsignedShort();
             switch (format) {
-                case 0:
-                    cmapExt = readFormat0();
-                    break;
-                case 4:
-                    cmapExt = readFormat4();
-                    break;
-                case 6:
-                    cmapExt = readFormat6();
-                    break;
-                case 12:
-                    cmapExt = readFormat12();
-                    break;
+                case 0 -> cmapExt = readFormat0();
+                case 4 -> cmapExt = readFormat4();
+                case 6 -> cmapExt = readFormat6();
+                case 12 -> cmapExt = readFormat12();
             }
         }
         if (map05 > 0) {
@@ -1531,49 +1517,68 @@ class TrueTypeFont extends BaseFont {
      */
     public float getFontDescriptor(int key, float fontSize) {
         switch (key) {
-            case ASCENT:
+            case ASCENT -> {
                 return os_2.sTypoAscender * fontSize / head.unitsPerEm;
-            case CAPHEIGHT:
+            }
+            case CAPHEIGHT -> {
                 return os_2.sCapHeight * fontSize / head.unitsPerEm;
-            case DESCENT:
+            }
+            case DESCENT -> {
                 return os_2.sTypoDescender * fontSize / head.unitsPerEm;
-            case ITALICANGLE:
+            }
+            case ITALICANGLE -> {
                 return (float) italicAngle;
-            case BBOXLLX:
+            }
+            case BBOXLLX -> {
                 return fontSize * head.xMin / head.unitsPerEm;
-            case BBOXLLY:
+            }
+            case BBOXLLY -> {
                 return fontSize * head.yMin / head.unitsPerEm;
-            case BBOXURX:
+            }
+            case BBOXURX -> {
                 return fontSize * head.xMax / head.unitsPerEm;
-            case BBOXURY:
+            }
+            case BBOXURY -> {
                 return fontSize * head.yMax / head.unitsPerEm;
-            case AWT_ASCENT:
+            }
+            case AWT_ASCENT -> {
                 return fontSize * hhea.Ascender / head.unitsPerEm;
-            case AWT_DESCENT:
+            }
+            case AWT_DESCENT -> {
                 return fontSize * hhea.Descender / head.unitsPerEm;
-            case AWT_LEADING:
+            }
+            case AWT_LEADING -> {
                 return fontSize * hhea.LineGap / head.unitsPerEm;
-            case AWT_MAXADVANCE:
+            }
+            case AWT_MAXADVANCE -> {
                 return fontSize * hhea.advanceWidthMax / head.unitsPerEm;
-            case UNDERLINE_POSITION: {
+            }
+            case UNDERLINE_POSITION -> {
                 // half of the thickness is intentionally truncated to an integer
                 int halfThickness = underlineThickness / 2;
                 return (underlinePosition - halfThickness) * fontSize / head.unitsPerEm;
             }
-            case UNDERLINE_THICKNESS:
+            case UNDERLINE_THICKNESS -> {
                 return underlineThickness * fontSize / head.unitsPerEm;
-            case STRIKETHROUGH_POSITION:
+            }
+            case STRIKETHROUGH_POSITION -> {
                 return os_2.yStrikeoutPosition * fontSize / head.unitsPerEm;
-            case STRIKETHROUGH_THICKNESS:
+            }
+            case STRIKETHROUGH_THICKNESS -> {
                 return os_2.yStrikeoutSize * fontSize / head.unitsPerEm;
-            case SUBSCRIPT_SIZE:
+            }
+            case SUBSCRIPT_SIZE -> {
                 return os_2.ySubscriptYSize * fontSize / head.unitsPerEm;
-            case SUBSCRIPT_OFFSET:
+            }
+            case SUBSCRIPT_OFFSET -> {
                 return -os_2.ySubscriptYOffset * fontSize / head.unitsPerEm;
-            case SUPERSCRIPT_SIZE:
+            }
+            case SUPERSCRIPT_SIZE -> {
                 return os_2.ySuperscriptYSize * fontSize / head.unitsPerEm;
-            case SUPERSCRIPT_OFFSET:
+            }
+            case SUPERSCRIPT_OFFSET -> {
                 return os_2.ySuperscriptYOffset * fontSize / head.unitsPerEm;
+            }
         }
         return 0;
     }

@@ -268,24 +268,30 @@ public class FileList
 
         public Object getValueAt(int row, int col) {
             switch (col) {
-                case 0:
+                case 0 -> {
                     return filevector.get(row).getFile().getName();
-                case 1:
+                }
+                case 1 -> {
                     return filevector.get(row).getPages();
-                case 2:
+                }
+                case 2 -> {
                     return filevector.get(row).getFile().getParent();
+                }
             }
             return null;
         }
 
         public Class<?> getColumnClass(int col) {
             switch (col) {
-                case 0:
+                case 0 -> {
                     return String.class;
-                case 1:
+                }
+                case 1 -> {
                     return Integer.class;
-                case 2:
+                }
+                case 2 -> {
                     return String.class;
+                }
             }
             return null;
         }

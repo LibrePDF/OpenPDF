@@ -65,10 +65,12 @@ public class PdfArrayTableModel extends AbstractTableModel {
      */
     public Object getValueAt(int rowIndex, int columnIndex) {
         switch (columnIndex) {
-            case 0:
+            case 0 -> {
                 return array.getPdfObject(rowIndex);
-            default:
+            }
+            default -> {
                 return null;
+            }
         }
     }
 
@@ -77,10 +79,12 @@ public class PdfArrayTableModel extends AbstractTableModel {
      */
     public String getColumnName(int columnIndex) {
         switch (columnIndex) {
-            case 0:
+            case 0 -> {
                 return "Array";
-            default:
+            }
+            default -> {
                 return null;
+            }
         }
     }
 

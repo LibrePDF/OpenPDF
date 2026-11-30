@@ -175,22 +175,30 @@ public class PdfVersionImp implements PdfVersion {
      */
     public PdfName getVersionAsName(String version) {
         switch (version) {
-            case PdfWriter.VERSION_1_2:
+            case PdfWriter.VERSION_1_2 -> {
                 return PdfWriter.PDF_VERSION_1_2;
-            case PdfWriter.VERSION_1_3:
+            }
+            case PdfWriter.VERSION_1_3 -> {
                 return PdfWriter.PDF_VERSION_1_3;
-            case PdfWriter.VERSION_1_4:
+            }
+            case PdfWriter.VERSION_1_4 -> {
                 return PdfWriter.PDF_VERSION_1_4;
-            case PdfWriter.VERSION_1_5:
+            }
+            case PdfWriter.VERSION_1_5 -> {
                 return PdfWriter.PDF_VERSION_1_5;
-            case PdfWriter.VERSION_1_6:
+            }
+            case PdfWriter.VERSION_1_6 -> {
                 return PdfWriter.PDF_VERSION_1_6;
-            case PdfWriter.VERSION_1_7:
+            }
+            case PdfWriter.VERSION_1_7 -> {
                 return PdfWriter.PDF_VERSION_1_7;
-            case PdfWriter.VERSION_2_0:
+            }
+            case PdfWriter.VERSION_2_0 -> {
                 return PdfWriter.PDF_VERSION_2_0;
-            default:
+            }
+            default -> {
                 return PdfWriter.PDF_VERSION_2_0;
+            }
         }
     }
 

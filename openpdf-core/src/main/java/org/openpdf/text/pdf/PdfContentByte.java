@@ -271,28 +271,13 @@ public class PdfContentByte {
         content.append_i('(');
         for (byte c : b) {
             switch (c) {
-                case '\r':
-                    content.append("\\r");
-                    break;
-                case '\n':
-                    content.append("\\n");
-                    break;
-                case '\t':
-                    content.append("\\t");
-                    break;
-                case '\b':
-                    content.append("\\b");
-                    break;
-                case '\f':
-                    content.append("\\f");
-                    break;
-                case '(':
-                case ')':
-                case '\\':
-                    content.append_i('\\').append_i(c);
-                    break;
-                default:
-                    content.append_i(c);
+                case '\r' -> content.append("\\r");
+                case '\n' -> content.append("\\n");
+                case '\t' -> content.append("\\t");
+                case '\b' -> content.append("\\b");
+                case '\f' -> content.append("\\f");
+                case '(', ')', '\\' -> content.append_i('\\').append_i(c);
+                default -> content.append_i(c);
             }
         }
         content.append(")");
@@ -1459,8 +1444,8 @@ public class PdfContentByte {
                 if (inlineImage) {
                     content.append("\nBI\n");
                     PdfImage pimage = new PdfImage(image, "", null);
-                    if (image instanceof ImgJBIG2) {
-                        byte[] globals = ((ImgJBIG2) image).getGlobalBytes();
+                    if (image instanceof ImgJBIG2 imgJBIG2) {
+                        byte[] globals = imgJBIG2.getGlobalBytes();
                         if (globals != null) {
                             PdfDictionary decodeparms = new PdfDictionary();
                             decodeparms.put(PdfName.JBIG2GLOBALS, writer.getReferenceJBIG2Globals(globals));
@@ -1959,12 +1944,10 @@ public class PdfContentByte {
         }
         if (rotation == 0) {
             switch (alignment) {
-                case ALIGN_CENTER:
+                case ALIGN_CENTER -> {
                     x -= getEffectiveStringWidth(text, kerned) / 2;
-                    break;
-                case ALIGN_RIGHT:
-                    x -= getEffectiveStringWidth(text, kerned);
-                    break;
+                }
+                case ALIGN_RIGHT -> x -= getEffectiveStringWidth(text, kerned);
             }
             setTextMatrix(x, y);
             if (kerned) {
@@ -1978,16 +1961,16 @@ public class PdfContentByte {
             float sin = (float) Math.sin(alpha);
             float len;
             switch (alignment) {
-                case ALIGN_CENTER:
+                case ALIGN_CENTER -> {
                     len = getEffectiveStringWidth(text, kerned) / 2;
                     x -= len * cos;
                     y -= len * sin;
-                    break;
-                case ALIGN_RIGHT:
+                }
+                case ALIGN_RIGHT -> {
                     len = getEffectiveStringWidth(text, kerned);
                     x -= len * cos;
                     y -= len * sin;
-                    break;
+                }
             }
             setTextMatrix(cos, sin, -sin, cos, x, y);
             if (kerned) {
@@ -2384,34 +2367,28 @@ public class PdfContentByte {
         PdfXConformanceImp.checkPDFXConformance(writer, PdfXConformanceImp.PDFXKEY_COLOR, color);
         int type = ExtendedColor.getType(color);
         switch (type) {
-            case ExtendedColor.TYPE_GRAY: {
+            case ExtendedColor.TYPE_GRAY -> {
                 final GrayColor grayColor = (GrayColor) color;
                 setGrayStroke(grayColor.getGray(), grayColor.getAlpha());
-                break;
             }
-            case ExtendedColor.TYPE_CMYK: {
+            case ExtendedColor.TYPE_CMYK -> {
                 CMYKColor cmyk = (CMYKColor) color;
                 setCMYKColorStrokeF(cmyk.getCyan(), cmyk.getMagenta(), cmyk.getYellow(), cmyk.getBlack(),
                         cmyk.getAlpha());
-                break;
             }
-            case ExtendedColor.TYPE_SEPARATION: {
+            case ExtendedColor.TYPE_SEPARATION -> {
                 SpotColor spot = (SpotColor) color;
                 setColorStroke(spot.getPdfSpotColor(), spot.getTint());
-                break;
             }
-            case ExtendedColor.TYPE_PATTERN: {
+            case ExtendedColor.TYPE_PATTERN -> {
                 PatternColor pat = (PatternColor) color;
                 setPatternStroke(pat.getPainter());
-                break;
             }
-            case ExtendedColor.TYPE_SHADING: {
+            case ExtendedColor.TYPE_SHADING -> {
                 ShadingColor shading = (ShadingColor) color;
                 setShadingStroke(shading.getPdfShadingPattern());
-                break;
             }
-            default:
-                setRGBColorStroke(color.getRed(), color.getGreen(), color.getBlue(), color.getAlpha());
+            default -> setRGBColorStroke(color.getRed(), color.getGreen(), color.getBlue(), color.getAlpha());
         }
     }
 
@@ -2437,34 +2414,28 @@ public class PdfContentByte {
         PdfXConformanceImp.checkPDFXConformance(writer, PdfXConformanceImp.PDFXKEY_COLOR, color);
         int type = ExtendedColor.getType(color);
         switch (type) {
-            case ExtendedColor.TYPE_GRAY: {
+            case ExtendedColor.TYPE_GRAY -> {
                 GrayColor grayColor = (GrayColor) color;
                 setGrayFill(grayColor.getGray(), color.getAlpha() / MAX_INT_COLOR_VALUE);
-                break;
             }
-            case ExtendedColor.TYPE_CMYK: {
+            case ExtendedColor.TYPE_CMYK -> {
                 CMYKColor cmyk = (CMYKColor) color;
                 setCMYKColorFillF(cmyk.getCyan(), cmyk.getMagenta(), cmyk.getYellow(), cmyk.getBlack(),
                         cmyk.getAlpha() / MAX_INT_COLOR_VALUE);
-                break;
             }
-            case ExtendedColor.TYPE_SEPARATION: {
+            case ExtendedColor.TYPE_SEPARATION -> {
                 SpotColor spot = (SpotColor) color;
                 setColorFill(spot.getPdfSpotColor(), spot.getTint());
-                break;
             }
-            case ExtendedColor.TYPE_PATTERN: {
+            case ExtendedColor.TYPE_PATTERN -> {
                 PatternColor pat = (PatternColor) color;
                 setPatternFill(pat.getPainter());
-                break;
             }
-            case ExtendedColor.TYPE_SHADING: {
+            case ExtendedColor.TYPE_SHADING -> {
                 ShadingColor shading = (ShadingColor) color;
                 setShadingFill(shading.getPdfShadingPattern());
-                break;
             }
-            default:
-                setRGBColorFill(color.getRed(), color.getGreen(), color.getBlue(), color.getAlpha());
+            default -> setRGBColorFill(color.getRed(), color.getGreen(), color.getBlue(), color.getAlpha());
         }
     }
 
@@ -2541,27 +2512,23 @@ public class PdfContentByte {
         PdfXConformanceImp.checkPDFXConformance(writer, PdfXConformanceImp.PDFXKEY_COLOR, color);
         int type = ExtendedColor.getType(color);
         switch (type) {
-            case ExtendedColor.TYPE_RGB:
+            case ExtendedColor.TYPE_RGB -> {
                 content.append((float) (color.getRed()) / MAX_INT_COLOR_VALUE);
                 content.append(' ');
                 content.append((float) (color.getGreen()) / MAX_INT_COLOR_VALUE);
                 content.append(' ');
                 content.append((float) (color.getBlue()) / MAX_INT_COLOR_VALUE);
-                break;
-            case ExtendedColor.TYPE_GRAY:
-                content.append(((GrayColor) color).getGray());
-                break;
-            case ExtendedColor.TYPE_CMYK: {
+            }
+            case ExtendedColor.TYPE_GRAY -> content.append(((GrayColor) color).getGray());
+            case ExtendedColor.TYPE_CMYK -> {
                 CMYKColor cmyk = (CMYKColor) color;
                 content.append(cmyk.getCyan()).append(' ').append(cmyk.getMagenta());
                 content.append(' ').append(cmyk.getYellow()).append(' ').append(cmyk.getBlack());
-                break;
             }
-            case ExtendedColor.TYPE_SEPARATION:
-                content.append(tint);
-                break;
-            default:
+            case ExtendedColor.TYPE_SEPARATION -> content.append(tint);
+            default -> {
                 throw new RuntimeException(MessageLocalization.getComposedMessage("invalid.color.type"));
+            }
         }
     }
 
@@ -2748,8 +2715,8 @@ public class PdfContentByte {
         List arrayList = glyphs.getList();
         boolean lastWasDisplacement = false;
         for (Object obj : arrayList) {
-            if (obj instanceof PdfGlyphArray.GlyphSubList) { // glyph codes
-                byte[] b = state.fontDetails.convertToBytes((PdfGlyphArray.GlyphSubList) obj);
+            if (obj instanceof PdfGlyphArray.GlyphSubList glyphSubList) { // glyph codes
+                byte[] b = state.fontDetails.convertToBytes(glyphSubList);
                 escapeAndAppendString(b, content); // appends escapedString to content
                 lastWasDisplacement = false;
             } else { // displacement
@@ -3324,7 +3291,7 @@ public class PdfContentByte {
      * @param layer the layer
      */
     public void beginLayer(PdfOCG layer) {
-        if ((layer instanceof PdfLayer) && ((PdfLayer) layer).getTitle() != null) {
+        if ((layer instanceof PdfLayer pdfLayer) && pdfLayer.getTitle() != null) {
             throw new IllegalArgumentException(MessageLocalization.getComposedMessage("a.title.is.not.a.layer"));
         }
         if (layerDepth == null) {

@@ -99,8 +99,8 @@ public class XmlDomWriter {
      */
     public void setOutput(java.io.Writer writer) {
 
-        fOut = writer instanceof PrintWriter
-                ? (PrintWriter) writer : new PrintWriter(writer);
+        fOut = writer instanceof PrintWriter printWriter
+                ? printWriter : new PrintWriter(writer);
 
     } // setOutput(java.io.Writer)
 
@@ -118,7 +118,7 @@ public class XmlDomWriter {
 
         short type = node.getNodeType();
         switch (type) {
-            case Node.DOCUMENT_NODE: {
+            case Node.DOCUMENT_NODE -> {
                 Document document = (Document) node;
                 fXML11 = false; //"1.1".equals(getVersion(document));
                 if (!fCanonical) {
@@ -131,10 +131,9 @@ public class XmlDomWriter {
                     write(document.getDoctype());
                 }
                 write(document.getDocumentElement());
-                break;
             }
 
-            case Node.DOCUMENT_TYPE_NODE: {
+            case Node.DOCUMENT_TYPE_NODE -> {
                 DocumentType doctype = (DocumentType) node;
                 fOut.print("<!DOCTYPE ");
                 fOut.print(doctype.getName());
@@ -158,10 +157,9 @@ public class XmlDomWriter {
                     fOut.print(']');
                 }
                 fOut.println('>');
-                break;
             }
 
-            case Node.ELEMENT_NODE: {
+            case Node.ELEMENT_NODE -> {
                 fOut.print('<');
                 fOut.print(node.getNodeName());
                 Attr[] attrs = sortAttributes(node.getAttributes());
@@ -180,10 +178,9 @@ public class XmlDomWriter {
                     write(child);
                     child = child.getNextSibling();
                 }
-                break;
             }
 
-            case Node.ENTITY_REFERENCE_NODE: {
+            case Node.ENTITY_REFERENCE_NODE -> {
                 if (fCanonical) {
                     Node child = node.getFirstChild();
                     while (child != null) {
@@ -196,10 +193,9 @@ public class XmlDomWriter {
                     fOut.print(';');
                     fOut.flush();
                 }
-                break;
             }
 
-            case Node.CDATA_SECTION_NODE: {
+            case Node.CDATA_SECTION_NODE -> {
                 if (fCanonical) {
                     normalizeAndPrint(node.getNodeValue(), false);
                 } else {
@@ -208,16 +204,14 @@ public class XmlDomWriter {
                     fOut.print("]]>");
                 }
                 fOut.flush();
-                break;
             }
 
-            case Node.TEXT_NODE: {
+            case Node.TEXT_NODE -> {
                 normalizeAndPrint(node.getNodeValue(), false);
                 fOut.flush();
-                break;
             }
 
-            case Node.PROCESSING_INSTRUCTION_NODE: {
+            case Node.PROCESSING_INSTRUCTION_NODE -> {
                 fOut.print("<?");
                 fOut.print(node.getNodeName());
                 String data = node.getNodeValue();
@@ -227,10 +221,9 @@ public class XmlDomWriter {
                 }
                 fOut.print("?>");
                 fOut.flush();
-                break;
             }
 
-            case Node.COMMENT_NODE: {
+            case Node.COMMENT_NODE -> {
                 if (!fCanonical) {
                     fOut.print("<!--");
                     String comment = node.getNodeValue();

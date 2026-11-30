@@ -55,8 +55,8 @@ public class PdfCollectionSort extends PdfDictionary {
      */
     public void setSortOrder(boolean[] ascending) {
         PdfObject o = get(PdfName.S);
-        if (o instanceof PdfArray) {
-            if (((PdfArray) o).size() != ascending.length) {
+        if (o instanceof PdfArray pdfArray) {
+            if (pdfArray.size() != ascending.length) {
                 throw new IllegalArgumentException(MessageLocalization.getComposedMessage(
                         "the.number.of.booleans.in.this.array.doesn.t.correspond.with.the.number.of.fields"));
             }

@@ -160,25 +160,13 @@ public class MetaFont extends MetaObject {
             int pitch = pitchAndFamily & 3;
             int family = (pitchAndFamily >> 4) & 7;
             switch (family) {
-                case FF_MODERN:
-                    fontName = fontNames[MARKER_COURIER + italic + bold];
-                    break;
-                case FF_ROMAN:
-                    fontName = fontNames[MARKER_TIMES + italic + bold];
-                    break;
-                case FF_SWISS:
-                case FF_SCRIPT:
-                case FF_DECORATIVE:
-                    fontName = fontNames[MARKER_HELVETICA + italic + bold];
-                    break;
-                default: {
+                case FF_MODERN -> fontName = fontNames[MARKER_COURIER + italic + bold];
+                case FF_ROMAN -> fontName = fontNames[MARKER_TIMES + italic + bold];
+                case FF_SWISS, FF_SCRIPT, FF_DECORATIVE -> fontName = fontNames[MARKER_HELVETICA + italic + bold];
+                default -> {
                     switch (pitch) {
-                        case FIXED_PITCH:
-                            fontName = fontNames[MARKER_COURIER + italic + bold];
-                            break;
-                        default:
-                            fontName = fontNames[MARKER_HELVETICA + italic + bold];
-                            break;
+                        case FIXED_PITCH -> fontName = fontNames[MARKER_COURIER + italic + bold];
+                        default -> fontName = fontNames[MARKER_HELVETICA + italic + bold];
                     }
                 }
             }

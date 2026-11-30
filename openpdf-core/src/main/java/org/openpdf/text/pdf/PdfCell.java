@@ -208,15 +208,11 @@ public class PdfCell extends Rectangle {
         for (Iterator i = cell.getElements(); i.hasNext(); ) {
             element = (Element) i.next();
             switch (element.type()) {
-                case Element.JPEG:
-                case Element.JPEG2000:
-                case Element.JBIG2:
-                case Element.IMGRAW:
-                case Element.IMGTEMPLATE:
+                case Element.JPEG, Element.JPEG2000, Element.JBIG2, Element.IMGRAW, Element.IMGTEMPLATE -> {
                     addImage((Image) element, left, right, alignment); //
-                    break;
+                }
                 // if the element is a list
-                case Element.LIST:
+                case Element.LIST -> {
                     if (line != null && line.size() > 0) {
                         line.resetAlignment();
                         addLine(line);
@@ -224,9 +220,9 @@ public class PdfCell extends Rectangle {
                     // we loop over all the listitems
                     addList((List) element, left, right, alignment);
                     line = new PdfLine(left, right, alignment, leading);
-                    break;
+                }
                 // if the element is something else
-                default:
+                default -> {
                     allActions = new ArrayList<>();
                     processActions(element, null, allActions);
                     aCounter = 0;
@@ -234,11 +230,10 @@ public class PdfCell extends Rectangle {
                     float currentLineLeading = leading;
                     float currentLeft = left;
                     float currentRight = right;
-                    if (element instanceof Phrase) {
-                        currentLineLeading = ((Phrase) element).getLeading();
+                    if (element instanceof Phrase phrase) {
+                        currentLineLeading = phrase.getLeading();
                     }
-                    if (element instanceof Paragraph) {
-                        Paragraph p = (Paragraph) element;
+                    if (element instanceof Paragraph p) {
                         currentLeft += p.getIndentationLeft();
                         currentRight -= p.getIndentationRight();
                     }
@@ -263,12 +258,12 @@ public class PdfCell extends Rectangle {
                     }
                     // if the element is a paragraph, section or chapter, we reset the alignment and add the line
                     switch (element.type()) {
-                        case Element.PARAGRAPH:
-                        case Element.SECTION:
-                        case Element.CHAPTER:
+                        case Element.PARAGRAPH, Element.SECTION, Element.CHAPTER -> {
                             line.resetAlignment();
                             flushCurrentLine();
+                        }
                     }
+                }
             }
         }
         flushCurrentLine();
@@ -327,7 +322,7 @@ public class PdfCell extends Rectangle {
         for (Object o1 : list.getItems()) {
             Element ele = (Element) o1;
             switch (ele.type()) {
-                case Element.LISTITEM:
+                case Element.LISTITEM -> {
                     ListItem item = (ListItem) ele;
                     line = new PdfLine(left + item.getIndentationLeft(), right, alignment, item.getLeading());
                     line.setListItem(item);
@@ -342,11 +337,11 @@ public class PdfCell extends Rectangle {
                         addLine(line);
                         line = new PdfLine(left + item.getIndentationLeft(), right, alignment, leading);
                     }
-                    break;
-                case Element.LIST:
+                }
+                case Element.LIST -> {
                     List sublist = (List) ele;
                     addList(sublist, left + sublist.getIndentationLeft(), right, alignment);
-                    break;
+                }
             }
         }
     }
@@ -411,14 +406,11 @@ public class PdfCell extends Rectangle {
         float extraHeight = 0.0f;
 
         switch (verticalAlignment) {
-            case Element.ALIGN_BOTTOM:
-                extraHeight = interiorHeight - contentHeight;
-                break;
-            case Element.ALIGN_MIDDLE:
-                extraHeight = (interiorHeight - contentHeight) / 2.0f;
-                break;
-            default:    // ALIGN_TOP
+            case Element.ALIGN_BOTTOM -> extraHeight = interiorHeight - contentHeight;
+            case Element.ALIGN_MIDDLE -> extraHeight = (interiorHeight - contentHeight) / 2.0f;
+            default -> {    // ALIGN_TOP
                 extraHeight = 0f;
+            }
         }
 
         extraHeight += cellpadding() + cellspacing();
@@ -492,21 +484,15 @@ public class PdfCell extends Rectangle {
         float width = 0f;
         if (useBorderPadding) {
             switch (side) {
-                case Rectangle.LEFT:
-                    width = getBorderWidthLeft();
-                    break;
+                case Rectangle.LEFT -> width = getBorderWidthLeft();
 
-                case Rectangle.RIGHT:
-                    width = getBorderWidthRight();
-                    break;
+                case Rectangle.RIGHT -> width = getBorderWidthRight();
 
-                case Rectangle.TOP:
-                    width = getBorderWidthTop();
-                    break;
+                case Rectangle.TOP -> width = getBorderWidthTop();
 
-                default:    // default and BOTTOM
+                default -> {    // default and BOTTOM
                     width = getBorderWidthBottom();
-                    break;
+                }
             }
             // non-variable (original style) borders overlap the rectangle (only 1/2 counts)
             if (!isUseVariableBorders()) {

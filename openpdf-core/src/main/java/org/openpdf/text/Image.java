@@ -824,8 +824,7 @@ public abstract class Image extends Rectangle {
     public static Image getInstance(java.awt.Image image, java.awt.Color color,
             boolean forceBW) throws BadElementException, IOException {
 
-        if (image instanceof BufferedImage) {
-            BufferedImage bi = (BufferedImage) image;
+        if (image instanceof BufferedImage bi) {
             if (bi.getType() == BufferedImage.TYPE_BYTE_BINARY && bi.getColorModel().getNumColorComponents() <= 2) {
                 forceBW = true;
             }

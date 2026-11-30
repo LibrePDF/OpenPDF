@@ -381,18 +381,18 @@ public class ColumnText {
         float llx;
         float urx;
         switch (alignment) {
-            case Element.ALIGN_LEFT:
+            case Element.ALIGN_LEFT -> {
                 llx = 0;
                 urx = 20000;
-                break;
-            case Element.ALIGN_RIGHT:
+            }
+            case Element.ALIGN_RIGHT -> {
                 llx = -20000;
                 urx = 0;
-                break;
-            default:
+            }
+            default -> {
                 llx = -20000;
                 urx = 20000;
-                break;
+            }
         }
         if (rotation == 0) {
             llx += x;
@@ -590,8 +590,7 @@ public class ColumnText {
         if (element == null) {
             return;
         }
-        if (element instanceof Image) {
-            Image img = (Image) element;
+        if (element instanceof Image img) {
             PdfPTable t = new PdfPTable(1);
             float w = img.getWidthPercentage();
             if (w == 0) {
@@ -603,15 +602,9 @@ public class ColumnText {
             t.setSpacingAfter(img.getSpacingAfter());
             t.setSpacingBefore(img.getSpacingBefore());
             switch (img.getAlignment()) {
-                case Image.LEFT:
-                    t.setHorizontalAlignment(Element.ALIGN_LEFT);
-                    break;
-                case Image.RIGHT:
-                    t.setHorizontalAlignment(Element.ALIGN_RIGHT);
-                    break;
-                default:
-                    t.setHorizontalAlignment(Element.ALIGN_CENTER);
-                    break;
+                case Image.LEFT -> t.setHorizontalAlignment(Element.ALIGN_LEFT);
+                case Image.RIGHT -> t.setHorizontalAlignment(Element.ALIGN_RIGHT);
+                default -> t.setHorizontalAlignment(Element.ALIGN_CENTER);
             }
             PdfPCell c = new PdfPCell(img, true);
             c.setPadding(0);
@@ -1344,9 +1337,9 @@ public class ColumnText {
                     }
 
                     Object obj = items.get(k);
-                    if (obj instanceof ListItem) {
+                    if (obj instanceof ListItem listItem) {
                         if (count == listIdx) {
-                            item = (ListItem) obj;
+                            item = listItem;
                             break;
                         } else {
                             ++count;
@@ -1556,13 +1549,11 @@ public class ColumnText {
                 if (!simulate) {
                     // set the alignment
                     switch (table.getHorizontalAlignment()) {
-                        case Element.ALIGN_LEFT:
-                            break;
-                        case Element.ALIGN_RIGHT:
-                            x1 += rectangularWidth - tableWidth;
-                            break;
-                        default:
-                            x1 += (rectangularWidth - tableWidth) / 2f;
+                        case Element.ALIGN_LEFT -> {
+                            // nothing to do
+                        }
+                        case Element.ALIGN_RIGHT -> x1 += rectangularWidth - tableWidth;
+                        default -> x1 += (rectangularWidth - tableWidth) / 2f;
                     }
                     // copy the rows that fit on the page in a new table nt
                     PdfPTable nt = PdfPTable.shallowCopy(table);

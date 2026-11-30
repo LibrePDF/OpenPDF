@@ -109,12 +109,15 @@ final class ShadingPaints {
             samples[k] = colorOf(colorSpace, function.evaluate(t), 0);
         }
         switch (type.intValue()) {
-            case 2:
+            case 2 -> {
                 return coords.size() < 4 ? null : axial(coords, samples, extendStart, extendEnd);
-            case 3:
+            }
+            case 3 -> {
                 return coords.size() < 6 ? null : radial(coords, samples, extendStart, extendEnd);
-            default:
+            }
+            default -> {
                 return null;
+            }
         }
     }
 
@@ -271,14 +274,18 @@ final class ShadingPaints {
 
     private static Color byCount(float[] components) {
         switch (components.length) {
-            case 1:
+            case 1 -> {
                 return OpenPdfCorePageRenderer.gray(components[0]);
-            case 3:
+            }
+            case 3 -> {
                 return OpenPdfCorePageRenderer.rgb(components[0], components[1], components[2]);
-            case 4:
+            }
+            case 4 -> {
                 return OpenPdfCorePageRenderer.cmyk(components[0], components[1], components[2], components[3]);
-            default:
+            }
+            default -> {
                 return Color.BLACK;
+            }
         }
     }
 

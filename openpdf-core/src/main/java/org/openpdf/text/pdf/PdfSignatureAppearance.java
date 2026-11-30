@@ -526,21 +526,21 @@ public class PdfSignatureAppearance {
         int rotation = writer.reader.getPageRotation(page);
         Rectangle pageSize = writer.reader.getPageSizeWithRotation(page);
         switch (rotation) {
-            case 90:
+            case 90 -> {
                 pageRect = new Rectangle(pageRect.getBottom(), pageSize.getTop()
                         - pageRect.getLeft(), pageRect.getTop(), pageSize.getTop()
                         - pageRect.getRight());
-                break;
-            case 180:
+            }
+            case 180 -> {
                 pageRect = new Rectangle(pageSize.getRight() - pageRect.getLeft(),
                         pageSize.getTop() - pageRect.getBottom(), pageSize.getRight()
                         - pageRect.getRight(), pageSize.getTop() - pageRect.getTop());
-                break;
-            case 270:
+            }
+            case 270 -> {
                 pageRect = new Rectangle(pageSize.getRight() - pageRect.getBottom(),
                         pageRect.getLeft(), pageSize.getRight() - pageRect.getTop(),
                         pageRect.getRight());
-                break;
+            }
         }
         if (rotation != 0) {
             pageRect.normalize();

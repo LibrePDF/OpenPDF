@@ -35,8 +35,8 @@ final class PdfTraversalGuard {
         if (node == null) {
             return false;
         }
-        if (node instanceof PdfIndirectReference) {
-            return visitedNumbers.add(((PdfIndirectReference) node).getNumber());
+        if (node instanceof PdfIndirectReference pdfIndirectReference) {
+            return visitedNumbers.add(pdfIndirectReference.getNumber());
         }
         return visitedObjects.add(node);
     }

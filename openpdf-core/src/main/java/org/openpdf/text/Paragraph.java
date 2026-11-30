@@ -208,8 +208,7 @@ public class Paragraph extends Phrase {
      */
     public Paragraph(Phrase phrase) {
         super(phrase);
-        if (phrase instanceof Paragraph) {
-            Paragraph p = (Paragraph) phrase;
+        if (phrase instanceof Paragraph p) {
             setAlignment(p.alignment);
             setLeading(phrase.getLeading(), p.multipliedLeading);
             setIndentationLeft(p.getIndentationLeft());
@@ -242,8 +241,7 @@ public class Paragraph extends Phrase {
      * @return true is adding the object succeeded
      */
     public boolean add(Element o) {
-        if (o instanceof List) {
-            List list = (List) o;
+        if (o instanceof List list) {
             list.setIndentationLeft(list.getIndentationLeft() + indentationLeft);
             list.setIndentationRight(indentationRight);
             return super.add(list);

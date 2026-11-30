@@ -170,24 +170,20 @@ public class XfdfReader implements SimpleXMLDocHandler, FieldReader {
         }
 
         switch (tag) {
-            case "xfdf":
+            case "xfdf" -> {
                 // intentionally left blank
-                break;
-            case "f":
-                fileSpec = h.get("href");
-                break;
-            case "fields":
+            }
+            case "f" -> fileSpec = h.get("href");
+            case "fields" -> {
                 fields = new HashMap<>();    // init it!
 
                 listFields = new HashMap<>();
-                break;
-            case "field":
+            }
+            case "field" -> {
                 String fName = h.get("name");
                 fieldNames.push(fName);
-                break;
-            case "value":
-                fieldValues.push("");
-                break;
+            }
+            case "value" -> fieldValues.push("");
         }
     }
 

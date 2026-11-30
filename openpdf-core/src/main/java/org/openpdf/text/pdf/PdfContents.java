@@ -109,27 +109,27 @@ class PdfContents extends PdfStream {
 
             int rotation = page.getRotation();
             switch (rotation) {
-                case 90:
+                case 90 -> {
                     out.write(ROTATE90);
                     out.write(DocWriter.getISOBytes(ByteBuffer.formatDouble(page.getTop())));
                     out.write(' ');
                     out.write('0');
                     out.write(ROTATEFINAL);
-                    break;
-                case 180:
+                }
+                case 180 -> {
                     out.write(ROTATE180);
                     out.write(DocWriter.getISOBytes(ByteBuffer.formatDouble(page.getRight())));
                     out.write(' ');
                     out.write(DocWriter.getISOBytes(ByteBuffer.formatDouble(page.getTop())));
                     out.write(ROTATEFINAL);
-                    break;
-                case 270:
+                }
+                case 270 -> {
                     out.write(ROTATE270);
                     out.write('0');
                     out.write(' ');
                     out.write(DocWriter.getISOBytes(ByteBuffer.formatDouble(page.getRight())));
                     out.write(ROTATEFINAL);
-                    break;
+                }
             }
             if (under.size() > 0) {
                 out.write(SAVESTATE);

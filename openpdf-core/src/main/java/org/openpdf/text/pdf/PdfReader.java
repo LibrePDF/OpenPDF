@@ -447,15 +447,9 @@ public class PdfReader implements PdfViewerPreferences, Closeable {
             } else {
                 if (appendable) {
                     switch (obj.type()) {
-                        case PdfObject.NULL:
-                            obj = new PdfNull();
-                            break;
-                        case PdfObject.BOOLEAN:
-                            obj = new PdfBoolean(((PdfBoolean) obj).booleanValue());
-                            break;
-                        case PdfObject.NAME:
-                            obj = new PdfName(obj.getBytes());
-                            break;
+                        case PdfObject.NULL -> obj = new PdfNull();
+                        case PdfObject.BOOLEAN -> obj = new PdfBoolean(((PdfBoolean) obj).booleanValue());
+                        case PdfObject.NAME -> obj = new PdfName(obj.getBytes());
                     }
                     obj.setIndRef(ref);
                 }
@@ -494,15 +488,9 @@ public class PdfReader implements PdfViewerPreferences, Closeable {
             if (parent != null && (ref = parent.getIndRef()) != null
                     && ref.getReader().isAppendable()) {
                 switch (obj.type()) {
-                    case PdfObject.NULL:
-                        obj = new PdfNull();
-                        break;
-                    case PdfObject.BOOLEAN:
-                        obj = new PdfBoolean(((PdfBoolean) obj).booleanValue());
-                        break;
-                    case PdfObject.NAME:
-                        obj = new PdfName(obj.getBytes());
-                        break;
+                    case PdfObject.NULL -> obj = new PdfNull();
+                    case PdfObject.BOOLEAN -> obj = new PdfBoolean(((PdfBoolean) obj).booleanValue());
+                    case PdfObject.NAME -> obj = new PdfName(obj.getBytes());
                 }
                 obj.setIndRef(ref);
             }
@@ -640,19 +628,19 @@ public class PdfReader implements PdfViewerPreferences, Closeable {
             }
 
             switch (filter) {
-                case 0: // PNG_FILTER_NONE
-                    break;
-                case 1: // PNG_FILTER_SUB
+                case 0 -> { // PNG_FILTER_NONE
+                }
+                case 1 -> { // PNG_FILTER_SUB
                     for (int i = bytesPerPixel; i < bytesPerRow; i++) {
                         curr[i] += curr[i - bytesPerPixel];
                     }
-                    break;
-                case 2: // PNG_FILTER_UP
+                }
+                case 2 -> { // PNG_FILTER_UP
                     for (int i = 0; i < bytesPerRow; i++) {
                         curr[i] += prior[i];
                     }
-                    break;
-                case 3: // PNG_FILTER_AVERAGE
+                }
+                case 3 -> { // PNG_FILTER_AVERAGE
                     // Each byte is the stored value plus the average of the bytes to its left and above it,
                     // taken as unsigned. The first pixel has nothing to its left.
                     for (int i = 0; i < bytesPerPixel; i++) {
@@ -661,8 +649,8 @@ public class PdfReader implements PdfViewerPreferences, Closeable {
                     for (int i = bytesPerPixel; i < bytesPerRow; i++) {
                         curr[i] += (byte) (((curr[i - bytesPerPixel] & 0xff) + (prior[i] & 0xff)) / 2);
                     }
-                    break;
-                case 4: // PNG_FILTER_PAETH
+                }
+                case 4 -> { // PNG_FILTER_PAETH
                     for (int i = 0; i < bytesPerPixel; i++) {
                         curr[i] += prior[i];
                     }
@@ -688,11 +676,12 @@ public class PdfReader implements PdfViewerPreferences, Closeable {
                         }
                         curr[i] += (byte) (ret);
                     }
-                    break;
-                default:
+                }
+                default -> {
                     // Error -- unknown filter type
                     throw new RuntimeException(
                             MessageLocalization.getComposedMessage("png.filter.unknown"));
+                }
             }
             try {
                 fout.write(curr);
@@ -944,45 +933,38 @@ public class PdfReader implements PdfViewerPreferences, Closeable {
             name = getPdfObjectRelease(filters.get(j))
                     .toString();
             switch (name) {
-                case "/FlateDecode":
-                case "/Fl": {
+                case "/FlateDecode", "/Fl" -> {
                     b = FlateDecode(b);
                     PdfObject dicParam;
                     if (j < dp.size()) {
                         dicParam = dp.get(j);
                         b = decodePredictor(b, dicParam);
                     }
-                    break;
                 }
-                case "/ASCIIHexDecode":
-                case "/AHx":
-                    b = ASCIIHexDecode(b);
-                    break;
-                case "/ASCII85Decode":
-                case "/A85":
-                    b = ASCII85Decode(b);
-                    break;
-                case "/LZWDecode": {
+                case "/ASCIIHexDecode", "/AHx" -> b = ASCIIHexDecode(b);
+                case "/ASCII85Decode", "/A85" -> b = ASCII85Decode(b);
+                case "/LZWDecode" -> {
                     b = LZWDecode(b);
                     PdfObject dicParam;
                     if (j < dp.size()) {
                         dicParam = dp.get(j);
                         b = decodePredictor(b, dicParam);
                     }
-                    break;
                 }
-                case "/Crypt":
-                    break;
-                case "/BrotliDecode":
+                case "/Crypt" -> {
+                    // nothing to do
+                }
+                case "/BrotliDecode" -> {
                     b = BrotliFilter.decode(b);
                     if (j < dp.size()) {
                         b = decodePredictor(b, dp.get(j));
                     }
-                    break;
-                default:
+                }
+                default -> {
                     throw new UnsupportedPdfException(
                             MessageLocalization.getComposedMessage(
                                     "the.filter.1.is.not.supported", name));
+                }
             }
         }
         return b;
@@ -1179,28 +1161,29 @@ public class PdfReader implements PdfViewerPreferences, Closeable {
             return null;
         }
         switch (original.type()) {
-            case PdfObject.DICTIONARY: {
+            case PdfObject.DICTIONARY -> {
                 return duplicatePdfDictionary((PdfDictionary) original, null, newReader);
             }
-            case PdfObject.STREAM: {
+            case PdfObject.STREAM -> {
                 PRStream org = (PRStream) original;
                 PRStream stream = new PRStream(org, null, newReader);
                 duplicatePdfDictionary(org, stream, newReader);
                 return stream;
             }
-            case PdfObject.ARRAY: {
+            case PdfObject.ARRAY -> {
                 PdfArray arr = new PdfArray();
                 ((PdfArray) original).getElements()
                         .forEach(pdfObject -> arr.add(duplicatePdfObject(pdfObject, newReader)));
                 return arr;
             }
-            case PdfObject.INDIRECT: {
+            case PdfObject.INDIRECT -> {
                 PRIndirectReference org = (PRIndirectReference) original;
                 return new PRIndirectReference(newReader, org.getNumber(),
                         org.getGeneration());
             }
-            default:
+            default -> {
                 return original;
+            }
         }
     }
 
@@ -1372,21 +1355,11 @@ public class PdfReader implements PdfViewerPreferences, Closeable {
         PdfDictionary page = pageRefs.getPageNRelease(index);
         PdfArray box = null;
         switch (boxName) {
-            case "trim":
-                box = (PdfArray) getPdfObjectRelease(page.get(PdfName.TRIMBOX));
-                break;
-            case "art":
-                box = (PdfArray) getPdfObjectRelease(page.get(PdfName.ARTBOX));
-                break;
-            case "bleed":
-                box = (PdfArray) getPdfObjectRelease(page.get(PdfName.BLEEDBOX));
-                break;
-            case "crop":
-                box = (PdfArray) getPdfObjectRelease(page.get(PdfName.CROPBOX));
-                break;
-            case "media":
-                box = (PdfArray) getPdfObjectRelease(page.get(PdfName.MEDIABOX));
-                break;
+            case "trim" -> box = (PdfArray) getPdfObjectRelease(page.get(PdfName.TRIMBOX));
+            case "art" -> box = (PdfArray) getPdfObjectRelease(page.get(PdfName.ARTBOX));
+            case "bleed" -> box = (PdfArray) getPdfObjectRelease(page.get(PdfName.BLEEDBOX));
+            case "crop" -> box = (PdfArray) getPdfObjectRelease(page.get(PdfName.CROPBOX));
+            case "media" -> box = (PdfArray) getPdfObjectRelease(page.get(PdfName.MEDIABOX));
         }
         if (box == null) {
             return null;
@@ -1414,13 +1387,11 @@ public class PdfReader implements PdfViewerPreferences, Closeable {
             }
             String value = obj.toString();
             switch (obj.type()) {
-                case PdfObject.STRING: {
+                case PdfObject.STRING -> {
                     value = ((PdfString) obj).toUnicodeString();
-                    break;
                 }
-                case PdfObject.NAME: {
+                case PdfObject.NAME -> {
                     value = PdfName.decodeName(value);
-                    break;
                 }
             }
             map.put(PdfName.decodeName(key.toString()), value);
@@ -1655,12 +1626,12 @@ public class PdfReader implements PdfViewerPreferences, Closeable {
             }
             int vValue = ((PdfNumber) o).intValue();
             switch (vValue) {
-                case 1:
+                case 1 -> {
                     cryptoMode = PdfWriter.STANDARD_ENCRYPTION_40;
                     lengthValue = 40;
                     recipients = (PdfArray) enc.get(PdfName.RECIPIENTS);
-                    break;
-                case 2:
+                }
+                case 2 -> {
                     o = enc.get(PdfName.LENGTH);
                     if (!o.isNumber()) {
                         throw new InvalidPdfException(
@@ -1673,8 +1644,8 @@ public class PdfReader implements PdfViewerPreferences, Closeable {
                     }
                     cryptoMode = PdfWriter.STANDARD_ENCRYPTION_128;
                     recipients = (PdfArray) enc.get(PdfName.RECIPIENTS);
-                    break;
-                case 4:
+                }
+                case 4 -> {
                     PdfDictionary dic = (PdfDictionary) enc.get(PdfName.CF);
                     if (dic == null) {
                         throw new InvalidPdfException(
@@ -1703,11 +1674,12 @@ public class PdfReader implements PdfViewerPreferences, Closeable {
                     }
 
                     recipients = (PdfArray) dic.get(PdfName.RECIPIENTS);
-                    break;
-                default:
+                }
+                default -> {
                     throw new UnsupportedPdfException(
                             MessageLocalization.getComposedMessage(
                                     "unknown.encryption.type.v.eq.1", rValue));
+                }
             }
             BouncyCastleHelper.checkCertificateEncodingOrThrowException(certificate);
             byte[] envelopedData = BouncyCastleHelper.getEnvelopedData(recipients, strings, certificate, certificateKey,
@@ -2581,20 +2553,16 @@ public class PdfReader implements PdfViewerPreferences, Closeable {
         int base = objNum * 2;
         if (xref[base] == 0 && xref[base + 1] == 0) {
             switch (type) {
-                case 0:
-                    xref[base] = -1;
-                    break;
-                case 1:
-                    xref[base] = field2;
-                    break;
-                case 2:
+                case 0 -> xref[base] = -1;
+                case 1 -> xref[base] = field2;
+                case 2 -> {
                     xref[base] = field3;
                     xref[base + 1] = field2;
                     markObjStmEntry((int) field2, field3);
-                    break;
-                default:
+                }
+                default -> {
                     // Per ISO 32000, unknown types shall be treated as references to the null object
-                    break;
+                }
             }
         }
         return bptr;
@@ -2967,28 +2935,24 @@ public class PdfReader implements PdfViewerPreferences, Closeable {
             return;
         }
         switch (obj.type()) {
-            case PdfObject.INDIRECT: {
+            case PdfObject.INDIRECT -> {
                 int xr = ((PRIndirectReference) obj).getNumber();
                 obj = xrefObj.get(xr);
                 xrefObj.set(xr, null);
                 freeXref = xr;
                 killXref(obj);
-                break;
             }
-            case PdfObject.ARRAY: {
+            case PdfObject.ARRAY -> {
                 PdfArray t = (PdfArray) obj;
                 for (int i = 0; i < t.size(); ++i) {
                     killXref(t.getPdfObject(i));
                 }
-                break;
             }
-            case PdfObject.STREAM:
-            case PdfObject.DICTIONARY: {
+            case PdfObject.STREAM, PdfObject.DICTIONARY -> {
                 PdfDictionary dic = (PdfDictionary) obj;
                 for (Object o : dic.getKeys()) {
                     killXref(dic.get((PdfName) o));
                 }
-                break;
             }
         }
     }
@@ -3738,16 +3702,13 @@ public class PdfReader implements PdfViewerPreferences, Closeable {
             if (current instanceof PdfObject) {
                 obj = (PdfObject) current;
                 switch (obj.type()) {
-                    case PdfObject.DICTIONARY:
-                    case PdfObject.STREAM:
+                    case PdfObject.DICTIONARY, PdfObject.STREAM -> {
                         dic = (PdfDictionary) obj;
                         keys = new PdfName[dic.size()];
                         dic.getKeys().toArray(keys);
-                        break;
-                    case PdfObject.ARRAY:
-                        ar = ((PdfArray) obj).getElements();
-                        break;
-                    case PdfObject.INDIRECT:
+                    }
+                    case PdfObject.ARRAY -> ar = ((PdfArray) obj).getElements();
+                    case PdfObject.INDIRECT -> {
                         PRIndirectReference ref = (PRIndirectReference) obj;
                         int num = ref.getNumber();
                         if (!hits[num]) {
@@ -3755,8 +3716,10 @@ public class PdfReader implements PdfViewerPreferences, Closeable {
                             state.push(getPdfObjectRelease(ref));
                         }
                         continue;
-                    default:
+                    }
+                    default -> {
                         continue;
+                    }
                 }
             } else {
                 objs = (Object[]) current;
@@ -4243,10 +4206,10 @@ public class PdfReader implements PdfViewerPreferences, Closeable {
             pageInh = new ArrayList<>();
             visitedPageNodes = new HashSet<>();
             PdfObject obj = reader.catalog.get(PdfName.PAGES);
-            if (obj instanceof PRIndirectReference) {
-                iteratePages((PRIndirectReference) obj);
-            } else if (obj instanceof PdfDictionary) {
-                iteratePages((PdfDictionary) obj);
+            if (obj instanceof PRIndirectReference prIndirectReference) {
+                iteratePages(prIndirectReference);
+            } else if (obj instanceof PdfDictionary pdfDictionary) {
+                iteratePages(pdfDictionary);
             }
             pageInh = null;
             visitedPageNodes = null;
@@ -4473,10 +4436,10 @@ public class PdfReader implements PdfViewerPreferences, Closeable {
                         }
                         break;
                     }
-                    if (obj instanceof PRIndirectReference) {
-                        iteratePages((PRIndirectReference) obj);
-                    } else if (obj instanceof PdfDictionary) {
-                        iteratePages((PdfDictionary) obj);
+                    if (obj instanceof PRIndirectReference prIndirectReference) {
+                        iteratePages(prIndirectReference);
+                    } else if (obj instanceof PdfDictionary pdfDictionary) {
+                        iteratePages(pdfDictionary);
                     }
                 }
                 popPageAttributes();
@@ -4497,10 +4460,10 @@ public class PdfReader implements PdfViewerPreferences, Closeable {
                         }
                         break;
                     }
-                    if (obj instanceof PRIndirectReference) {
-                        iteratePages((PRIndirectReference) obj);
-                    } else if (obj instanceof PdfDictionary) {
-                        iteratePages((PdfDictionary) obj);
+                    if (obj instanceof PRIndirectReference prIndirectReference) {
+                        iteratePages(prIndirectReference);
+                    } else if (obj instanceof PdfDictionary pdfDictionary) {
+                        iteratePages(pdfDictionary);
                     }
                 }
                 popPageAttributes();

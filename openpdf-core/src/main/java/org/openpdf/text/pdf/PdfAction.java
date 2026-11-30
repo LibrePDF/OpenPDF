@@ -241,24 +241,17 @@ public class PdfAction extends PdfDictionary {
     public PdfAction(int named) {
         put(PdfName.S, PdfName.NAMED);
         switch (named) {
-            case FIRSTPAGE:
-                put(PdfName.N, PdfName.FIRSTPAGE);
-                break;
-            case LASTPAGE:
-                put(PdfName.N, PdfName.LASTPAGE);
-                break;
-            case NEXTPAGE:
-                put(PdfName.N, PdfName.NEXTPAGE);
-                break;
-            case PREVPAGE:
-                put(PdfName.N, PdfName.PREVPAGE);
-                break;
-            case PRINTDIALOG:
+            case FIRSTPAGE -> put(PdfName.N, PdfName.FIRSTPAGE);
+            case LASTPAGE -> put(PdfName.N, PdfName.LASTPAGE);
+            case NEXTPAGE -> put(PdfName.N, PdfName.NEXTPAGE);
+            case PREVPAGE -> put(PdfName.N, PdfName.PREVPAGE);
+            case PRINTDIALOG -> {
                 put(PdfName.S, PdfName.JAVASCRIPT);
                 put(PdfName.JS, new PdfString("this.print(true);\r"));
-                break;
-            default:
+            }
+            default -> {
                 throw new RuntimeException(MessageLocalization.getComposedMessage("invalid.named.action"));
+            }
         }
     }
 
@@ -417,8 +410,8 @@ public class PdfAction extends PdfDictionary {
         for (Object obj : names) {
             if (obj instanceof String) {
                 array.add(new PdfString((String) obj));
-            } else if (obj instanceof PdfAnnotation) {
-                array.add(((PdfAnnotation) obj).getIndirectReference());
+            } else if (obj instanceof PdfAnnotation pdfAnnotation) {
+                array.add(pdfAnnotation.getIndirectReference());
             } else {
                 throw new RuntimeException(
                         MessageLocalization.getComposedMessage("the.array.must.contain.string.or.pdfannotation"));
@@ -624,12 +617,12 @@ public class PdfAction extends PdfDictionary {
             if (o == null) {
                 continue;
             }
-            if (o instanceof PdfIndirectReference) {
-                a.add((PdfIndirectReference) o);
-            } else if (o instanceof PdfLayer) {
-                a.add(((PdfLayer) o).getRef());
-            } else if (o instanceof PdfName) {
-                a.add((PdfName) o);
+            if (o instanceof PdfIndirectReference pdfIndirectReference) {
+                a.add(pdfIndirectReference);
+            } else if (o instanceof PdfLayer pdfLayer) {
+                a.add(pdfLayer.getRef());
+            } else if (o instanceof PdfName pdfName) {
+                a.add(pdfName);
             } else if (o instanceof String) {
                 PdfName name = null;
                 String s = (String) o;

@@ -558,13 +558,16 @@ public class Phrase extends ArrayList<Element> implements TextElementArray {
     @Override
     public boolean isEmpty() {
         switch (size()) {
-            case 0:
+            case 0 -> {
                 return true;
-            case 1:
+            }
+            case 1 -> {
                 Element element = get(0);
                 return element.type() == Element.CHUNK && ((Chunk) element).isEmpty();
-            default:
+            }
+            default -> {
                 return false;
+            }
         }
     }
 

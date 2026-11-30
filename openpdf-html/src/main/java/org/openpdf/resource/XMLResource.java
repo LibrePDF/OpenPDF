@@ -412,8 +412,8 @@ public class XMLResource extends AbstractResource {
         @Nullable
         public InputSource getExternalSubset(String name, String baseURI) throws SAXException, IOException {
             EntityResolver resolver = getEntityResolver();
-            if (resolver instanceof EntityResolver2) {
-                return ((EntityResolver2) resolver).getExternalSubset(name, baseURI);
+            if (resolver instanceof EntityResolver2 entityResolver2) {
+                return entityResolver2.getExternalSubset(name, baseURI);
             }
             return null;
         }
@@ -424,8 +424,8 @@ public class XMLResource extends AbstractResource {
                                          String baseURI,
                                          String systemId) throws SAXException, IOException {
             EntityResolver resolver = getEntityResolver();
-            if (resolver instanceof EntityResolver2) {
-                return ((EntityResolver2) resolver)
+            if (resolver instanceof EntityResolver2 entityResolver2) {
+                return entityResolver2
                         .resolveEntity(name, publicId, baseURI, systemId);
             }
             return resolveEntity(publicId, systemId);

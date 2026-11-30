@@ -414,38 +414,24 @@ public class PdfDocument extends Document {
         try {
             switch (element.type()) {
                 // Information (headers)
-                case Element.HEADER:
-                    info.addkey(((Meta) element).getName(), ((Meta) element).getContent());
-                    break;
-                case Element.TITLE:
-                    info.addTitle(((Meta) element).getContent());
-                    break;
-                case Element.SUBJECT:
-                    info.addSubject(((Meta) element).getContent());
-                    break;
-                case Element.KEYWORDS:
-                    info.addKeywords(((Meta) element).getContent());
-                    break;
-                case Element.AUTHOR:
-                    info.addAuthor(((Meta) element).getContent());
-                    break;
-                case Element.CREATOR:
-                    info.addCreator(((Meta) element).getContent());
-                    break;
-                case Element.PRODUCER:
-                    info.addProducer(((Meta) element).getContent());
-                    break;
-                case Element.CREATIONDATE:
+                case Element.HEADER -> info.addkey(((Meta) element).getName(), ((Meta) element).getContent());
+                case Element.TITLE -> info.addTitle(((Meta) element).getContent());
+                case Element.SUBJECT -> info.addSubject(((Meta) element).getContent());
+                case Element.KEYWORDS -> info.addKeywords(((Meta) element).getContent());
+                case Element.AUTHOR -> info.addAuthor(((Meta) element).getContent());
+                case Element.CREATOR -> info.addCreator(((Meta) element).getContent());
+                case Element.PRODUCER -> info.addProducer(((Meta) element).getContent());
+                case Element.CREATIONDATE -> {
                     // you can not set the creation date, only reset it
                     info.addCreationDate();
-                    break;
-                case Element.MODIFICATIONDATE:
+                }
+                case Element.MODIFICATIONDATE -> {
                     PdfDate date = new PdfDate(((Meta) element).getContent());
                     info.addModificationDate(date);
-                    break;
+                }
 
                 // content (text)
-                case Element.CHUNK: {
+                case Element.CHUNK -> {
                     // if there isn't a current line available, we make one
                     if (line == null) {
                         carriageReturn();
@@ -468,9 +454,8 @@ public class PdfDocument extends Document {
                     if (chunk.isAttribute(Chunk.NEWPAGE)) {
                         newPage();
                     }
-                    break;
                 }
-                case Element.ANCHOR: {
+                case Element.ANCHOR -> {
                     leadingCount++;
                     Anchor anchor = (Anchor) element;
                     String url = anchor.getReference();
@@ -482,9 +467,8 @@ public class PdfDocument extends Document {
                     element.process(this);
                     anchorAction = null;
                     leadingCount--;
-                    break;
                 }
-                case Element.ANNOTATION: {
+                case Element.ANNOTATION -> {
                     if (line == null) {
                         carriageReturn();
                     }
@@ -499,18 +483,16 @@ public class PdfDocument extends Document {
                     PdfAnnotation an = PdfAnnotationsImp.convertAnnotation(writer, annot, rect);
                     annotationsImp.addPlainAnnotation(an);
                     pageEmpty = false;
-                    break;
                 }
-                case Element.PHRASE: {
+                case Element.PHRASE -> {
                     leadingCount++;
                     // we cast the element to a phrase and set the leading of the document
                     leading = ((Phrase) element).getLeading();
                     // we process the element
                     element.process(this);
                     leadingCount--;
-                    break;
                 }
-                case Element.PARAGRAPH: {
+                case Element.PARAGRAPH -> {
                     leadingCount++;
                     // we cast the element to a paragraph
                     Paragraph paragraph = (Paragraph) element;
@@ -561,10 +543,8 @@ public class PdfDocument extends Document {
                     indentation.indentRight -= paragraph.getIndentationRight();
                     carriageReturn();
                     leadingCount--;
-                    break;
                 }
-                case Element.SECTION:
-                case Element.CHAPTER: {
+                case Element.SECTION, Element.CHAPTER -> {
                     // Chapters and Sections only differ in their constructor
                     // so we cast both to a Section
                     Section section = (Section) element;
@@ -629,9 +609,8 @@ public class PdfDocument extends Document {
                         }
                     }
 
-                    break;
                 }
-                case Element.LIST: {
+                case Element.LIST -> {
                     // we cast the element to a List
                     List list = (List) element;
                     if (list.isAlignindent()) {
@@ -646,9 +625,8 @@ public class PdfDocument extends Document {
                     indentation.listIndentLeft -= list.getIndentationLeft();
                     indentation.indentRight -= list.getIndentationRight();
                     carriageReturn();
-                    break;
                 }
-                case Element.LISTITEM: {
+                case Element.LISTITEM -> {
                     leadingCount++;
                     // we cast the element to a ListItem
                     ListItem listItem = (ListItem) element;
@@ -687,15 +665,13 @@ public class PdfDocument extends Document {
                     indentation.listIndentLeft -= listItem.getIndentationLeft();
                     indentation.indentRight -= listItem.getIndentationRight();
                     leadingCount--;
-                    break;
                 }
-                case Element.RECTANGLE: {
+                case Element.RECTANGLE -> {
                     Rectangle rectangle = (Rectangle) element;
                     graphics.rectangle(rectangle);
                     pageEmpty = false;
-                    break;
                 }
-                case Element.PTABLE: {
+                case Element.PTABLE -> {
                     PdfPTable ptable = (PdfPTable) element;
                     if (ptable.size() <= ptable.getHeaderRows()) {
                         break; //nothing to do
@@ -713,9 +689,8 @@ public class PdfDocument extends Document {
                         newLine();
                     }
 
-                    break;
                 }
-                case Element.MULTI_COLUMN_TEXT: {
+                case Element.MULTI_COLUMN_TEXT -> {
                     ensureNewLine();
                     flushLines();
                     MultiColumnText multiText = (MultiColumnText) element;
@@ -723,11 +698,10 @@ public class PdfDocument extends Document {
                     currentHeight += height;
                     text.moveText(0, -1f * height);
                     pageEmpty = false;
-                    break;
                 }
-                case Element.TABLE: {
-                    if (element instanceof SimpleTable) {
-                        PdfPTable ptable = ((SimpleTable) element).createPdfPTable();
+                case Element.TABLE -> {
+                    if (element instanceof SimpleTable simpleTable) {
+                        PdfPTable ptable = simpleTable.createPdfPTable();
                         if (ptable.size() <= ptable.getHeaderRows()) {
                             break; //nothing to do
                         }
@@ -765,13 +739,8 @@ public class PdfDocument extends Document {
                     } else {
                         return false;
                     }
-                    break;
                 }
-                case Element.JPEG:
-                case Element.JPEG2000:
-                case Element.JBIG2:
-                case Element.IMGRAW:
-                case Element.IMGTEMPLATE: {
+                case Element.JPEG, Element.JPEG2000, Element.JBIG2, Element.IMGRAW, Element.IMGTEMPLATE -> {
                     //carriageReturn(); suggestion by Marc Campforts
                     if (isDoFooter) {
                         addDelay((Image) element);
@@ -779,29 +748,27 @@ public class PdfDocument extends Document {
                         add((Image) element);
                     }
 
-                    break;
                 }
-                case Element.YMARK: {
+                case Element.YMARK -> {
                     DrawInterface zh = (DrawInterface) element;
                     zh.draw(graphics, indentLeft(), indentBottom(), indentRight(), indentTop(),
                             indentTop() - currentHeight - (leadingCount > 0 ? leading : 0));
                     pageEmpty = false;
-                    break;
                 }
-                case Element.MARKED: {
+                case Element.MARKED -> {
                     MarkedObject mo;
-                    if (element instanceof MarkedSection) {
-                        mo = ((MarkedSection) element).getTitle();
+                    if (element instanceof MarkedSection markedSection) {
+                        mo = markedSection.getTitle();
                         if (mo != null) {
                             mo.process(this);
                         }
                     }
                     mo = (MarkedObject) element;
                     mo.process(this);
-                    break;
                 }
-                default:
+                default -> {
                     return false;
+                }
             }
             lastElementType = element.type();
             return true;
@@ -2510,11 +2477,7 @@ public class PdfDocument extends Document {
         }
         for (Element element : footer.getSpecialContent()) {
             switch (element.type()) {
-                case Element.JPEG:
-                case Element.JPEG2000:
-                case Element.JBIG2:
-                case Element.IMGRAW:
-                case Element.IMGTEMPLATE: {
+                case Element.JPEG, Element.JPEG2000, Element.JBIG2, Element.IMGRAW, Element.IMGTEMPLATE -> {
                     Image image = (Image) element;
                     boolean textwrap = (image.getAlignment() & Image.TEXTWRAP) == Image.TEXTWRAP
                             && !((image.getAlignment() & Image.MIDDLE) == Image.MIDDLE);
@@ -2547,9 +2510,8 @@ public class PdfDocument extends Document {
                         }
                     }
                     graphics.addImage(image, mt[0], mt[1], mt[2], mt[3], startPosition, lowerleft - mt[5]);
-                    break;
                 }
-                case Element.PTABLE:
+                case Element.PTABLE -> {
                     PdfPTable ptable = (PdfPTable) element;
 
                     ColumnText ct = new ColumnText(writer.getDirectContent());
@@ -2558,7 +2520,7 @@ public class PdfDocument extends Document {
                     ct.setSimpleColumn(indentLeft(), footer.getBottom(), indentRight(), footer.getTop());
                     ct.go();
 
-                    break;
+                }
             }
         }
         footer.setPadding(0);

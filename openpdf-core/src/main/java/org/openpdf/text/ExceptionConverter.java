@@ -97,8 +97,8 @@ public class ExceptionConverter extends RuntimeException {
      * @since 2.1.6
      */
     public static final RuntimeException convertException(Exception ex) {
-        if (ex instanceof RuntimeException) {
-            return (RuntimeException) ex;
+        if (ex instanceof RuntimeException runtimeException) {
+            return runtimeException;
         }
         return new ExceptionConverter(ex);
     }
