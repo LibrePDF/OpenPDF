@@ -58,8 +58,9 @@ class FontDetailsTest {
         assertThat(fontDetails.longTag).isNotNull().isNotEmpty();
         // unicode kept
         assertThat(bytes).hasSize(4);
-        // convert to 2 glyphs
-        assertThat(fontDetails.longTag).hasSize(2);
+        // convert to 2 glyphs, plus the default glyph of the base character so the base code
+        // point keeps a deterministic glyph
+        assertThat(fontDetails.longTag).hasSize(3);
     }
 
 }

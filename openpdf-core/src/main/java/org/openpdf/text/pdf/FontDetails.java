@@ -113,6 +113,13 @@ class FontDetails {
      * <CODE>true</CODE> if the font is symbolic
      */
     boolean symbolic;
+    /** true if FOP or GlyphVector paths emitted glyph-code CIDs, disabling unicode CID mode in writeFont */
+    boolean glyphCodeCidsUsed;
+    /**
+     * <CODE>true</CODE> once the plain text path emitted a Unicode code point as CID. Glyph-code
+     * paths must then translate to Unicode CIDs instead of switching the font to glyph-code CIDs.
+     */
+    private boolean unicodeCidsEmitted;
     /**
      * Contain glyphs that used but missing in Cmap. the value is int[]{glyph, Unicode code}
      */
@@ -259,6 +266,12 @@ class FontDetails {
                         if (options.isGlyphSubstitutionEnabled() && FopGlyphProcessor.isFopSupported()
                                 && (fileName != null && fileName.length() > 0
                                 && (fileName.contains(".ttf") || fileName.contains(".TTF")))) {
+                            if (unicodeCidsEmitted) {
+                                // glyph substitution emits glyph-code CIDs; the document already
+                                // contains unicode CIDs for this font, so keep the unicode CID mode
+                                return convertToBytesWithGlyphs(text);
+                            }
+                            glyphCodeCidsUsed = true;
                             return FopGlyphProcessor.convertToBytesWithGlyphs(ttu, text, fileName, longTag,
                                     options.getDocumentLanguage());
                         } else {
@@ -304,7 +317,12 @@ class FontDetails {
             if (metrics != null) {
                 int m0 = metrics[0];
                 longTag.computeIfAbsent(m0, key -> new int[]{m0, metrics[1], baseCp});
-                glyph[i++] = m0;
+                if (!glyphCodeCidsUsed && !ttu.cff && baseCp <= 0xFFFF) {
+                    glyph[i++] = baseCp;
+                    unicodeCidsEmitted = true;
+                } else {
+                    glyph[i++] = m0;
+                }
             }
 
             k += charCount;
@@ -341,6 +359,13 @@ class FontDetails {
         int glyphCode = format14Metrics[0];
         Integer gl = glyphCode;
         longTag.computeIfAbsent(gl, k -> new int[]{glyphCode, format14Metrics[1], baseCp, vsCp});
+        // also record the default glyph of the base character, so the base code point keeps a
+        // deterministic glyph when a viewer regenerates the text without the variation selector
+        int[] baseMetrics = ttu.getMetricsTT(baseCp);
+        if (baseMetrics != null) {
+            longTag.computeIfAbsent(baseMetrics[0],
+                    key -> new int[]{baseMetrics[0], baseMetrics[1], baseCp});
+        }
         return new IVSResult(true, glyphCode, vsCharCount);
     }
 
@@ -370,6 +395,10 @@ class FontDetails {
         if (fontType != BaseFont.FONT_TYPE_TTUNI) {
             throw new UnsupportedOperationException("Only supported for True Type Unicode fonts");
         }
+        if (unicodeCidsEmitted) {
+            return convertToBytesInUnicodeCidMode(glyphCodes, true);
+        }
+        glyphCodeCidsUsed = true;
         List<Integer> codePoints = new ArrayList<>();
         for (int glyphCode : glyphCodes) {
             if (glyphCode == 0xFFFE || glyphCode == 0xFFFF) {
@@ -397,10 +426,65 @@ class FontDetails {
         return s.getBytes(StandardCharsets.UTF_16BE);
     }
 
+    /**
+     * Converts glyph codes to bytes while the font is in unicode CID mode. Glyphs with a Unicode
+     * mapping emit their code point as CID; unmapped glyphs keep the glyph code as CID, which the
+     * identity entries of the CIDToGIDMap stream cover.
+     *
+     * @param glyphCodes       list of glyph codes
+     * @param abortOnNonGlyphs if <CODE>true</CODE>, an AWT non-glyph code aborts with an empty
+     *                         result, otherwise it is skipped
+     * @return the bytes in the CJK encoding
+     */
+    private byte[] convertToBytesInUnicodeCidMode(List<Integer> glyphCodes, boolean abortOnNonGlyphs) {
+        int[] cids = new int[glyphCodes.size()];
+        int i = 0;
+        for (int glyphCode : glyphCodes) {
+            if (glyphCode == 0xFFFE || glyphCode == 0xFFFF) {
+                // considered non-glyphs by AWT
+                if (abortOnNonGlyphs) {
+                    return new byte[]{};
+                }
+                continue;
+            }
+            // prefer the code point that this document already associated with the glyph; a glyph
+            // only entry or a variation sequence glyph keeps its glyph code as CID
+            int[] known = longTag.get(glyphCode);
+            Integer charCode;
+            if (known != null && known.length == 3 && known[2] <= 0xFFFF) {
+                charCode = known[2];
+            } else if (known != null) {
+                charCode = null;
+            } else {
+                charCode = ttu.getCharacterCode(glyphCode);
+            }
+            if (charCode != null && charCode <= 0xFFFF) {
+                cids[i++] = charCode;
+                longTag.computeIfAbsent(glyphCode,
+                        key -> new int[]{glyphCode, ttu.getGlyphWidth(glyphCode), charCode});
+            } else {
+                cids[i++] = glyphCode;
+                longTag.computeIfAbsent(glyphCode, key -> new int[]{glyphCode, ttu.getGlyphWidth(glyphCode)});
+            }
+        }
+        return getCJKEncodingBytes(cids, i);
+    }
+
     byte[] convertToBytes(GlyphVector glyphVector, int beginIndex, int endIndex) {
         if (fontType != BaseFont.FONT_TYPE_TTUNI || symbolic) {
             throw new UnsupportedOperationException("Only supported for True Type Unicode fonts");
         }
+        if (unicodeCidsEmitted) {
+            List<Integer> glyphCodes = new ArrayList<>();
+            for (int i = beginIndex; i < endIndex; i++) {
+                int code = glyphVector.getGlyphCode(i);
+                if (code != 0xFFFE && code != 0xFFFF) {
+                    glyphCodes.add(code);
+                }
+            }
+            return convertToBytesInUnicodeCidMode(glyphCodes, false);
+        }
+        glyphCodeCidsUsed = true;
         List<Integer> codePoints = new ArrayList<>();
 
         for (int i = beginIndex; i < endIndex; i++) {
@@ -460,7 +544,8 @@ class FontDetails {
                     baseFont.writeFont(writer, indirectReference, new Object[]{cjkTag});
                     break;
                 case BaseFont.FONT_TYPE_TTUNI:
-                    baseFont.writeFont(writer, indirectReference, new Object[]{longTag, subset, getFillerCmap()});
+                    baseFont.writeFont(writer, indirectReference,
+                            new Object[]{longTag, subset, getFillerCmap(), glyphCodeCidsUsed, unicodeCidsEmitted});
                     break;
             }
         } catch (Exception e) {

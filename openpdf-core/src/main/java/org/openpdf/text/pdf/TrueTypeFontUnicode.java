@@ -58,8 +58,10 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Represents a True Type font with Unicode encoding. All the character in the font can be used directly by using the
@@ -259,7 +261,7 @@ class TrueTypeFontUnicode extends TrueTypeFont implements Comparator<int[]> {
      * @param metrics metrics[0] contains the glyph index and metrics[2] contains the Unicode code
      * @return the stream representing this CMap or <CODE>null</CODE>
      */
-    private PdfStream getToUnicode(int[][] metrics) {
+    private PdfStream getToUnicode(int[][] metrics, boolean unicodeAtZero) {
         metrics = filterCmapMetrics(metrics);
         if (metrics.length == 0) {
             return null;
@@ -292,9 +294,15 @@ class TrueTypeFontUnicode extends TrueTypeFont implements Comparator<int[]> {
             --size;
             int[] metric = metrics[k];
             String fromTo = toHex(metric[0]);
-            String hexString;
-            hexString = metric.length == 4 ? toHex(metric[2], metric[3]) : toHex(metric[2]);
-            buf.append(fromTo).append(fromTo).append(hexString).append('\n');
+            String unicode;
+            if (metric.length == 4) {
+                unicode = toHex(metric[2], metric[3]);
+            } else if (unicodeAtZero && metric[2] <= 0xFFFF) {
+                unicode = fromTo;
+            } else {
+                unicode = toHex(metric[2]);
+            }
+            buf.append(fromTo).append(fromTo).append(unicode).append('\n');
         }
         buf.append(
                 """
@@ -340,9 +348,10 @@ class TrueTypeFontUnicode extends TrueTypeFont implements Comparator<int[]> {
      * @param metrics        the horizontal width metrics
      * @return a stream
      */
-    private PdfDictionary getCIDFontType2(PdfIndirectReference fontDescriptor, String subsetPrefix, int[][] metrics) {
+    private PdfDictionary getCIDFontType2(PdfWriter writer, PdfIndirectReference fontDescriptor,
+            String subsetPrefix, int[][] metrics, boolean unicodeMode,
+            Map<Integer, int[]> longTag) throws DocumentException {
         PdfDictionary dic = new PdfDictionary(PdfName.FONT);
-        // sivan; cff
         if (cff) {
             dic.put(PdfName.SUBTYPE, PdfName.CIDFONTTYPE0);
             dic.put(PdfName.BASEFONT, new PdfName(subsetPrefix + fontName + "-" + encoding));
@@ -351,7 +360,43 @@ class TrueTypeFontUnicode extends TrueTypeFont implements Comparator<int[]> {
             dic.put(PdfName.BASEFONT, new PdfName(subsetPrefix + fontName));
         }
         dic.put(PdfName.FONTDESCRIPTOR, fontDescriptor);
-        if (!cff) {
+        if (unicodeMode) {
+            try {
+                byte[] cidToGid = new byte[65536 * 2];
+                for (int[] m : longTag.values()) {
+                    if (m == null) {
+                        continue;
+                    }
+                    int glyph = m[0];
+                    boolean needsIdentity = m.length == 4
+                            || m.length < 3
+                            || (m.length >= 3 && m[2] > 0xFFFF);
+                    if (needsIdentity && glyph >= 0 && glyph < 65536) {
+                        cidToGid[glyph * 2] = (byte) (glyph >> 8);
+                        cidToGid[glyph * 2 + 1] = (byte) (glyph & 0xff);
+                    }
+                }
+                for (int[] metric : metrics) {
+                    boolean glyphKeyed = metric.length == 4
+                            || metric.length < 3
+                            || (metric.length >= 3 && metric[2] > 0xFFFF);
+                    if (glyphKeyed) {
+                        continue;
+                    }
+                    int cid = metric[0];
+                    int gid = metric[2];
+                    if (cid >= 0 && cid < 65536) {
+                        cidToGid[cid * 2] = (byte) (gid >> 8);
+                        cidToGid[cid * 2 + 1] = (byte) (gid & 0xff);
+                    }
+                }
+                PdfStream cidToGidStream = new PdfStream(cidToGid);
+                cidToGidStream.flateCompress(compressionLevel);
+                dic.put(PdfName.CIDTOGIDMAP, writer.addToBody(cidToGidStream).getIndirectReference());
+            } catch (IOException e) {
+                throw new DocumentException(e);
+            }
+        } else if (!cff) {
             dic.put(PdfName.CIDTOGIDMAP, PdfName.IDENTITY);
         }
         PdfDictionary cdic = new PdfDictionary();
@@ -450,9 +495,51 @@ class TrueTypeFontUnicode extends TrueTypeFont implements Comparator<int[]> {
         checkWriteFontParams(params);
         HashMap<Integer, int[]> longTag = (HashMap<Integer, int[]>) params[0];
         Map<Integer, int[]> fillerCmap = (Map<Integer, int[]>) params[2];
+        boolean glyphCodeCidsUsed = params.length > 3 && Boolean.TRUE.equals(params[3]);
+        boolean unicodeCidsEmitted = params.length > 4 && Boolean.TRUE.equals(params[4]);
         addRangeUni(longTag, true, subset);
-        int[][] metrics = longTag.values().toArray(new int[0][]);
-        Arrays.sort(metrics, this);
+        boolean unicodeMode = !cff && !fontSpecific && !glyphCodeCidsUsed;
+        Map<Integer, int[]> metricsMap = null;
+        if (unicodeMode) {
+            metricsMap = new HashMap<>();
+            for (int[] m : buildUnicodeMetrics(longTag)) {
+                metricsMap.put(m[0], m);
+            }
+            for (int[] m : longTag.values()) {
+                if (m == null) {
+                    continue;
+                }
+                if (m.length == 4 || m.length < 3 || (m.length >= 3 && m[2] > 0xFFFF)) {
+                    metricsMap.putIfAbsent(m[0], m);
+                }
+            }
+            if (!unicodeCidsEmitted && glyphKeyedCidCollidesWithUnicodeCid(metricsMap)) {
+                // A glyph that keeps its glyph code as CID (astral character, variation sequence or
+                // glyph without Unicode mapping) has the same number as a used Unicode code point
+                // CID, and one CIDToGIDMap entry cannot serve both. No Unicode CID was emitted
+                // into the content streams yet, so the whole font falls back to glyph-code CIDs.
+                // After Unicode CIDs were emitted the Unicode entry wins and the glyph-code CID
+                // is not mappable.
+                unicodeMode = false;
+                metricsMap = null;
+            }
+        }
+        int[][] metrics;
+        int[][] toUnicodeMetrics;
+        if (unicodeMode) {
+            metrics = metricsMap.values().toArray(new int[0][]);
+            Arrays.sort(metrics, this);
+            Map<Integer, int[]> toUnicodeMap = new HashMap<>(metricsMap);
+            for (int[] row : fillerCmap.values()) {
+                toUnicodeMap.putIfAbsent(row[1], new int[]{row[1], 0, row[0]});
+            }
+            toUnicodeMetrics = toUnicodeMap.values().toArray(new int[0][]);
+            Arrays.sort(toUnicodeMetrics, this);
+        } else {
+            metrics = longTag.values().toArray(new int[0][]);
+            Arrays.sort(metrics, this);
+            toUnicodeMetrics = mergeMetricsAndFillerCmap(metrics, fillerCmap);
+        }
         PdfIndirectReference indFont;
         PdfObject pobj;
         PdfIndirectObject obj;
@@ -506,11 +593,11 @@ class TrueTypeFontUnicode extends TrueTypeFont implements Comparator<int[]> {
         obj = writer.addToBody(dic);
         indFont = obj.getIndirectReference();
 
-        pobj = getCIDFontType2(indFont, subsetPrefix, metrics);
+        pobj = getCIDFontType2(writer, indFont, subsetPrefix, metrics, unicodeMode, longTag);
         obj = writer.addToBody(pobj);
         indFont = obj.getIndirectReference();
 
-        pobj = getToUnicode(mergeMetricsAndFillerCmap(metrics, fillerCmap));
+        pobj = getToUnicode(toUnicodeMetrics, unicodeMode);
         PdfIndirectReference toUnicodeRef = null;
 
         if (pobj != null) {
@@ -520,6 +607,57 @@ class TrueTypeFontUnicode extends TrueTypeFont implements Comparator<int[]> {
 
         pobj = getFontBaseType(indFont, subsetPrefix, toUnicodeRef);
         writer.addToBody(pobj, ref);
+    }
+
+    private static boolean glyphKeyedCidCollidesWithUnicodeCid(Map<Integer, int[]> metricsMap) {
+        Set<Integer> unicodeCids = new HashSet<>();
+        for (int[] m : metricsMap.values()) {
+            if (m.length == 3 && m[2] <= 0xFFFF) {
+                unicodeCids.add(m[0]);
+            }
+        }
+        for (int[] m : metricsMap.values()) {
+            boolean glyphKeyed = m.length == 4 || m.length < 3 || (m.length >= 3 && m[2] > 0xFFFF);
+            if (glyphKeyed && unicodeCids.contains(m[0])) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private int[][] buildUnicodeMetrics(Map<Integer, int[]> longTag) {
+        Set<Integer> usedGlyphs = longTag.keySet();
+        Map<Integer, int[]> result = new HashMap<>();
+        addBmpCmapEntries(result, cmapExt, usedGlyphs);
+        addBmpCmapEntries(result, cmap31, usedGlyphs);
+        addBmpCmapEntries(result, cmap10, usedGlyphs);
+        for (int[] m : longTag.values()) {
+            // entries with a variation selector keep their glyph code as CID and are covered by
+            // the identity entries of the CIDToGIDMap stream; they must not claim the base code
+            // point of another entry
+            if (m == null || m.length != 3 || m[2] > 0xFFFF) {
+                continue;
+            }
+            result.putIfAbsent(m[2], new int[]{m[2], m[1], m[0]});
+        }
+        return result.values().toArray(new int[0][]);
+    }
+
+    private static void addBmpCmapEntries(Map<Integer, int[]> result,
+            Map<Integer, int[]> cmap, Set<Integer> usedGlyphs) {
+        if (cmap == null) {
+            return;
+        }
+        for (Map.Entry<Integer, int[]> e : cmap.entrySet()) {
+            int unicode = e.getKey();
+            if (unicode > 0xFFFF) {
+                continue;
+            }
+            int[] v = e.getValue();
+            if (usedGlyphs.contains(v[0])) {
+                result.putIfAbsent(unicode, new int[]{unicode, v[1], v[0]});
+            }
+        }
     }
 
     public int[][] mergeMetricsAndFillerCmap(int[][] metric, Map<Integer, int[]> fillerCmap) {
