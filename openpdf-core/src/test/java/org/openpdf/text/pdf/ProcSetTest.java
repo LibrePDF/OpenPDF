@@ -2,8 +2,8 @@ package org.openpdf.text.pdf;
 
 import org.openpdf.text.Chunk;
 import org.openpdf.text.Document;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import org.apache.commons.io.output.ByteArrayOutputStream;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 

@@ -5,7 +5,6 @@ import static org.assertj.core.data.Index.atIndex;
 
 import java.io.IOException;
 import java.io.InputStream;
-import org.apache.commons.io.IOUtils;
 import org.junit.jupiter.api.Test;
 
 class BaseFontTest {
@@ -43,6 +42,6 @@ class BaseFontTest {
     private byte[] getTestFontBytes() throws IOException {
         InputStream resourceStream = BaseFont.getResourceStream("fonts/Viaoda_Libre/ViaodaLibre-Regular.ttf", null);
         assertThat(resourceStream).as("Font could not be loaded").isNotNull();
-        return IOUtils.toByteArray(resourceStream);
+        return resourceStream.readAllBytes();
     }
 }

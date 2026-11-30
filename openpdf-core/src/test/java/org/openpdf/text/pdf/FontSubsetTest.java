@@ -12,7 +12,6 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.security.SecureRandom;
-import org.apache.commons.io.IOUtils;
 import org.bouncycastle.crypto.prng.FixedSecureRandom;
 import org.junit.jupiter.api.Test;
 
@@ -50,7 +49,7 @@ class FontSubsetTest {
     private byte[] getLiberationFontByte() throws IOException {
         try (InputStream stream = BaseFont.getResourceStream("fonts/liberation/LiberationSerif-Regular.ttf", null)) {
             assertThat(stream).isNotNull();
-            return IOUtils.toByteArray(stream);
+            return stream.readAllBytes();
         }
     }
 

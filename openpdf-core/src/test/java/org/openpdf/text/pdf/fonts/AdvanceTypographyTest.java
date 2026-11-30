@@ -8,7 +8,6 @@ import org.openpdf.text.pdf.FopGlyphProcessor;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.HashMap;
-import org.apache.commons.io.IOUtils;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
@@ -69,6 +68,6 @@ class AdvanceTypographyTest {
     private byte[] getTestFontByte() throws IOException {
         InputStream stream = BaseFont.getResourceStream("fonts/Viaoda_Libre/ViaodaLibre-Regular.ttf", null);
         assertThat(stream).isNotNull();
-        return IOUtils.toByteArray(stream);
+        return stream.readAllBytes();
     }
 }
