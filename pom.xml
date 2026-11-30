@@ -88,12 +88,8 @@
     <!-- dependencies -->
     <bouncycastle.version>1.87</bouncycastle.version>
     <brotli4j.version>1.24.0</brotli4j.version>
-    <commons-io.version>2.22.0</commons-io.version>
     <dom4j.version>2.2.0</dom4j.version>
     <fop.version>2.12</fop.version>
-    <jakarta.servlet-api.version>6.1.0</jakarta.servlet-api.version>
-    <jcommon.version>1.0.24</jcommon.version>
-    <jfreechart.version>1.5.6</jfreechart.version>
     <error_prone.version>2.53.0</error_prone.version>
     <slf4j.version>2.0.20</slf4j.version>
 
@@ -123,29 +119,9 @@
         <version>${fop.version}</version>
       </dependency>
       <dependency>
-        <groupId>commons-io</groupId>
-        <artifactId>commons-io</artifactId>
-        <version>${commons-io.version}</version>
-      </dependency>
-      <dependency>
-        <groupId>org.jfree</groupId>
-        <artifactId>jfreechart</artifactId>
-        <version>${jfreechart.version}</version>
-      </dependency>
-      <dependency>
-        <groupId>org.jfree</groupId>
-        <artifactId>jcommon</artifactId>
-        <version>${jcommon.version}</version>
-      </dependency>
-      <dependency>
         <groupId>org.dom4j</groupId>
         <artifactId>dom4j</artifactId>
         <version>${dom4j.version}</version>
-      </dependency>
-      <dependency>
-        <groupId>jakarta.servlet</groupId>
-        <artifactId>jakarta.servlet-api</artifactId>
-        <version>${jakarta.servlet-api.version}</version>
       </dependency>
       <!-- Common test dependencies -->
       <dependency>
