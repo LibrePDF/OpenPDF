@@ -1334,7 +1334,7 @@ final class OpenPdfCorePageRenderer {
         double reduction = Math.min(1.0, Math.sqrt(MAX_TILE_PIXELS / (deviceWidth * deviceHeight)));
         int width = (int) Math.clamp(Math.ceil(deviceWidth * reduction), 1.0, MAX_TILE_PIXELS);
         // the width is at most MAX_TILE_PIXELS, so the upper limit for the height is at least 1
-        int height = (int) Math.clamp(Math.ceil(deviceHeight * reduction), 1.0, (double) (MAX_TILE_PIXELS / width));
+        int height = (int) Math.clamp(Math.ceil(deviceHeight * reduction), 1.0, (double) MAX_TILE_PIXELS / width);
         if (!page.spend(width * height / TILE_PIXELS_PER_WORK)) {
             return null;
         }
