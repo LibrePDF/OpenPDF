@@ -22,10 +22,6 @@
       <artifactId>openpdf</artifactId>
       <version>${project.version}</version>
     </dependency>
-    <dependency>
-      <groupId>org.dom4j</groupId>
-      <artifactId>dom4j</artifactId>
-    </dependency>
 
     <!-- Test dependencies -->
     <dependency>

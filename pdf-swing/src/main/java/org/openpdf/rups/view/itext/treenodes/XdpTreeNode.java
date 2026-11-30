@@ -22,16 +22,15 @@ package org.openpdf.rups.view.itext.treenodes;
 
 import org.openpdf.rups.view.icons.IconFetcher;
 import org.openpdf.rups.view.icons.IconTreeNode;
-import java.util.List;
-import org.dom4j.Attribute;
-import org.dom4j.Branch;
-import org.dom4j.Comment;
-import org.dom4j.Document;
-import org.dom4j.Element;
-import org.dom4j.Namespace;
-import org.dom4j.Node;
-import org.dom4j.ProcessingInstruction;
-import org.dom4j.Text;
+import javax.xml.XMLConstants;
+import org.w3c.dom.Attr;
+import org.w3c.dom.Comment;
+import org.w3c.dom.Document;
+import org.w3c.dom.Element;
+import org.w3c.dom.NamedNodeMap;
+import org.w3c.dom.Node;
+import org.w3c.dom.ProcessingInstruction;
+import org.w3c.dom.Text;
 
 public class XdpTreeNode extends IconTreeNode {
 
@@ -48,36 +47,41 @@ public class XdpTreeNode extends IconTreeNode {
     public XdpTreeNode(Node node) {
         super(null, node);
         if (node instanceof Element element) {
-            addChildNodes(element.attributes());
+            addAttributes(element.getAttributes());
         }
-        if (node instanceof Branch branch) {
-            addChildNodes(branch.content());
+        if (node instanceof Element || node instanceof Document) {
+            addChildNodes(node);
         }
-        if (node instanceof Attribute) {
-            icon = IconFetcher.getIcon("attribute.png");
-            return;
-        }
-        if (node instanceof Text) {
-            icon = IconFetcher.getIcon("text.png");
-            return;
-        }
-        if (node instanceof ProcessingInstruction) {
-            icon = IconFetcher.getIcon("pi.png");
-            return;
-        }
-        if (node instanceof Document) {
-            icon = IconFetcher.getIcon("xfa.png");
-            return;
-        }
-        icon = IconFetcher.getIcon("tag.png");
+        icon = IconFetcher.getIcon(switch (node) {
+            case Attr _ -> "attribute.png";
+            case Text _ -> "text.png";
+            case ProcessingInstruction _ -> "pi.png";
+            case Document _ -> "xfa.png";
+            case null, default -> "tag.png";
+        });
     }
 
-    private void addChildNodes(List list) {
-        for (Object o : list) {
-            Node n = (Node) o;
-            if (n instanceof Namespace) {
+    /**
+     * The name of an element or attribute without its namespace prefix.
+     */
+    private static String localName(Node node) {
+        String name = node.getLocalName();
+        return name != null ? name : node.getNodeName();
+    }
+
+    private void addAttributes(NamedNodeMap attributes) {
+        for (int i = 0; i < attributes.getLength(); i++) {
+            Node attribute = attributes.item(i);
+            // a namespace declaration is not shown
+            if (XMLConstants.XMLNS_ATTRIBUTE_NS_URI.equals(attribute.getNamespaceURI())) {
                 continue;
             }
+            this.add(new XdpTreeNode(attribute));
+        }
+    }
+
+    private void addChildNodes(Node parent) {
+        for (Node n = parent.getFirstChild(); n != null; n = n.getNextSibling()) {
             if (n instanceof Comment) {
                 continue;
             }
@@ -90,32 +94,13 @@ public class XdpTreeNode extends IconTreeNode {
     }
 
     public String toString() {
-        Node node = getNode();
-        if (node instanceof Element e) {
-            return e.getName();
-        }
-        if (node instanceof Attribute a) {
-            StringBuilder buf = new StringBuilder();
-            buf.append(a.getName());
-            buf.append("=\"");
-            buf.append(a.getValue());
-            buf.append('"');
-            return buf.toString();
-        }
-        if (node instanceof Text t) {
-            return t.getText();
-        }
-        if (node instanceof ProcessingInstruction pi) {
-            StringBuilder buf = new StringBuilder("<?");
-            buf.append(pi.getName());
-            buf.append(' ');
-            buf.append(pi.getText());
-            buf.append("?>");
-            return buf.toString();
-        }
-        if (node instanceof Document) {
-            return "XFA Document";
-        }
-        return getNode().toString();
+        return switch (getNode()) {
+            case Element e -> localName(e);
+            case Attr a -> localName(a) + "=\"" + a.getValue() + '"';
+            case Text t -> t.getData();
+            case ProcessingInstruction pi -> "<?" + pi.getTarget() + ' ' + pi.getData() + "?>";
+            case Document _ -> "XFA Document";
+            case Node n -> n.getNodeName();
+        };
     }
 }

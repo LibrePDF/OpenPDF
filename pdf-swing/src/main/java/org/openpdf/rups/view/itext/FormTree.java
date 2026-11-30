@@ -40,7 +40,7 @@ import javax.swing.JTree;
 import javax.swing.event.TreeSelectionEvent;
 import javax.swing.event.TreeSelectionListener;
 import javax.swing.tree.DefaultTreeModel;
-import org.dom4j.DocumentException;
+import org.xml.sax.SAXException;
 
 /**
  * A JTree visualizing information about the Interactive Form of the PDF file (if any). Normally shows a tree view of
@@ -126,7 +126,7 @@ public class FormTree extends JTree implements TreeSelectionListener, Observer {
                     xfaFile = new XfaFile(node);
                     xfaTree.load(xfaFile);
                     xfaTextArea.load(xfaFile);
-                } catch (IOException | DocumentException e) {
+                } catch (IOException | SAXException e) {
                     LOGGER.log(Level.WARNING, "Could not load the XFA form", e);
                 }
             }
