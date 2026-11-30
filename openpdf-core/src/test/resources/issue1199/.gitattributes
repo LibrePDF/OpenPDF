@@ -1,0 +1,2 @@
+# The encrypted test files must not get their line endings converted.
+*.pdf binary

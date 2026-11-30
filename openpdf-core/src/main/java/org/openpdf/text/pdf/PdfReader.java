@@ -1632,6 +1632,7 @@ public class PdfReader implements PdfViewerPreferences, Closeable {
                         cryptoMode |= PdfWriter.DO_NOT_ENCRYPT_METADATA;
                     }
                     break;
+                case 5:
                 case 6:
                     cryptoMode = PdfWriter.ENCRYPTION_AES_256_V3;
                     em = enc.get(PdfName.ENCRYPTMETADATA);
@@ -1739,7 +1740,7 @@ public class PdfReader implements PdfViewerPreferences, Closeable {
         decrypt.setCryptoMode(cryptoMode, lengthValue);
 
         if (filter.equals(PdfName.STANDARD)) {
-            if (rValue < 6) {
+            if (rValue < 5) {
                 // check by owner password
                 decrypt.setupByOwnerPassword(documentID, password, uValue, oValue, pValue);
                 if (!equalsArray(uValue, decrypt.userKey,
@@ -1756,7 +1757,10 @@ public class PdfReader implements PdfViewerPreferences, Closeable {
                 }
             } else {
                 /* implements Algorithm 2.A: Retrieving the file encryption key from an encrypted document in order to
-                 decrypt it (revision 6 and later) - ISO 32000-2 section 7.6.4.3.3 */
+                 decrypt it (revision 6 and later) - ISO 32000-2 section 7.6.4.3.3
+                 Revision 5 of Adobe Supplement to ISO 32000, ExtensionLevel 3, differs only in the hash that is
+                 computed from the password. */
+                decrypt.setPasswordHashRevision(rValue);
                 s = enc.get(PdfName.UE).toString();
                 strings.remove(enc.get(PdfName.UE));
                 byte[] ueValue = org.openpdf.text.DocWriter.getISOBytes(s);
@@ -1785,7 +1789,7 @@ public class PdfReader implements PdfViewerPreferences, Closeable {
 
                 try {
                     // step c of Algorithm 2.A
-                    byte[] hashAlg2B = decrypt.hashAlg2B(password, Arrays.copyOfRange(oValue, 32, 40), uValue);
+                    byte[] hashAlg2B = decrypt.passwordHash(password, Arrays.copyOfRange(oValue, 32, 40), uValue);
                     if (equalsArray(hashAlg2B, oValue, 32)) {
                         // step d of Algorithm 2.A
                         decrypt.setupByOwnerPassword(documentID, password, uValue, ueValue, oValue, oeValue, pValue);
@@ -1797,7 +1801,7 @@ public class PdfReader implements PdfViewerPreferences, Closeable {
 
                     if (!ownerPasswordUsed) {
                         // analog of step c of Algorithm 2.A for user password
-                        hashAlg2B = decrypt.hashAlg2B(password, Arrays.copyOfRange(uValue, 32, 40), null);
+                        hashAlg2B = decrypt.passwordHash(password, Arrays.copyOfRange(uValue, 32, 40), null);
                         if (!equalsArray(hashAlg2B, uValue, 32)) {
                             throw new BadPasswordException(MessageLocalization.getComposedMessage(BAD_USER_PASSWORD));
                         }
