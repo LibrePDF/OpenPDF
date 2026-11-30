@@ -1096,6 +1096,7 @@ final class OpenPdfCorePageRenderer {
 
             // --- Glyphs of Type 3 fonts ---
             case "d0" -> {
+                // nothing to do
             }
             case "d1" -> {
                 // the glyph only describes a shape, which is drawn in the colour of the text
@@ -1104,6 +1105,7 @@ final class OpenPdfCorePageRenderer {
 
             // --- Marked content / compatibility (parsed, no rendering effect) ---
             case "BMC", "BDC", "EMC", "MP", "DP", "BX", "EX" -> {
+                // nothing to do
             }
 
             default -> {

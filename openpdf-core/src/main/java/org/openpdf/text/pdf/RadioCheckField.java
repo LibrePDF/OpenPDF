@@ -275,9 +275,15 @@ public class RadioCheckField extends BaseField {
 
         PdfAppearance app = PdfAppearance.createAppearance(writer, box.getWidth(), box.getHeight());
         switch (rotation) {
-            case 90 -> app.setMatrix(0, 1, -1, 0, box.getHeight(), 0);
-            case 180 -> app.setMatrix(-1, 0, 0, -1, box.getWidth(), box.getHeight());
-            case 270 -> app.setMatrix(0, -1, 1, 0, 0, box.getWidth());
+            case 90:
+                app.setMatrix(0, 1, -1, 0, box.getHeight(), 0);
+                break;
+            case 180:
+                app.setMatrix(-1, 0, 0, -1, box.getWidth(), box.getHeight());
+                break;
+            case 270:
+                app.setMatrix(0, -1, 1, 0, 0, box.getWidth());
+                break;
         }
 
         //"q"
@@ -547,11 +553,17 @@ public class RadioCheckField extends BaseField {
             field.setMKBackgroundColor(backgroundColor);
         }
         switch (visibility) {
-            case HIDDEN -> field.setFlags(PdfAnnotation.FLAGS_PRINT | PdfAnnotation.FLAGS_HIDDEN);
-            case VISIBLE_BUT_DOES_NOT_PRINT -> {
-            }
-            case HIDDEN_BUT_PRINTABLE -> field.setFlags(PdfAnnotation.FLAGS_PRINT | PdfAnnotation.FLAGS_NOVIEW);
-            default -> field.setFlags(PdfAnnotation.FLAGS_PRINT);
+            case HIDDEN:
+                field.setFlags(PdfAnnotation.FLAGS_PRINT | PdfAnnotation.FLAGS_HIDDEN);
+                break;
+            case VISIBLE_BUT_DOES_NOT_PRINT:
+                break;
+            case HIDDEN_BUT_PRINTABLE:
+                field.setFlags(PdfAnnotation.FLAGS_PRINT | PdfAnnotation.FLAGS_NOVIEW);
+                break;
+            default:
+                field.setFlags(PdfAnnotation.FLAGS_PRINT);
+                break;
         }
 
         if ((visibility & INVISIBLE) != 0) {

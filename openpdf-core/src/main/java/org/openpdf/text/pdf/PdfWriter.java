@@ -2806,7 +2806,9 @@ public class PdfWriter extends DocWriter implements
                     }
                     return patternDetails;
                 }
-                default -> throw new RuntimeException(MessageLocalization.getComposedMessage("invalid.color.type"));
+                default -> {
+                    throw new RuntimeException(MessageLocalization.getComposedMessage("invalid.color.type"));
+                }
             }
         } catch (Exception e) {
             throw new RuntimeException(e.getMessage());

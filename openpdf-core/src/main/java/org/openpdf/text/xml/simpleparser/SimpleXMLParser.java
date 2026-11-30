@@ -673,6 +673,7 @@ public final class SimpleXMLParser {
                 attributes.put(attributekey, attributevalue);
             }
             default -> {
+                // nothing to do
             }
                 // do nothing
         }

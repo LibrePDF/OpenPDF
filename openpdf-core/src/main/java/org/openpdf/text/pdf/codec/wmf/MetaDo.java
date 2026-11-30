@@ -289,6 +289,7 @@ public class MetaDo {
             function = in.readWord();
             switch (function) {
                 case 0 -> {
+                    // nothing to do
                 }
                 case META_CREATEPALETTE, META_CREATEREGION, META_DIBCREATEPATTERNBRUSH -> {
                     state.addMetaObject(new MetaObject());
@@ -603,6 +604,7 @@ public class MetaDo {
                     cb.restoreState();
                 }
                 case META_DIBSTRETCHBLT, META_STRETCHDIB -> {
+                    // nothing to do
                 }
 
             }

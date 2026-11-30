@@ -249,7 +249,9 @@ public class PdfAction extends PdfDictionary {
                 put(PdfName.S, PdfName.JAVASCRIPT);
                 put(PdfName.JS, new PdfString("this.print(true);\r"));
             }
-            default -> throw new RuntimeException(MessageLocalization.getComposedMessage("invalid.named.action"));
+            default -> {
+                throw new RuntimeException(MessageLocalization.getComposedMessage("invalid.named.action"));
+            }
         }
     }
 

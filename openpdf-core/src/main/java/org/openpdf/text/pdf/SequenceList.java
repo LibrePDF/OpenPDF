@@ -308,6 +308,7 @@ public class SequenceList {
                             state = OTHER;
                         }
                         case MINUS -> {
+                            // nothing to do
                         }
                         case NUMBER -> {
                             high = number;

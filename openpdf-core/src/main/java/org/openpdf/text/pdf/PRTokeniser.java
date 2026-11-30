@@ -465,6 +465,7 @@ public class PRTokeniser implements AutoCloseable {
                             case 'b' -> ch = '\b';
                             case 'f' -> ch = '\f';
                             case '(', ')', '\\' -> {
+                                // nothing to do
                             }
                             case '\r' -> {
                                 lineBreak = true;

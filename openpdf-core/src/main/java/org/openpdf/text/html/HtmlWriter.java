@@ -1026,6 +1026,7 @@ public class HtmlWriter extends DocWriter {
             }
 
             default -> {
+                // nothing to do
             }
         }
     }

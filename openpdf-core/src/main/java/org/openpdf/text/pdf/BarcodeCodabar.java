@@ -279,22 +279,22 @@ public class BarcodeCodabar extends Barcode {
         float barStartX = 0;
         float textStartX = 0;
         switch (textAlignment) {
-            case Element.ALIGN_LEFT -> {
-            }
-            case Element.ALIGN_RIGHT -> {
+            case Element.ALIGN_LEFT:
+                break;
+            case Element.ALIGN_RIGHT:
                 if (fontX > fullWidth) {
                     barStartX = fontX - fullWidth;
                 } else {
                     textStartX = fullWidth - fontX;
                 }
-            }
-            default -> {
+                break;
+            default:
                 if (fontX > fullWidth) {
                     barStartX = (fontX - fullWidth) / 2;
                 } else {
                     textStartX = (fullWidth - fontX) / 2;
                 }
-            }
+                break;
         }
         float barStartY = 0;
         float textStartY = 0;

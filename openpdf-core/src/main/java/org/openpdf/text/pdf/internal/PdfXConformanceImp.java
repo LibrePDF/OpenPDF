@@ -152,6 +152,7 @@ public class PdfXConformanceImp implements PdfXConformance {
                 }
             }
             case PDFXKEY_CMYK -> {
+                // nothing to do
             }
             case PDFXKEY_RGB -> {
                 if (conf == PdfWriter.PDFX1A2001) {

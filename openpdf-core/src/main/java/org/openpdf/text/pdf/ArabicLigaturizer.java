@@ -590,6 +590,7 @@ final class ArabicLigaturizer {
                 }
 
                 default -> {
+                    // nothing to do
                 }
             }
 
@@ -620,6 +621,7 @@ final class ArabicLigaturizer {
                 case DIGITS_EN2AN_INIT_AL -> shapeToArabicDigitsWithContext(text, 0, length, digitBase, true);
 
                 default -> {
+                    // nothing to do
                 }
             }
         }
@@ -659,6 +661,7 @@ final class ArabicLigaturizer {
                     }
                 }
                 default -> {
+                    // nothing to do
                 }
             }
         }

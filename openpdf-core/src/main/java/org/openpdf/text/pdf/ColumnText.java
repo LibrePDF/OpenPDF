@@ -1550,6 +1550,7 @@ public class ColumnText {
                     // set the alignment
                     switch (table.getHorizontalAlignment()) {
                         case Element.ALIGN_LEFT -> {
+                            // nothing to do
                         }
                         case Element.ALIGN_RIGHT -> x1 += rectangularWidth - tableWidth;
                         default -> x1 += (rectangularWidth - tableWidth) / 2f;

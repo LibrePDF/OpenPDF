@@ -236,6 +236,7 @@ public class CFFFontSubset extends CFFFont {
             case 1 -> Length = 1 + 3 * CountRange(NumofGlyphs, 1);
             case 2 -> Length = 1 + 4 * CountRange(NumofGlyphs, 2);
             default -> {
+                // nothing to do
             }
         }
         return Length;
@@ -316,6 +317,7 @@ public class CFFFontSubset extends CFFFont {
                 fonts[Font].FDSelectLength = 1 + 2 + nRanges * 3 + 2;
             }
             default -> {
+                // nothing to do
             }
         }
         // Save the FDSelect of the font
@@ -1281,6 +1283,7 @@ public class CFFFontSubset extends CFFFont {
                 OutputList.addLast(new UInt32Item((char) First)); // first offset
             }
             default -> {
+                // nothing to do
             }
         }
     }

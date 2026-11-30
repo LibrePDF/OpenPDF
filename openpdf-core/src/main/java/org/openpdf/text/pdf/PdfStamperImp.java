@@ -177,7 +177,7 @@ class PdfStamperImp extends PdfWriter {
             return;
         }
         switch (obj.type()) {
-            case PdfObject.INDIRECT -> {
+            case PdfObject.INDIRECT:
                 PRIndirectReference iref = (PRIndirectReference) obj;
                 if (reader != iref.getReader()) {
                     return;
@@ -188,20 +188,18 @@ class PdfStamperImp extends PdfWriter {
                 hits.put(iref.getNumber(), 1);
                 findAllObjects(reader, PdfReader.getPdfObject(obj), hits);
                 return;
-            }
-            case PdfObject.ARRAY -> {
+            case PdfObject.ARRAY:
                 PdfArray a = (PdfArray) obj;
                 for (int k = 0; k < a.size(); ++k) {
                     findAllObjects(reader, a.getPdfObject(k), hits);
                 }
                 return;
-            }
-            case PdfObject.DICTIONARY, PdfObject.STREAM -> {
+            case PdfObject.DICTIONARY:
+            case PdfObject.STREAM:
                 PdfDictionary dic = (PdfDictionary) obj;
                 for (PdfName name : dic.getKeys()) {
                     findAllObjects(reader, dic.get(name), hits);
                 }
-            }
         }
     }
 
@@ -233,7 +231,8 @@ class PdfStamperImp extends PdfWriter {
         PdfDictionary pages = (PdfDictionary) PdfReader.getPdfObject(catalog.get(PdfName.PAGES));
         markUsed(pages);
         PdfObject acroFormObject = PdfReader.getPdfObject(catalog.get(PdfName.ACROFORM), reader.getCatalog());
-        if (acroFormObject instanceof PdfDictionary acroForm) {
+        if (acroFormObject instanceof PdfDictionary) {
+            PdfDictionary acroForm = (PdfDictionary) acroFormObject;
             if (acroFields != null && acroFields.getXfa().isChanged()) {
                 markUsed(acroForm);
                 if (!flat) {
@@ -486,24 +485,24 @@ class PdfStamperImp extends PdfWriter {
         }
         int rotation = page.getRotation();
         switch (rotation) {
-            case 90 -> {
+            case 90:
                 out.append(PdfContents.ROTATE90);
                 out.append(page.getTop());
                 out.append(' ').append('0').append(PdfContents.ROTATEFINAL);
-            }
-            case 180 -> {
+                break;
+            case 180:
                 out.append(PdfContents.ROTATE180);
                 out.append(page.getRight());
                 out.append(' ');
                 out.append(page.getTop());
                 out.append(PdfContents.ROTATEFINAL);
-            }
-            case 270 -> {
+                break;
+            case 270:
                 out.append(PdfContents.ROTATE270);
                 out.append('0').append(' ');
                 out.append(page.getRight());
                 out.append(PdfContents.ROTATEFINAL);
-            }
+                break;
         }
     }
 
@@ -1011,9 +1010,8 @@ class PdfStamperImp extends PdfWriter {
                     PdfAppearance app = null;
                     PdfObject objReal = PdfReader.getPdfObject(normalAppearanceObj);
                     if (normalAppearanceObj != null) {
-                        if (normalAppearanceObj instanceof PdfIndirectReference pdfIndirectReference
-                                && !normalAppearanceObj.isIndirect()) {
-                            app = new PdfAppearance(pdfIndirectReference);
+                        if (normalAppearanceObj instanceof PdfIndirectReference && !normalAppearanceObj.isIndirect()) {
+                            app = new PdfAppearance((PdfIndirectReference) normalAppearanceObj);
                         } else if (objReal instanceof PdfStream) {
                             ((PdfDictionary) objReal).put(PdfName.SUBTYPE, PdfName.FORM);
                             app = new PdfAppearance((PdfIndirectReference) normalAppearanceObj);
@@ -1247,8 +1245,8 @@ class PdfStamperImp extends PdfWriter {
                     PdfAppearance app = null;
                     PdfObject objReal = PdfReader.getPdfObject(obj);
 
-                    if (obj instanceof PdfIndirectReference pdfIndirectReference && !obj.isIndirect()) {
-                        app = new PdfAppearance(pdfIndirectReference);
+                    if (obj instanceof PdfIndirectReference && !obj.isIndirect()) {
+                        app = new PdfAppearance((PdfIndirectReference) obj);
                     } else if (objReal instanceof PdfStream) {
                         ((PdfDictionary) objReal).put(PdfName.SUBTYPE, PdfName.FORM);
                         app = new PdfAppearance((PdfIndirectReference) obj);
@@ -1435,27 +1433,27 @@ class PdfStamperImp extends PdfWriter {
                             int rotation = reader.getPageRotation(pageN);
                             Rectangle pageSize = reader.getPageSizeWithRotation(pageN);
                             switch (rotation) {
-                                case 90 -> {
+                                case 90:
                                     annotation.put(PdfName.RECT, new PdfRectangle(
                                             pageSize.getTop() - rect.top(),
                                             rect.right(),
                                             pageSize.getTop() - rect.bottom(),
                                             rect.left()));
-                                }
-                                case 180 -> {
+                                    break;
+                                case 180:
                                     annotation.put(PdfName.RECT, new PdfRectangle(
                                             pageSize.getRight() - rect.left(),
                                             pageSize.getTop() - rect.bottom(),
                                             pageSize.getRight() - rect.right(),
                                             pageSize.getTop() - rect.top()));
-                                }
-                                case 270 -> {
+                                    break;
+                                case 270:
                                     annotation.put(PdfName.RECT, new PdfRectangle(
                                             rect.bottom(),
                                             pageSize.getRight() - rect.left(),
                                             rect.top(),
                                             pageSize.getRight() - rect.right()));
-                                }
+                                    break;
                             }
                         }
                     }
@@ -1531,27 +1529,27 @@ class PdfStamperImp extends PdfWriter {
                                 int rotation = reader.getPageRotation(pageN);
                                 Rectangle pageSize = reader.getPageSizeWithRotation(pageN);
                                 switch (rotation) {
-                                    case 90 -> {
+                                    case 90:
                                         annot.put(PdfName.RECT, new PdfRectangle(
                                                 pageSize.getTop() - rect.top(),
                                                 rect.right(),
                                                 pageSize.getTop() - rect.bottom(),
                                                 rect.left()));
-                                    }
-                                    case 180 -> {
+                                        break;
+                                    case 180:
                                         annot.put(PdfName.RECT, new PdfRectangle(
                                                 pageSize.getRight() - rect.left(),
                                                 pageSize.getTop() - rect.bottom(),
                                                 pageSize.getRight() - rect.right(),
                                                 pageSize.getTop() - rect.top()));
-                                    }
-                                    case 270 -> {
+                                        break;
+                                    case 270:
                                         annot.put(PdfName.RECT, new PdfRectangle(
                                                 rect.bottom(),
                                                 pageSize.getRight() - rect.left(),
                                                 rect.top(),
                                                 pageSize.getRight() - rect.right()));
-                                    }
+                                        break;
                                 }
                             }
                         }

@@ -1944,7 +1944,9 @@ public class PdfContentByte {
         }
         if (rotation == 0) {
             switch (alignment) {
-                case ALIGN_CENTER -> x -= getEffectiveStringWidth(text, kerned) / 2;
+                case ALIGN_CENTER -> {
+                    x -= getEffectiveStringWidth(text, kerned) / 2;
+                }
                 case ALIGN_RIGHT -> x -= getEffectiveStringWidth(text, kerned);
             }
             setTextMatrix(x, y);
@@ -2524,7 +2526,9 @@ public class PdfContentByte {
                 content.append(' ').append(cmyk.getYellow()).append(' ').append(cmyk.getBlack());
             }
             case ExtendedColor.TYPE_SEPARATION -> content.append(tint);
-            default -> throw new RuntimeException(MessageLocalization.getComposedMessage("invalid.color.type"));
+            default -> {
+                throw new RuntimeException(MessageLocalization.getComposedMessage("invalid.color.type"));
+            }
         }
     }
 

@@ -382,9 +382,14 @@ public class TextField extends BaseField {
             } else {
                 float x;
                 switch (alignment) {
-                    case Element.ALIGN_RIGHT -> x = extraMarginLeft + box.getWidth() - (2 * offsetX);
-                    case Element.ALIGN_CENTER -> x = extraMarginLeft + (box.getWidth() / 2);
-                    default -> x = extraMarginLeft + (2 * offsetX);
+                    case Element.ALIGN_RIGHT:
+                        x = extraMarginLeft + box.getWidth() - (2 * offsetX);
+                        break;
+                    case Element.ALIGN_CENTER:
+                        x = extraMarginLeft + (box.getWidth() / 2);
+                        break;
+                    default:
+                        x = extraMarginLeft + (2 * offsetX);
                 }
                 ColumnText.showTextAligned(app, alignment, phrase, x, offsetY - extraMarginTop, 0, rtl, 0);
             }
@@ -488,8 +493,12 @@ public class TextField extends BaseField {
         PdfFormField field = PdfFormField.createTextField(writer, false, false, maxCharacterLength);
         field.setWidget(box, PdfAnnotation.HIGHLIGHT_INVERT);
         switch (alignment) {
-            case Element.ALIGN_CENTER -> field.setQuadding(PdfFormField.Q_CENTER);
-            case Element.ALIGN_RIGHT -> field.setQuadding(PdfFormField.Q_RIGHT);
+            case Element.ALIGN_CENTER:
+                field.setQuadding(PdfFormField.Q_CENTER);
+                break;
+            case Element.ALIGN_RIGHT:
+                field.setQuadding(PdfFormField.Q_RIGHT);
+                break;
         }
         if (rotation != 0) {
             field.setMKRotation(rotation);
@@ -545,11 +554,17 @@ public class TextField extends BaseField {
             field.setMKBackgroundColor(backgroundColor);
         }
         switch (visibility) {
-            case HIDDEN -> field.setFlags(PdfAnnotation.FLAGS_PRINT | PdfAnnotation.FLAGS_HIDDEN);
-            case VISIBLE_BUT_DOES_NOT_PRINT -> {
-            }
-            case HIDDEN_BUT_PRINTABLE -> field.setFlags(PdfAnnotation.FLAGS_PRINT | PdfAnnotation.FLAGS_NOVIEW);
-            default -> field.setFlags(PdfAnnotation.FLAGS_PRINT);
+            case HIDDEN:
+                field.setFlags(PdfAnnotation.FLAGS_PRINT | PdfAnnotation.FLAGS_HIDDEN);
+                break;
+            case VISIBLE_BUT_DOES_NOT_PRINT:
+                break;
+            case HIDDEN_BUT_PRINTABLE:
+                field.setFlags(PdfAnnotation.FLAGS_PRINT | PdfAnnotation.FLAGS_NOVIEW);
+                break;
+            default:
+                field.setFlags(PdfAnnotation.FLAGS_PRINT);
+                break;
         }
         return field;
     }
@@ -701,11 +716,17 @@ public class TextField extends BaseField {
             field.setMKBackgroundColor(backgroundColor);
         }
         switch (visibility) {
-            case HIDDEN -> field.setFlags(PdfAnnotation.FLAGS_PRINT | PdfAnnotation.FLAGS_HIDDEN);
-            case VISIBLE_BUT_DOES_NOT_PRINT -> {
-            }
-            case HIDDEN_BUT_PRINTABLE -> field.setFlags(PdfAnnotation.FLAGS_PRINT | PdfAnnotation.FLAGS_NOVIEW);
-            default -> field.setFlags(PdfAnnotation.FLAGS_PRINT);
+            case HIDDEN:
+                field.setFlags(PdfAnnotation.FLAGS_PRINT | PdfAnnotation.FLAGS_HIDDEN);
+                break;
+            case VISIBLE_BUT_DOES_NOT_PRINT:
+                break;
+            case HIDDEN_BUT_PRINTABLE:
+                field.setFlags(PdfAnnotation.FLAGS_PRINT | PdfAnnotation.FLAGS_NOVIEW);
+                break;
+            default:
+                field.setFlags(PdfAnnotation.FLAGS_PRINT);
+                break;
         }
         return field;
     }

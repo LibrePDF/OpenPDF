@@ -201,41 +201,31 @@ public class Versions
 
             public String getColumnName(int column) {
                 switch (column) {
-                    case 0 -> {
+                    case 0:
                         return "Name";
-                    }
-                    case 1 -> {
+                    case 1:
                         return "Version";
-                    }
-                    case 2 -> {
+                    case 2:
                         return "Changed";
-                    }
-                    case 3 -> {
+                    case 3:
                         return "ChangeBy";
-                    }
-                    default -> {
+                    default:
                         return "";
-                    }
                 }
             }
 
             public Class<? extends Object> getColumnClass(int column) {
                 switch (column) {
-                    case 0 -> {
+                    case 0:
                         return String.class;
-                    }
-                    case 1 -> {
+                    case 1:
                         return String.class;
-                    }
-                    case 2 -> {
+                    case 2:
                         return java.util.Date.class;
-                    }
-                    case 3 -> {
+                    case 3:
                         return String.class;
-                    }
-                    default -> {
+                    default:
                         return null;
-                    }
                 }
             }
         };

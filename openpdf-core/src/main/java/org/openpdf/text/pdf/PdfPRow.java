@@ -369,6 +369,7 @@ public class PdfPRow {
                                 - cell.getEffectivePaddingTop();
                     }
                     default -> {
+                        // nothing to do
                     }
                 }
             }
@@ -403,6 +404,7 @@ public class PdfPRow {
                                     - img.getScaledWidth();
                         }
                         default -> {
+                            // nothing to do
                         }
                     }
                     tly = cell.getTop() + yPos - cell.getEffectivePaddingTop();

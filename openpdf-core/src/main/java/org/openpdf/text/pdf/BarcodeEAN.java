@@ -547,7 +547,9 @@ public class BarcodeEAN extends Barcode {
             }
             case SUPP2 -> width = x * (6 + 2 * 7);
             case SUPP5 -> width = x * (4 + 5 * 7 + 4 * 2);
-            default -> throw new RuntimeException(MessageLocalization.getComposedMessage("invalid.code.type"));
+            default -> {
+                throw new RuntimeException(MessageLocalization.getComposedMessage("invalid.code.type"));
+            }
         }
         return new Rectangle(width, height);
     }
@@ -763,7 +765,9 @@ public class BarcodeEAN extends Barcode {
                 bars = getBarsSupplemental5(code);
                 width = 4 + 5 * 7 + 4 * 2;
             }
-            default -> throw new RuntimeException(MessageLocalization.getComposedMessage("invalid.code.type"));
+            default -> {
+                throw new RuntimeException(MessageLocalization.getComposedMessage("invalid.code.type"));
+            }
         }
 
         boolean print = true;

@@ -952,6 +952,7 @@ public class PdfReader implements PdfViewerPreferences, Closeable {
                     }
                 }
                 case "/Crypt" -> {
+                    // nothing to do
                 }
                 case "/BrotliDecode" -> {
                     b = BrotliFilter.decode(b);
