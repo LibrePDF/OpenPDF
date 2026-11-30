@@ -29,7 +29,7 @@ import org.openpdf.text.PageSize;
 import org.openpdf.text.Paragraph;
 import org.openpdf.text.Rectangle;
 import org.openpdf.text.TextElementArray;
-import org.openpdf.text.html.Markup;
+import org.openpdf.text.factories.StyleAttributes;
 import org.openpdf.text.pdf.BaseFont;
 import org.openpdf.text.pdf.PdfContentByte;
 import org.openpdf.text.pdf.PdfPageEventHelper;
@@ -307,8 +307,8 @@ public class Events {
         RomeoJulietMap() throws IOException {
             super(new FileInputStream("tagmapRomeoJuliet.xml"));
             XmlPeer peer = new XmlPeer(ElementTags.CHUNK, "SPEAKER");
-            peer.addValue(Markup.CSS_KEY_FONTSIZE, "10");
-            peer.addValue(Markup.CSS_KEY_FONTWEIGHT, Markup.CSS_VALUE_BOLD);
+            peer.addValue(StyleAttributes.CSS_KEY_FONTSIZE, "10");
+            peer.addValue(StyleAttributes.CSS_KEY_FONTWEIGHT, StyleAttributes.CSS_VALUE_BOLD);
             peer.addValue(ElementTags.GENERICTAG, "");
             put(peer.getAlias(), peer);
         }

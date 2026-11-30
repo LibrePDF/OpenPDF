@@ -72,7 +72,6 @@ import org.openpdf.text.Utilities;
 import org.openpdf.text.alignment.HorizontalAlignment;
 import org.openpdf.text.alignment.VerticalAlignment;
 import org.openpdf.text.error_messages.MessageLocalization;
-import org.openpdf.text.html.Markup;
 import java.awt.Color;
 import java.io.IOException;
 import java.net.MalformedURLException;
@@ -136,7 +135,7 @@ public class ElementFactory {
         if (value != null) {
             chunk.setTextRise(Float.parseFloat(value + "f"));
         }
-        value = attributes.getProperty(Markup.CSS_KEY_VERTICALALIGN);
+        value = attributes.getProperty(StyleAttributes.CSS_KEY_VERTICALALIGN);
         if (value != null && value.endsWith("%")) {
             float p = Float.parseFloat(value.substring(0, value.length() - 1)
                     + "f") / 100f;
@@ -148,7 +147,7 @@ public class ElementFactory {
         }
         value = attributes.getProperty(ElementTags.BACKGROUNDCOLOR);
         if (value != null) {
-            chunk.setBackground(Markup.decodeColor(value));
+            chunk.setBackground(StyleAttributes.decodeColor(value));
         }
         return chunk;
     }
@@ -167,10 +166,10 @@ public class ElementFactory {
         if (value != null) {
             phrase.setLeading(Float.parseFloat(value + "f"));
         }
-        value = attributes.getProperty(Markup.CSS_KEY_LINEHEIGHT);
+        value = attributes.getProperty(StyleAttributes.CSS_KEY_LINEHEIGHT);
         if (value != null) {
-            phrase.setLeading(Markup.parseLength(value,
-                    Markup.DEFAULT_FONT_SIZE));
+            phrase.setLeading(StyleAttributes.parseLength(value,
+                    StyleAttributes.DEFAULT_FONT_SIZE));
         }
         value = attributes.getProperty(ElementTags.ITEXT);
         if (value != null) {
@@ -487,7 +486,7 @@ public class ElementFactory {
             }
             rect.setBorderColor(new Color(red, green, blue));
         } else {
-            rect.setBorderColor(Markup.decodeColor(attributes
+            rect.setBorderColor(StyleAttributes.decodeColor(attributes
                     .getProperty(ElementTags.BORDERCOLOR)));
         }
         r = (String) attributes.remove(ElementTags.BGRED);
@@ -509,7 +508,7 @@ public class ElementFactory {
             }
             rect.setBackgroundColor(new Color(red, green, blue));
         } else if (value != null) {
-            rect.setBackgroundColor(Markup.decodeColor(value));
+            rect.setBackgroundColor(StyleAttributes.decodeColor(value));
         } else {
             value = attributes.getProperty(ElementTags.GRAYFILL);
             if (value != null) {

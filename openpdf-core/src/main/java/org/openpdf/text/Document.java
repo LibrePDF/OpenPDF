@@ -85,7 +85,7 @@ import java.util.Properties;
  * <PRE>// creation of the document with a certain size and certain margins
  * <STRONG>Document document = new Document(PageSize.A4, 50, 50, 50, 50);
  * </STRONG> try {
- * // creation of the different writers HtmlWriter.getInstance(<STRONG>document </STRONG>, System.out);
+ * // creation of the writer
  * PdfWriter.getInstance(<STRONG>document </STRONG>, new FileOutputStream("text.pdf")); // we add some meta information
  * to the document
  * <STRONG>document.addAuthor("Bruno Lowagie"); </STRONG>

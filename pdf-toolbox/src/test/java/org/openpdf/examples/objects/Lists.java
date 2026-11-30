@@ -24,7 +24,6 @@ import org.openpdf.text.FontFactory;
 import org.openpdf.text.List;
 import org.openpdf.text.ListItem;
 import org.openpdf.text.Paragraph;
-import org.openpdf.text.html.HtmlWriter;
 import org.openpdf.text.pdf.PdfWriter;
 
 /**
@@ -49,7 +48,6 @@ public class Lists {
         try {
             // step 2:
             PdfWriter.getInstance(document, new FileOutputStream("lists.pdf"));
-            HtmlWriter.getInstance(document, new FileOutputStream("lists.html"));
 
             // step 3: we open the document
             document.open();

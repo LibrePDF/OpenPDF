@@ -14,7 +14,6 @@ Various.DvdCover: org.openpdf.toolbox.plugins.DvdCover
 Encryption.Encrypt: org.openpdf.toolbox.plugins.Encrypt
 Various.ExtractAttachments: org.openpdf.toolbox.plugins.ExtractAttachments
 Various.Handouts: org.openpdf.toolbox.plugins.Handouts
-Bookmarks.HtmlBookmarks: org.openpdf.toolbox.plugins.HtmlBookmarks
 Properties.ImageXRefViewer: org.openpdf.toolbox.plugins.ImageXRefViewer
 Properties.InspectPDF: org.openpdf.toolbox.plugins.InspectPDF
 Convert2Pdf.KnitTiff: org.openpdf.toolbox.plugins.KnitTiff

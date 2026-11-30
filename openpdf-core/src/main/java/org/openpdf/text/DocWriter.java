@@ -60,8 +60,8 @@ import java.util.Properties;
 /**
  * An abstract <CODE>Writer</CODE> class for documents.
  * <p>
- * <CODE>DocWriter</CODE> is the abstract class of several writers such
- * as <CODE>PdfWriter</CODE> and <CODE>HtmlWriter</CODE>. A <CODE>DocWriter</CODE> can be added as a
+ * <CODE>DocWriter</CODE> is the abstract class of writers such
+ * as <CODE>PdfWriter</CODE>. A <CODE>DocWriter</CODE> can be added as a
  * <CODE>DocListener</CODE> to a certain <CODE>Document</CODE> by getting an instance (see method
  * <CODE>getInstance()</CODE> in the specific writer-classes).
  * Every <CODE>Element</CODE> added to the original <CODE>Document</CODE> will be written to the

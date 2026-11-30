@@ -22,7 +22,6 @@ import java.util.Date;
 import org.openpdf.text.Document;
 import org.openpdf.text.DocumentException;
 import org.openpdf.text.Paragraph;
-import org.openpdf.text.html.HtmlWriter;
 import org.openpdf.text.pdf.PdfWriter;
 
 /**
@@ -51,9 +50,6 @@ public class HelloWorldServlet extends HttpServlet {
             if ("pdf".equals(presentationtype)) {
                 response.setContentType("application/pdf");
                 PdfWriter.getInstance(document, response.getOutputStream());
-            } else if ("html".equals(presentationtype)) {
-                response.setContentType("text/html");
-                HtmlWriter.getInstance(document, response.getOutputStream());
             } else {
                 response.sendRedirect(
                         "https://web.archive.org/web/20071005033458/http://itextdocs.lowagie.com:80/tutorial/general/webapp/index.html#HelloWorld");

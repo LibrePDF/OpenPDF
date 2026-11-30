@@ -24,7 +24,6 @@ import org.openpdf.text.DocumentException;
 import org.openpdf.text.Font;
 import org.openpdf.text.FontFactory;
 import org.openpdf.text.Paragraph;
-import org.openpdf.text.html.HtmlWriter;
 import org.openpdf.text.pdf.PdfWriter;
 
 /**
@@ -49,7 +48,6 @@ public class AHref {
         try {
             // step 2:
             PdfWriter.getInstance(document, new FileOutputStream("AHref.pdf"));
-            HtmlWriter.getInstance(document, new FileOutputStream("AHref.html"));
 
             // step 3: we open the document
             document.open();

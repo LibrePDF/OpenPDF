@@ -49,7 +49,7 @@
 
 package org.openpdf.text;
 
-import org.openpdf.text.html.Markup;
+import org.openpdf.text.factories.StyleAttributes;
 import org.openpdf.text.pdf.BaseFont;
 import java.awt.Color;
 import java.io.File;
@@ -304,13 +304,13 @@ public class FontFactoryImp implements FontProvider {
         float size = Font.UNDEFINED;
         int style = Font.NORMAL;
         Color color = null;
-        String value = attributes.getProperty(Markup.HTML_ATTR_STYLE);
+        String value = attributes.getProperty(StyleAttributes.HTML_ATTR_STYLE);
         if (value != null && value.length() > 0) {
-            Properties styleAttributes = Markup.parseAttributes(value);
+            Properties styleAttributes = StyleAttributes.parseAttributes(value);
             if (styleAttributes.isEmpty()) {
-                attributes.put(Markup.HTML_ATTR_STYLE, value);
+                attributes.put(StyleAttributes.HTML_ATTR_STYLE, value);
             } else {
-                fontname = styleAttributes.getProperty(Markup.CSS_KEY_FONTFAMILY);
+                fontname = styleAttributes.getProperty(StyleAttributes.CSS_KEY_FONTFAMILY);
                 if (fontname != null) {
                     String tmp;
                     while (fontname.indexOf(',') != -1) {
@@ -322,17 +322,17 @@ public class FontFactoryImp implements FontProvider {
                         }
                     }
                 }
-                if ((value = styleAttributes.getProperty(Markup.CSS_KEY_FONTSIZE)) != null) {
-                    size = Markup.parseLength(value);
+                if ((value = styleAttributes.getProperty(StyleAttributes.CSS_KEY_FONTSIZE)) != null) {
+                    size = StyleAttributes.parseLength(value);
                 }
-                if ((value = styleAttributes.getProperty(Markup.CSS_KEY_FONTWEIGHT)) != null) {
+                if ((value = styleAttributes.getProperty(StyleAttributes.CSS_KEY_FONTWEIGHT)) != null) {
                     style |= Font.getStyleValue(value);
                 }
-                if ((value = styleAttributes.getProperty(Markup.CSS_KEY_FONTSTYLE)) != null) {
+                if ((value = styleAttributes.getProperty(StyleAttributes.CSS_KEY_FONTSTYLE)) != null) {
                     style |= Font.getStyleValue(value);
                 }
-                if ((value = styleAttributes.getProperty(Markup.CSS_KEY_COLOR)) != null) {
-                    color = Markup.decodeColor(value);
+                if ((value = styleAttributes.getProperty(StyleAttributes.CSS_KEY_COLOR)) != null) {
+                    color = StyleAttributes.decodeColor(value);
                 }
                 attributes.putAll(styleAttributes);
                 for (Enumeration e = styleAttributes.keys(); e.hasMoreElements(); ) {
@@ -351,9 +351,9 @@ public class FontFactoryImp implements FontProvider {
             fontname = value;
         }
         if ((value = attributes.getProperty(ElementTags.SIZE)) != null) {
-            size = Markup.parseLength(value);
+            size = StyleAttributes.parseLength(value);
         }
-        if ((value = attributes.getProperty(Markup.HTML_ATTR_STYLE)) != null) {
+        if ((value = attributes.getProperty(StyleAttributes.HTML_ATTR_STYLE)) != null) {
             style |= Font.getStyleValue(value);
         }
         if ((value = attributes.getProperty(ElementTags.STYLE)) != null) {
@@ -377,7 +377,7 @@ public class FontFactoryImp implements FontProvider {
             }
             color = new Color(red, green, blue);
         } else if ((value = attributes.getProperty(ElementTags.COLOR)) != null) {
-            color = Markup.decodeColor(value);
+            color = StyleAttributes.decodeColor(value);
         }
         if (fontname == null) {
             return getFont(null, encoding, embedded, size, style, color);
