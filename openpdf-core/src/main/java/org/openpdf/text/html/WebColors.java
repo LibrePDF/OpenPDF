@@ -1,5 +1,5 @@
 /*
- * $Id: Markup.java 3654 2009-01-21 16:11:00Z blowagie $
+ * $Id: WebColors.java 4065 2009-09-16 23:09:11Z psoares33 $
  *
  * Copyright 2001, 2002 by Bruno Lowagie.
  *
@@ -42,140 +42,38 @@
  * FOR A PARTICULAR PURPOSE. See the GNU Library general Public License for more
  * details.
  *
- * Contributions by:
- * Lubos Strapko
- *
  * If you didn't download this code from the following link, you should check if
  * you aren't using an obsolete version:
  * https://github.com/LibrePDF/OpenPDF
  */
 
-package org.openpdf.text.factories;
+package org.openpdf.text.html;
 
+import org.openpdf.text.error_messages.MessageLocalization;
 import java.awt.Color;
 import java.util.HashMap;
 import java.util.Locale;
-import java.util.Map;
-import java.util.NoSuchElementException;
-import java.util.Properties;
-import java.util.Set;
 import java.util.StringTokenizer;
-import org.openpdf.text.error_messages.MessageLocalization;
 
 /**
- * Reads the style attributes that the attribute-based factories of this package and
- * {@link org.openpdf.text.FontFactoryImp} accept: lengths, colours and <CODE>key: value</CODE> lists as they are
- * written in CSS.
+ * This class is a HashMap that contains the names of colors as a key and the corresponding Color as value. (Source:
+ * Wikipedia http://en.wikipedia.org/wiki/Web_colors )
  * <p>
- * This is what is left of <CODE>org.openpdf.text.html.Markup</CODE> and
- * <CODE>org.openpdf.text.html.WebColors</CODE>, which were removed in OpenPDF 4.0.0 with the rest of the HTML
- * classes of that package.
+ * CSS4 Implementation based on: https://developer.mozilla.org/en-US/docs/Web/CSS/color_value
  *
- * @since 4.0.0
+ * @author blowagie
+ *
+ * @deprecated
  */
-public final class StyleAttributes {
+
+@Deprecated(since = "2.1.0")
+public class WebColors extends HashMap<String, int[]> {
 
     /**
-     * This is used for inline css style information
+     * HashMap containing all the names and corresponding color values.
      */
-    public static final String HTML_ATTR_STYLE = "style";
-
-    /**
-     * the CSS tag for text color
-     */
-    public static final String CSS_KEY_COLOR = "color";
-
-    /**
-     * the CSS tag for the font family
-     */
-    public static final String CSS_KEY_FONTFAMILY = "font-family";
-
-    /**
-     * the CSS tag for the font size
-     */
-    public static final String CSS_KEY_FONTSIZE = "font-size";
-
-    /**
-     * the CSS tag for the font style
-     */
-    public static final String CSS_KEY_FONTSTYLE = "font-style";
-
-    /**
-     * the CSS tag for the font weight
-     */
-    public static final String CSS_KEY_FONTWEIGHT = "font-weight";
-
-    /**
-     * the CSS tag for text decorations
-     */
-    public static final String CSS_KEY_LINEHEIGHT = "line-height";
-
-    /**
-     * the CSS tag for text decorations
-     */
-    public static final String CSS_KEY_VERTICALALIGN = "vertical-align";
-
-    /**
-     * a CSS value for text font weight
-     */
-    public static final String CSS_VALUE_BOLD = "bold";
-
-    /**
-     * a CSS value for text font style
-     */
-    public static final String CSS_VALUE_ITALIC = "italic";
-
-    /**
-     * a CSS value for text decoration
-     */
-    public static final String CSS_VALUE_LINETHROUGH = "line-through";
-
-    /**
-     * a CSS value
-     */
-    public static final String CSS_VALUE_NORMAL = "normal";
-
-    /**
-     * a CSS value for text font style
-     */
-    public static final String CSS_VALUE_OBLIQUE = "oblique";
-
-    /**
-     * a CSS value for text decoration
-     */
-    public static final String CSS_VALUE_UNDERLINE = "underline";
-
-    /**
-     * a default value for font-size
-     *
-     * @since 2.1.3
-     */
-    public static final float DEFAULT_FONT_SIZE = 12f;
-
-    /**
-     * The font sizes that CSS has names for, as a factor of the default or of the current font size.
-     */
-    private static final Map<String, Float> FONT_SIZE_SCALES = Map.of(
-            "xx-small", 0.6f,
-            "x-small", 0.75f,
-            "small", 0.89f,
-            "medium", 1.0f,
-            "large", 1.2f,
-            "x-large", 1.5f,
-            "xx-large", 2.0f,
-            "xxx-large", 2.5f,
-            "smaller", 0.89f,
-            "larger", 1.2f);
-
-    /**
-     * The named font sizes that are relative to the current font size.
-     */
-    private static final Set<String> RELATIVE_FONT_SIZES = Set.of("smaller", "larger");
-
-    /**
-     * The names of the colours and their red, green, blue and alpha values.
-     */
-    private static final Map<String, int[]> NAMES = new HashMap<>();
+    public static final WebColors NAMES = new WebColors();
+    private static final long serialVersionUID = 3542523100813372896L;
 
     static {
         NAMES.put("aliceblue", new int[]{0xf0, 0xf8, 0xff, 0xff});
@@ -327,211 +225,6 @@ public final class StyleAttributes {
         NAMES.put("yellowgreen", new int[]{0x9, 0xacd, 0x32, 0xff});
     }
 
-    private StyleAttributes() {
-    }
-
-    /**
-     * Parses a length.
-     *
-     * @param string a length in the form of an optional + or -, followed by a number and a unit.
-     * @return a float
-     */
-
-    public static float parseLength(String string) {
-        int pos = 0;
-        int length = string.length();
-        boolean ok = true;
-        while (ok && pos < length) {
-            switch (string.charAt(pos)) {
-                case '+':
-                case '-':
-                case '0':
-                case '1':
-                case '2':
-                case '3':
-                case '4':
-                case '5':
-                case '6':
-                case '7':
-                case '8':
-                case '9':
-                case '.':
-                    pos++;
-                    break;
-                default:
-                    ok = false;
-            }
-        }
-        if (pos == 0) {
-            return 0f;
-        }
-        if (pos == length) {
-            return Float.parseFloat(string + "f");
-        }
-        float f = Float.parseFloat(string.substring(0, pos) + "f");
-        string = string.substring(pos);
-        // inches
-        if (string.startsWith("in")) {
-            return f * 72f;
-        }
-        // centimeters
-        if (string.startsWith("cm")) {
-            return (f / 2.54f) * 72f;
-        }
-        // millimeters
-        if (string.startsWith("mm")) {
-            return (f / 25.4f) * 72f;
-        }
-        // picas
-        if (string.startsWith("pc")) {
-            return f * 12f;
-        }
-        // default: we assume the length was measured in points
-        return f;
-    }
-
-    /**
-     * New method contributed by: Lubos Strapko
-     *
-     * @param string         a length in the form of an optional + or - followed by a number and a unit
-     * @param actualFontSize font-size
-     * @return a <code>float</code> number
-     * @since 2.1.3
-     */
-    public static float parseLength(String string, float actualFontSize) {
-        if (string == null) {
-            return 0f;
-        }
-        // it can be one of the CSS font size names (e.g. 'x-large')
-        Float scale = FONT_SIZE_SCALES.get(string.toLowerCase(Locale.ROOT));
-        if (scale != null) {
-            boolean relative = RELATIVE_FONT_SIZES.contains(string.toLowerCase(Locale.ROOT));
-            return scale * (relative ? actualFontSize : DEFAULT_FONT_SIZE);
-        }
-
-        int pos = 0;
-        int length = string.length();
-        boolean ok = true;
-        while (ok && pos < length) {
-            switch (string.charAt(pos)) {
-                case '+':
-                case '-':
-                case '0':
-                case '1':
-                case '2':
-                case '3':
-                case '4':
-                case '5':
-                case '6':
-                case '7':
-                case '8':
-                case '9':
-                case '.':
-                    pos++;
-                    break;
-                default:
-                    ok = false;
-            }
-        }
-        if (pos == 0) {
-            return 0f;
-        }
-        if (pos == length) {
-            return Float.parseFloat(string + "f");
-        }
-        float f = Float.parseFloat(string.substring(0, pos) + "f");
-        string = string.substring(pos);
-        // inches
-        if (string.startsWith("in")) {
-            return f * 72f;
-        }
-        // centimeters
-        if (string.startsWith("cm")) {
-            return (f / 2.54f) * 72f;
-        }
-        // millimeters
-        if (string.startsWith("mm")) {
-            return (f / 25.4f) * 72f;
-        }
-        // picas
-        if (string.startsWith("pc")) {
-            return f * 12f;
-        }
-        // 1em is equal to the current font size
-        if (string.startsWith("em")) {
-            return f * actualFontSize;
-        }
-        // one ex is the x-height of a font (x-height is usually about half the
-        // font-size)
-        if (string.startsWith("ex")) {
-            return f * actualFontSize / 2;
-        }
-        // percentage of current font size
-        if (string.endsWith("%")) {
-            return (f / 100) * actualFontSize;
-        }
-        // default: we assume the length was measured in points
-        return f;
-    }
-
-    /**
-     * Reads a colour that is written as in CSS: a name, a hexadecimal value, <CODE>rgb()</CODE> or
-     * <CODE>hsl()</CODE>.
-     *
-     * @param color the colour as text
-     * @return the colour, or <CODE>null</CODE> if the text is <CODE>null</CODE> or not a colour
-     */
-    public static Color decodeColor(String color) {
-        if (color == null) {
-            return null;
-        }
-        String colorName = color.toLowerCase(Locale.ROOT).trim();
-        try {
-            return getRGBColor(colorName);
-        } catch (IllegalArgumentException | NoSuchElementException e) {
-            // not a colour, or a colour function with too few values
-            return null;
-        }
-    }
-
-    /**
-     * This method parses a String with attributes and returns a Properties object.
-     *
-     * @param string a String of this form: 'key1="value1"; key2="value2";... keyN="valueN" '
-     * @return a Properties object
-     */
-    public static Properties parseAttributes(String string) {
-        Properties result = new Properties();
-        if (string == null) {
-            return result;
-        }
-        StringTokenizer keyValuePairs = new StringTokenizer(string, ";");
-        StringTokenizer keyValuePair;
-        String key;
-        String value;
-        while (keyValuePairs.hasMoreTokens()) {
-            keyValuePair = new StringTokenizer(keyValuePairs.nextToken(), ":");
-            if (keyValuePair.hasMoreTokens()) {
-                key = keyValuePair.nextToken().trim();
-            } else {
-                continue;
-            }
-            if (keyValuePair.hasMoreTokens()) {
-                value = keyValuePair.nextToken().trim();
-            } else {
-                continue;
-            }
-            if (value.startsWith("\"")) {
-                value = value.substring(1);
-            }
-            if (value.endsWith("\"")) {
-                value = value.substring(0, value.length() - 1);
-            }
-            result.setProperty(key.toLowerCase(Locale.ROOT), value);
-        }
-        return result;
-    }
-
     /**
      * Gives you a Color based on a name.
      *
@@ -545,7 +238,7 @@ public final class StyleAttributes {
      * @return the corresponding Color object
      * @throws IllegalArgumentException if the String isn't a know representation of a color.
      */
-    private static Color getRGBColor(String name) throws IllegalArgumentException {
+    public static Color getRGBColor(String name) throws IllegalArgumentException {
         if (name == null) {
             throw new IllegalArgumentException("name must not be null");
         }

@@ -49,7 +49,7 @@
 
 package org.openpdf.text;
 
-import org.openpdf.text.factories.StyleAttributes;
+import org.openpdf.text.html.Markup;
 import org.openpdf.text.pdf.BaseFont;
 import java.awt.Color;
 import java.util.Locale;
@@ -351,22 +351,22 @@ public class Font implements Comparable {
      */
     public static int getStyleValue(String style) {
         int s = 0;
-        if (style.contains(StyleAttributes.CSS_VALUE_NORMAL)) {
+        if (style.contains(Markup.CSS_VALUE_NORMAL)) {
             s |= NORMAL;
         }
-        if (style.contains(StyleAttributes.CSS_VALUE_BOLD)) {
+        if (style.contains(Markup.CSS_VALUE_BOLD)) {
             s |= BOLD;
         }
-        if (style.contains(StyleAttributes.CSS_VALUE_ITALIC)) {
+        if (style.contains(Markup.CSS_VALUE_ITALIC)) {
             s |= ITALIC;
         }
-        if (style.contains(StyleAttributes.CSS_VALUE_OBLIQUE)) {
+        if (style.contains(Markup.CSS_VALUE_OBLIQUE)) {
             s |= ITALIC;
         }
-        if (style.contains(StyleAttributes.CSS_VALUE_UNDERLINE)) {
+        if (style.contains(Markup.CSS_VALUE_UNDERLINE)) {
             s |= UNDERLINE;
         }
-        if (style.contains(StyleAttributes.CSS_VALUE_LINETHROUGH)) {
+        if (style.contains(Markup.CSS_VALUE_LINETHROUGH)) {
             s |= STRIKETHRU;
         }
         return s;

@@ -50,7 +50,7 @@ package org.openpdf.text;
 import java.awt.Color;
 
 /**
- * Looks up fonts by name. It is implemented by FontFactoryImp.
+ * These two methods are used by FactoryProperties (for HTMLWorker). It's implemented by FontFactoryImp.
  *
  * @since iText 5.0
  */

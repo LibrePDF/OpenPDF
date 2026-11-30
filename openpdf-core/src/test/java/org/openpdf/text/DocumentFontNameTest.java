@@ -6,22 +6,26 @@ import com.sun.net.httpserver.HttpServer;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.StringReader;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.openpdf.text.html.simpleparser.HTMLWorker;
 import org.openpdf.text.pdf.BaseFont;
 import org.openpdf.text.pdf.PdfWriter;
 import org.openpdf.text.pdf.codec.wmf.MetaDo;
 
 /**
- * Font names that come from a document (the face name of a font in a WMF image) must only be looked up as font
- * names. They must never be opened as a file or as a URL.
+ * Font names that come from a document (the face name of a font in a WMF image, the face of a font in HTML) must
+ * only be looked up as font names. They must never be opened as a file or as a URL.
  */
 class DocumentFontNameTest {
 
@@ -63,6 +67,31 @@ class DocumentFontNameTest {
 
         assertThat(out.size()).isPositive();
         assertThat(requests).hasValue(0);
+    }
+
+    @Test
+    void htmlFontFaceIsNotOpenedAsUrl() throws Exception {
+        List<Font> fonts = parseHtmlFonts("<p><font face=\"" + fontUrl() + "\">text</font></p>");
+
+        assertThat(fonts).isNotEmpty().allSatisfy(font -> assertThat(font.getBaseFont()).isNull());
+        assertThat(requests).hasValue(0);
+    }
+
+    @Test
+    void htmlFontFamilyIsNotOpenedAsUrl() throws Exception {
+        List<Font> fonts = parseHtmlFonts("<p><span style=\"font-family: " + fontUrl() + "\">text</span></p>");
+
+        assertThat(fonts).isNotEmpty().allSatisfy(font -> assertThat(font.getBaseFont()).isNull());
+        assertThat(requests).hasValue(0);
+    }
+
+    @Test
+    void htmlFontFaceIsNotOpenedAsFile() throws Exception {
+        String path = copyFont("face.ttf").toString();
+
+        List<Font> fonts = parseHtmlFonts("<p><font face=\"" + path + "\">text</font></p>");
+
+        assertThat(fonts).isNotEmpty().allSatisfy(font -> assertThat(font.getBaseFont()).isNull());
     }
 
     @Test
@@ -118,6 +147,16 @@ class DocumentFontNameTest {
             Files.copy(in, target);
         }
         return target;
+    }
+
+    private static List<Font> parseHtmlFonts(String html) throws IOException {
+        List<Font> fonts = new ArrayList<>();
+        for (Element element : HTMLWorker.parseToList(new StringReader(html), null)) {
+            for (Element chunk : element.getChunks()) {
+                fonts.add(((Chunk) chunk).getFont());
+            }
+        }
+        return fonts;
     }
 
     /**
