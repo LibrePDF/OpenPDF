@@ -75,7 +75,7 @@ final class ShadingPaints {
     static Paint paintFor(PdfDictionary shading) {
         try {
             return create(shading);
-        } catch (RuntimeException e) {
+        } catch (RuntimeException _) {
             // values that Java2D does not accept, such as coordinates that are not numbers
             return null;
         }
@@ -108,17 +108,11 @@ final class ShadingPaints {
             float t = t0 + (t1 - t0) * k / STEPS;
             samples[k] = colorOf(colorSpace, function.evaluate(t), 0);
         }
-        switch (type.intValue()) {
-            case 2 -> {
-                return coords.size() < 4 ? null : axial(coords, samples, extendStart, extendEnd);
-            }
-            case 3 -> {
-                return coords.size() < 6 ? null : radial(coords, samples, extendStart, extendEnd);
-            }
-            default -> {
-                return null;
-            }
-        }
+        return switch (type.intValue()) {
+            case 2 -> coords.size() < 4 ? null : axial(coords, samples, extendStart, extendEnd);
+            case 3 -> coords.size() < 6 ? null : radial(coords, samples, extendStart, extendEnd);
+            default -> null;
+        };
     }
 
     private static Paint axial(PdfArray coords, Color[] samples, boolean extendStart, boolean extendEnd) {
@@ -273,20 +267,12 @@ final class ShadingPaints {
     }
 
     private static Color byCount(float[] components) {
-        switch (components.length) {
-            case 1 -> {
-                return OpenPdfCorePageRenderer.gray(components[0]);
-            }
-            case 3 -> {
-                return OpenPdfCorePageRenderer.rgb(components[0], components[1], components[2]);
-            }
-            case 4 -> {
-                return OpenPdfCorePageRenderer.cmyk(components[0], components[1], components[2], components[3]);
-            }
-            default -> {
-                return Color.BLACK;
-            }
-        }
+        return switch (components.length) {
+            case 1 -> OpenPdfCorePageRenderer.gray(components[0]);
+            case 3 -> OpenPdfCorePageRenderer.rgb(components[0], components[1], components[2]);
+            case 4 -> OpenPdfCorePageRenderer.cmyk(components[0], components[1], components[2], components[3]);
+            default -> Color.BLACK;
+        };
     }
 
     /**

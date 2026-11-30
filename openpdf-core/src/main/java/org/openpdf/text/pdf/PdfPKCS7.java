@@ -334,17 +334,16 @@ public class PdfPKCS7 {
                 // Basic checks to make sure it's a PKCS#7 SignedData Object
                 //
                 pkcs = din.readObject();
-            } catch (IOException e) {
+            } catch (IOException _) {
                 throw new IllegalArgumentException(
                         MessageLocalization
                                 .getComposedMessage("can.t.decode.pkcs7signeddata.object"));
             }
-            if (!(pkcs instanceof ASN1Sequence)) {
+            if (!(pkcs instanceof ASN1Sequence signedData)) {
                 throw new IllegalArgumentException(
                         MessageLocalization
                                 .getComposedMessage("not.a.valid.pkcs.7.object.not.a.sequence"));
             }
-            ASN1Sequence signedData = (ASN1Sequence) pkcs;
             ASN1ObjectIdentifier objId = (ASN1ObjectIdentifier) signedData
                     .getObjectAt(0);
             if (!objId.getId().equals(ID_PKCS7_SIGNED_DATA)) {
@@ -756,7 +755,7 @@ public class PdfPKCS7 {
                 return new Object[]{cert, CANNOT_BE_VERIFIED};
             }
             return verifyCertificationPath(cert, certs, anchors, crls, calendar);
-        } catch (CertPathBuilderException e) {
+        } catch (CertPathBuilderException _) {
             return new Object[]{cert, CANNOT_BE_VERIFIED};
         } catch (GeneralSecurityException e) {
             return new Object[]{cert, CANNOT_BE_VERIFIED + ": " + e.getMessage()};

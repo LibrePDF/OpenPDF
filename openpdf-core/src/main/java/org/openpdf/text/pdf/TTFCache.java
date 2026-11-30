@@ -37,7 +37,7 @@ public class TTFCache {
 
         try {
             return app.loadTTF(fileName, null, true, true);
-        } catch (IOException e) {
+        } catch (IOException _) {
             TTFFile ttfFile = new TTFFile(true, true);
             InputStream stream = BaseFont.getResourceStream(fileName, null);
             try {

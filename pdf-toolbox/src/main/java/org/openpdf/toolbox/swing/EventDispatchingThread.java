@@ -113,7 +113,7 @@ public abstract class EventDispatchingThread {
             }
             try {
                 t.join();
-            } catch (InterruptedException e) {
+            } catch (InterruptedException _) {
                 Thread.currentThread().interrupt(); // propagate
                 return null;
             }

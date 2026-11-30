@@ -264,17 +264,11 @@ public class PdfLine {
 
     float indentLeft() {
         if (isRTL) {
-            switch (alignment) {
-                case Element.ALIGN_LEFT -> {
-                    return left + width;
-                }
-                case Element.ALIGN_CENTER -> {
-                    return left + (width / 2f);
-                }
-                default -> {
-                    return left;
-                }
-            }
+            return switch (alignment) {
+                case Element.ALIGN_LEFT -> left + width;
+                case Element.ALIGN_CENTER -> left + (width / 2f);
+                default -> left;
+            };
         } else if (this.getSeparatorCount() == 0) {
             switch (alignment) {
                 case Element.ALIGN_RIGHT -> {

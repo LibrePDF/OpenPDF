@@ -165,7 +165,7 @@ public class GeneralUtil {
 
         try {
             return Integer.parseInt(buffer.toString());
-        } catch (NumberFormatException ignored) {
+        } catch (NumberFormatException _) {
             // The only way we get here now is if s > Integer.MAX_VALUE
             return Integer.MAX_VALUE;
         }

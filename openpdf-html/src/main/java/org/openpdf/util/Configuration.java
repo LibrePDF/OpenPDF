@@ -458,7 +458,7 @@ public class Configuration {
 
         try {
             return parseByte(val);
-        } catch (NumberFormatException ignore) {
+        } catch (NumberFormatException _) {
             XRLog.exception("Property '" + key + "' was requested as a byte, but " +
                     "value of '" + val + "' is not a byte. Check configuration.");
             return defaultVal;
@@ -483,7 +483,7 @@ public class Configuration {
 
         try {
             return Short.parseShort(val);
-        } catch (NumberFormatException ignore) {
+        } catch (NumberFormatException _) {
             XRLog.exception("Property '" + key + "' was requested as a short, but " +
                     "value of '" + val + "' is not a short. Check configuration.");
             return defaultVal;
@@ -508,7 +508,7 @@ public class Configuration {
 
         try {
             return parseInt(val);
-        } catch (NumberFormatException ignore) {
+        } catch (NumberFormatException _) {
             XRLog.exception("Property '" + key + "' was requested as an integer, but " +
                     "value of '" + val + "' is not an integer. Check configuration.");
             return defaultVal;
@@ -558,7 +558,7 @@ public class Configuration {
 
         try {
             return parseLong(val);
-        } catch (NumberFormatException ignore) {
+        } catch (NumberFormatException _) {
             XRLog.exception("Property '" + key + "' was requested as a long, but " +
                     "value of '" + val + "' is not a long. Check configuration.");
             return defaultVal;
@@ -583,7 +583,7 @@ public class Configuration {
 
         try {
             return parseFloat(val);
-        } catch (NumberFormatException ignore) {
+        } catch (NumberFormatException _) {
             XRLog.exception("Property '" + key + "' was requested as a float, but " +
                     "value of '" + val + "' is not a float. Check configuration.");
             return defaultVal;
@@ -608,7 +608,7 @@ public class Configuration {
 
         try {
             return parseDouble(val);
-        } catch (NumberFormatException ignore) {
+        } catch (NumberFormatException _) {
             XRLog.exception("Property '" + key + "' was requested as a double, but " +
                     "value of '" + val + "' is not a double. Check configuration.");
             return defaultVal;
@@ -718,7 +718,7 @@ public class Configuration {
         try {
             className = val.substring(0, idx);
             constant = val.substring(idx + 1);
-        } catch (IndexOutOfBoundsException ignore) {
+        } catch (IndexOutOfBoundsException _) {
             conf.warning("Property key " + key + " for object value constant is not properly formatted; " +
                     "should be FQN<dot>constant, is " + val);
             return defaultValue;

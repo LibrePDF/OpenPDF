@@ -100,17 +100,11 @@ public class XRefTable extends JTable implements JTableAutoModelInterface, Obser
      * @see javax.swing.JTable#getValueAt(int, int)
      */
     public Object getValueAt(int rowIndex, int columnIndex) {
-        switch (columnIndex) {
-            case 0 -> {
-                return getObjectReferenceByRow(rowIndex);
-            }
-            case 1 -> {
-                return getObjectDescriptionByRow(rowIndex);
-            }
-            default -> {
-                return null;
-            }
-        }
+        return switch (columnIndex) {
+            case 0 -> getObjectReferenceByRow(rowIndex);
+            case 1 -> getObjectDescriptionByRow(rowIndex);
+            default -> null;
+        };
     }
 
     /**
@@ -141,17 +135,11 @@ public class XRefTable extends JTable implements JTableAutoModelInterface, Obser
      * @see javax.swing.JTable#getColumnName(int)
      */
     public String getColumnName(int columnIndex) {
-        switch (columnIndex) {
-            case 0 -> {
-                return "Number";
-            }
-            case 1 -> {
-                return "Object";
-            }
-            default -> {
-                return null;
-            }
-        }
+        return switch (columnIndex) {
+            case 0 -> "Number";
+            case 1 -> "Object";
+            default -> null;
+        };
     }
 
     /**

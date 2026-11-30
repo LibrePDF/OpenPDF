@@ -410,7 +410,7 @@ public class Font implements Comparable {
                 return 0;
             }
             return 4;
-        } catch (ClassCastException cce) {
+        } catch (ClassCastException _) {
             return -3;
         }
     }

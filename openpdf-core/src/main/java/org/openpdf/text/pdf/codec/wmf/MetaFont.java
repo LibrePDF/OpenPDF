@@ -125,7 +125,7 @@ public class MetaFont extends MetaObject {
         }
         try {
             faceName = new String(name, 0, k, "Cp1252");
-        } catch (UnsupportedEncodingException e) {
+        } catch (UnsupportedEncodingException _) {
             faceName = new String(name, 0, k);
         }
         faceName = faceName.toLowerCase(Locale.ROOT);
@@ -164,10 +164,10 @@ public class MetaFont extends MetaObject {
                 case FF_ROMAN -> fontName = fontNames[MARKER_TIMES + italic + bold];
                 case FF_SWISS, FF_SCRIPT, FF_DECORATIVE -> fontName = fontNames[MARKER_HELVETICA + italic + bold];
                 default -> {
-                    switch (pitch) {
-                        case FIXED_PITCH -> fontName = fontNames[MARKER_COURIER + italic + bold];
-                        default -> fontName = fontNames[MARKER_HELVETICA + italic + bold];
-                    }
+                    fontName = switch (pitch) {
+                        case FIXED_PITCH -> fontNames[MARKER_COURIER + italic + bold];
+                        default -> fontNames[MARKER_HELVETICA + italic + bold];
+                    };
                 }
             }
         }

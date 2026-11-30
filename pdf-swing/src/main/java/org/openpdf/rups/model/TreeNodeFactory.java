@@ -151,7 +151,7 @@ public class TreeNodeFactory {
     private void addNodes(PdfObjectTreeNode parent, PdfObjectTreeNode child) {
         try {
             parent.add(child);
-        } catch (IllegalArgumentException iae) {
+        } catch (IllegalArgumentException _) {
             parent.setRecursive(true);
         }
     }

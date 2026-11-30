@@ -260,7 +260,7 @@ public class CSSParser {
                         // first see if we can set URI via URL
                         try {
                             uri = new URL(new URL(stylesheet.getURI()), getTokenValue(t)).toString();
-                        } catch (MalformedURLException mue) {
+                        } catch (MalformedURLException _) {
                             // not a valid URL, may be a custom protocol which the user expects to handle
                             // in the user agent
                             //
@@ -1917,7 +1917,7 @@ public class CSSParser {
     private boolean isRelativeURI(String uri) {
         try {
             return !uri.isEmpty() && (uri.charAt(0) != '/' && ! new URI(uri).isAbsolute());
-        } catch (URISyntaxException ignore) {
+        } catch (URISyntaxException _) {
             return false;
         }
     }
@@ -1925,7 +1925,7 @@ public class CSSParser {
     private boolean isServerRelativeURI(String uri) {
         try {
             return !uri.isEmpty() && uri.charAt(0) == '/' && !new URI(uri).isAbsolute();
-        } catch (URISyntaxException ignore) {
+        } catch (URISyntaxException _) {
             return false;
         }
     }

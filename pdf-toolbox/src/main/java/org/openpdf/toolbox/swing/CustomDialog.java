@@ -85,7 +85,7 @@ public class CustomDialog {
                 super.insertString(offset, str, a);
                 try {
                     Float.parseFloat(super.getText(0, this.getLength()));
-                } catch (Exception ex) {
+                } catch (Exception _) {
                     super.remove(offset, 1);
                     Toolkit.getDefaultToolkit().beep();
                     return;
@@ -104,7 +104,7 @@ public class CustomDialog {
                 super.insertString(offset, str, a);
                 try {
                     Integer.parseInt(super.getText(0, this.getLength()));
-                } catch (Exception ex) {
+                } catch (Exception _) {
                     super.remove(offset, 1);
                     Toolkit.getDefaultToolkit().beep();
                     return;

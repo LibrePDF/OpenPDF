@@ -117,7 +117,7 @@ public class FactoryProperties {
             v = tokenizer.nextToken();
             float v2 = Float.parseFloat(v);
             paragraph.setLeading(v1, v2);
-        } catch (Exception e) {
+        } catch (Exception _) {
             paragraph.setLeading(0, 1.5f);
         }
     }

@@ -774,22 +774,22 @@ public class BarcodePDF417 {
             int[] cluster = CLUSTERS[rowMod];
             outStartPattern();
             int edge = 0;
-            switch (rowMod) {
-                case 0 -> edge = 30 * (row / 3) + ((codeRows - 1) / 3);
-                case 1 -> edge = 30 * (row / 3) + errorLevel * 3 + ((codeRows - 1) % 3);
-                default -> edge = 30 * (row / 3) + codeColumns - 1;
-            }
+            edge = switch (rowMod) {
+                case 0 -> 30 * (row / 3) + ((codeRows - 1) / 3);
+                case 1 -> 30 * (row / 3) + errorLevel * 3 + ((codeRows - 1) % 3);
+                default -> 30 * (row / 3) + codeColumns - 1;
+            };
             outCodeword(cluster[edge]);
 
             for (int column = 0; column < codeColumns; ++column) {
                 outCodeword(cluster[codewords[codePtr++]]);
             }
 
-            switch (rowMod) {
-                case 0 -> edge = 30 * (row / 3) + codeColumns - 1;
-                case 1 -> edge = 30 * (row / 3) + ((codeRows - 1) / 3);
-                default -> edge = 30 * (row / 3) + errorLevel * 3 + ((codeRows - 1) % 3);
-            }
+            edge = switch (rowMod) {
+                case 0 -> 30 * (row / 3) + codeColumns - 1;
+                case 1 -> 30 * (row / 3) + ((codeRows - 1) / 3);
+                default -> 30 * (row / 3) + errorLevel * 3 + ((codeRows - 1) % 3);
+            };
             outCodeword(cluster[edge]);
             outStopPattern();
         }

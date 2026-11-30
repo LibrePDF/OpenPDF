@@ -49,7 +49,7 @@ public class IconFetcher {
             try {
                 icon = new ImageIcon(IconFetcher.class.getResource(filename));
                 cache.put(filename, icon);
-            } catch (Exception e) {
+            } catch (Exception _) {
                 System.err.println("Can't find file: " + filename);
                 return null;
             }

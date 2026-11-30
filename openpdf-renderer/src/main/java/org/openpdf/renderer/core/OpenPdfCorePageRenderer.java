@@ -587,20 +587,12 @@ final class OpenPdfCorePageRenderer {
         if (!holdsRaster(decoded, width, height, components)) {
             return null;
         }
-        switch (components) {
-            case 1 -> {
-                return buildGrayImage(decoded, width, height);
-            }
-            case 3 -> {
-                return buildRgbImage(decoded, width, height);
-            }
-            case 4 -> {
-                return buildCmykImage(decoded, width, height);
-            }
-            default -> {
-                return null;
-            }
-        }
+        return switch (components) {
+            case 1 -> buildGrayImage(decoded, width, height);
+            case 3 -> buildRgbImage(decoded, width, height);
+            case 4 -> buildCmykImage(decoded, width, height);
+            default -> null;
+        };
     }
 
     /**
@@ -660,7 +652,7 @@ final class OpenPdfCorePageRenderer {
         private static int parseIntSafe(String s) {
             try {
                 return Integer.parseInt(s);
-            } catch (NumberFormatException e) {
+            } catch (NumberFormatException _) {
                 return 0;
             }
         }
@@ -671,20 +663,12 @@ final class OpenPdfCorePageRenderer {
 
         private static int componentsForAbbreviatedColorSpace(String value) {
             String name = stripLeadingSlash(value);
-            switch (name) {
-                case "G", "DeviceGray", "CalGray" -> {
-                    return 1;
-                }
-                case "RGB", "DeviceRGB", "CalRGB" -> {
-                    return 3;
-                }
-                case "CMYK", "DeviceCMYK" -> {
-                    return 4;
-                }
-                default -> {
-                    return 0;
-                }
-            }
+            return switch (name) {
+                case "G", "DeviceGray", "CalGray" -> 1;
+                case "RGB", "DeviceRGB", "CalRGB" -> 3;
+                case "CMYK", "DeviceCMYK" -> 4;
+                default -> 0;
+            };
         }
     }
 
@@ -1204,7 +1188,7 @@ final class OpenPdfCorePageRenderer {
             }
             g2.setPaint(pattern.paint());
             g2.fill(inPatternSpace);
-        } catch (NoninvertibleTransformException e) {
+        } catch (NoninvertibleTransformException _) {
             LOG.log(Level.FINE, "Skipping a pattern whose matrix cannot be inverted");
         } finally {
             g2.setComposite(savedComposite);
@@ -2013,20 +1997,12 @@ final class OpenPdfCorePageRenderer {
 
     private static BufferedImage buildImageForBaseComponents(byte[] data, int width, int height,
             int baseComponents) {
-        switch (baseComponents) {
-            case 1 -> {
-                return buildGrayImage(data, width, height);
-            }
-            case 3 -> {
-                return buildRgbImage(data, width, height);
-            }
-            case 4 -> {
-                return buildCmykImage(data, width, height);
-            }
-            default -> {
-                return null;
-            }
-        }
+        return switch (baseComponents) {
+            case 1 -> buildGrayImage(data, width, height);
+            case 3 -> buildRgbImage(data, width, height);
+            case 4 -> buildCmykImage(data, width, height);
+            default -> null;
+        };
     }
 
     /**
@@ -2142,20 +2118,12 @@ final class OpenPdfCorePageRenderer {
             if (!holdsRaster(decoded, width, height, components)) {
                 return null;
             }
-            switch (components) {
-                case 1 -> {
-                    return buildGrayImage(decoded, width, height);
-                }
-                case 3 -> {
-                    return buildRgbImage(decoded, width, height);
-                }
-                case 4 -> {
-                    return buildCmykImage(decoded, width, height);
-                }
-                default -> {
-                    return null;
-                }
-            }
+            return switch (components) {
+                case 1 -> buildGrayImage(decoded, width, height);
+                case 3 -> buildRgbImage(decoded, width, height);
+                case 4 -> buildCmykImage(decoded, width, height);
+                default -> null;
+            };
         } catch (IOException | RuntimeException e) {
             LOG.log(Level.FINE, "Skipping raw image XObject due to: {0}", e);
             return null;
@@ -2693,7 +2661,7 @@ final class OpenPdfCorePageRenderer {
             page.fonts.put(indirect.getNumber(), font);
             fontCache.put(name, font);
             return font;
-        } catch (RuntimeException ignored) {
+        } catch (RuntimeException _) {
             page.fonts.put(indirect.getNumber(), null);
             return null;
         }
@@ -2812,20 +2780,12 @@ final class OpenPdfCorePageRenderer {
     }
 
     private static ColorSpaceKind kindForComponentCount(int n) {
-        switch (n) {
-            case 1 -> {
-                return ColorSpaceKind.GRAY;
-            }
-            case 3 -> {
-                return ColorSpaceKind.RGB;
-            }
-            case 4 -> {
-                return ColorSpaceKind.CMYK;
-            }
-            default -> {
-                return ColorSpaceKind.UNKNOWN;
-            }
-        }
+        return switch (n) {
+            case 1 -> ColorSpaceKind.GRAY;
+            case 3 -> ColorSpaceKind.RGB;
+            case 4 -> ColorSpaceKind.CMYK;
+            default -> ColorSpaceKind.UNKNOWN;
+        };
     }
 
     /**

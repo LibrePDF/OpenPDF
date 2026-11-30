@@ -335,7 +335,7 @@ class PdfStamperImp extends PdfWriter {
                 }
                 xmpr.replace("http://ns.adobe.com/xap/1.0/", "MetadataDate", date.getW3CDate());
                 xmp = new PdfStream(xmpr.serializeDoc());
-            } catch (SAXException | IOException e) {
+            } catch (SAXException | IOException _) {
                 xmp = new PdfStream(altMetadata);
             }
             xmp.put(PdfName.TYPE, PdfName.METADATA);
@@ -1223,11 +1223,10 @@ class PdfStamperImp extends PdfWriter {
                 }
 
                 //Lonzak Fix: java.lang.ClassCastException: org.openpdf.text.pdf.PdfNull cannot be cast to org.openpdf.text.pdf.PdfDictionary
-                if (!(annoto instanceof PdfDictionary)) {
+                if (!(annoto instanceof PdfDictionary annDic)) {
                     continue;
                 }
 
-                PdfDictionary annDic = (PdfDictionary) annoto;
                 if (!annDic.get(PdfName.SUBTYPE).equals(PdfName.FREETEXT)) {
                     continue;
                 }

@@ -121,7 +121,7 @@ public class Handouts extends AbstractTool {
             int pages;
             try {
                 pages = Integer.parseInt((String) getValue("pages"));
-            } catch (Exception e) {
+            } catch (Exception _) {
                 pages = 4;
             }
 

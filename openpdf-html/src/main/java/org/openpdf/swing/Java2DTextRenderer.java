@@ -62,7 +62,7 @@ public class Java2DTextRenderer implements TextRenderer {
                 // see: http://java.sun.com/javase/6/docs/api/java/awt/doc-files/DesktopProperties.html
                 Map<RenderingHints.Key, Object> map = getFontDesktopHints();
                 antiAliasRenderingHint = map.get(RenderingHints.KEY_TEXT_ANTIALIASING);
-            } catch (Exception e) {
+            } catch (Exception _) {
                 // conceivably could get an exception in a webstart environment? not sure
                 antiAliasRenderingHint = RenderingHints.VALUE_TEXT_ANTIALIAS_ON;
             }

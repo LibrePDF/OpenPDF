@@ -79,7 +79,7 @@ public class TagMap extends HashMap<String, XmlPeer> {
     public TagMap(String tagfile) {
         try {
             init(TagMap.class.getClassLoader().getResourceAsStream(tagfile));
-        } catch (Exception e) {
+        } catch (Exception _) {
             try {
                 init(new FileInputStream(tagfile));
             } catch (FileNotFoundException fnfe) {

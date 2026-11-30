@@ -236,7 +236,7 @@ public class LZWDecoder {
             nextBits -= bitsToGet;
 
             return code;
-        } catch (ArrayIndexOutOfBoundsException e) {
+        } catch (ArrayIndexOutOfBoundsException _) {
             // Strip not terminated as expected: return EndOfInformation code.
             return 257;
         }

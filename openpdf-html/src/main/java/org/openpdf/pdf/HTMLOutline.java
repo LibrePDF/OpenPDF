@@ -157,7 +157,7 @@ class HTMLOutline {
                 if (level < 1) {
                     continue; // Illegal value
                 }
-            } catch (NumberFormatException ignore) {
+            } catch (NumberFormatException _) {
                 continue; // Invalid value
             }
 

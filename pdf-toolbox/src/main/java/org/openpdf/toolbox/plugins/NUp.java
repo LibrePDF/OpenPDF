@@ -122,7 +122,7 @@ public class NUp extends AbstractTool {
             int pow2;
             try {
                 pow2 = Integer.parseInt((String) getValue("pow2"));
-            } catch (Exception e) {
+            } catch (Exception _) {
                 pow2 = 1;
             }
             // we create a reader for a certain document

@@ -133,7 +133,7 @@ public final class SharedContext {
         this.textRenderer = new Java2DTextRenderer();
         try {
             setDPI(Toolkit.getDefaultToolkit().getScreenResolution());
-        } catch (HeadlessException e) {
+        } catch (HeadlessException _) {
             setDPI(DEFAULT_DPI);
         }
     }

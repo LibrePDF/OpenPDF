@@ -724,7 +724,7 @@ public class PdfDocument extends Document {
                             addPTable(ptable);
                             pageEmpty = false;
                             break;
-                        } catch (BadElementException bee) {
+                        } catch (BadElementException _) {
                             // constructing the PdfTable
                             // Before the table, add a blank line using offset or default leading
                             float offset = ((Table) element).getOffset();

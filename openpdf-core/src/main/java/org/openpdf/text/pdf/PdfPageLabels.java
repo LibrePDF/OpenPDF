@@ -186,13 +186,13 @@ public class PdfPageLabels {
             }
             if (d.contains(PdfName.S)) {
                 char type = d.get(PdfName.S).toString().charAt(1);
-                switch (type) {
-                    case 'R' -> numberStyle = PdfPageLabels.UPPERCASE_ROMAN_NUMERALS;
-                    case 'r' -> numberStyle = PdfPageLabels.LOWERCASE_ROMAN_NUMERALS;
-                    case 'A' -> numberStyle = PdfPageLabels.UPPERCASE_LETTERS;
-                    case 'a' -> numberStyle = PdfPageLabels.LOWERCASE_LETTERS;
-                    default -> numberStyle = PdfPageLabels.DECIMAL_ARABIC_NUMERALS;
-                }
+                numberStyle = switch (type) {
+                    case 'R' -> PdfPageLabels.UPPERCASE_ROMAN_NUMERALS;
+                    case 'r' -> PdfPageLabels.LOWERCASE_ROMAN_NUMERALS;
+                    case 'A' -> PdfPageLabels.UPPERCASE_LETTERS;
+                    case 'a' -> PdfPageLabels.LOWERCASE_LETTERS;
+                    default -> PdfPageLabels.DECIMAL_ARABIC_NUMERALS;
+                };
             } else {
                 numberStyle = PdfPageLabels.EMPTY;
             }

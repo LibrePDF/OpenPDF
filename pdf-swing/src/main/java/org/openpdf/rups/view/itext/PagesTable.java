@@ -147,17 +147,11 @@ public class PagesTable extends JTable implements JTableAutoModelInterface, Obse
      * @see javax.swing.JTable#getColumnName(int)
      */
     public String getColumnName(int columnIndex) {
-        switch (columnIndex) {
-            case 0 -> {
-                return "Object";
-            }
-            case 1 -> {
-                return "Page";
-            }
-            default -> {
-                return null;
-            }
-        }
+        return switch (columnIndex) {
+            case 0 -> "Object";
+            case 1 -> "Page";
+            default -> null;
+        };
     }
 
     /**

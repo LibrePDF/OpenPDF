@@ -1131,7 +1131,7 @@ public class PdfGraphics2D extends Graphics2D {
     public Shape getClip() {
         try {
             return transform.createInverse().createTransformedShape(clip);
-        } catch (NoninvertibleTransformException e) {
+        } catch (NoninvertibleTransformException _) {
             return null;
         }
     }
@@ -1574,7 +1574,7 @@ public class PdfGraphics2D extends Graphics2D {
                 PdfAction action = new PdfAction(url.toString());
                 cb.setAction(action, (float) mx[4], (float) mx[5], (float) (mx[0] + mx[4]), (float) (mx[3] + mx[5]));
             }
-        } catch (Exception ex) {
+        } catch (Exception _) {
             throw new IllegalArgumentException();
         }
         if (currentFillGState != 255 && currentFillGState != -1) {
@@ -1669,7 +1669,7 @@ public class PdfGraphics2D extends Graphics2D {
                 } else {
                     cb.setPatternStroke(pattern);
                 }
-            } catch (Exception ex) {
+            } catch (Exception _) {
                 if (fill) {
                     cb.setColorFill(Color.gray);
                 } else {
@@ -1719,7 +1719,7 @@ public class PdfGraphics2D extends Graphics2D {
                 } else {
                     cb.setPatternStroke(pattern);
                 }
-            } catch (Exception ex) {
+            } catch (Exception _) {
                 if (fill) {
                     cb.setColorFill(Color.gray);
                 } else {
@@ -1736,7 +1736,7 @@ public class PdfGraphics2D extends Graphics2D {
         mediaTracker.addImage(image, 0);
         try {
             mediaTracker.waitForID(0);
-        } catch (InterruptedException e) {
+        } catch (InterruptedException _) {
             // keep the interrupted status for the caller
             Thread.currentThread().interrupt();
         }
@@ -1876,7 +1876,7 @@ public class PdfGraphics2D extends Graphics2D {
         private static Class<?> getClassForName(String className) {
             try {
                 return Class.forName(className);
-            } catch (Exception e) {
+            } catch (Exception _) {
                 return null;
             }
         }
@@ -1895,7 +1895,7 @@ public class PdfGraphics2D extends Graphics2D {
             try {
                 Method method = clazz.getDeclaredMethod(methodName, parameterTypes);
                 return method.trySetAccessible() ? method : null;
-            } catch (Exception e) {
+            } catch (Exception _) {
                 return null;
             }
         }
@@ -1924,7 +1924,7 @@ public class PdfGraphics2D extends Graphics2D {
                     fontFamilyComposite.put(fontFamily, composite);
                 }
                 return composite;
-            } catch (Exception e) {
+            } catch (Exception _) {
                 return false;
             }
         }
@@ -1968,7 +1968,7 @@ public class PdfGraphics2D extends Graphics2D {
                     width += defaultDrawingFunction.drawString(strPart, baseFont, x + width, y);
                 }
                 return width;
-            } catch (Exception e) {
+            } catch (Exception _) {
                 BaseFont baseFont = fontConverter.apply(compositeFont);
                 return defaultDrawingFunction.drawString(s, baseFont, x, y);
             }

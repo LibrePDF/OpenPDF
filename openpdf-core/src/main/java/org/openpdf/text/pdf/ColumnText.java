@@ -623,7 +623,7 @@ public class ColumnText {
         if (element instanceof SimpleTable) {
             try {
                 element = ((SimpleTable) element).createPdfPTable();
-            } catch (DocumentException e) {
+            } catch (DocumentException _) {
                 throw new IllegalArgumentException(MessageLocalization.getComposedMessage("element.not.allowed"));
             }
         } else if (element.type() != Element.PARAGRAPH && element.type() != Element.LIST

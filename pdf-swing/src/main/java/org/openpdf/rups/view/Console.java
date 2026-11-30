@@ -126,7 +126,7 @@ public class Console implements Observer {
         if (console == null) {
             try {
                 console = new Console();
-            } catch (IOException e) {
+            } catch (IOException _) {
                 console = null;
             }
         }

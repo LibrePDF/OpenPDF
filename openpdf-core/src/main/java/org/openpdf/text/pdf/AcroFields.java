@@ -518,7 +518,7 @@ public class AcroFields {
                 } else {
                     ret[k] = obj.toString();
                 }
-            } catch (Exception e) {
+            } catch (Exception _) {
                 ret[k] = "";
             }
         }
@@ -1787,7 +1787,7 @@ public class AcroFields {
                 Image img;
                 try {
                     img = Image.getInstance(Base64.getDecoder().decode(value));
-                } catch (Exception e) {
+                } catch (Exception _) {
                     return false;
                 }
                 PushbuttonField pb = getNewPushbuttonFromField(name);
@@ -2264,7 +2264,7 @@ public class AcroFields {
             rf.reOpen();
             rf.seek(position);
             rf.readFully(hex);
-        } catch (IOException e) {
+        } catch (IOException _) {
             return false;
         } finally {
             try {

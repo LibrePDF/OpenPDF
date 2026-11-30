@@ -268,7 +268,7 @@ public class Phrase extends ArrayList<Element> implements TextElementArray {
                 listener.add((Element) o);
             }
             return true;
-        } catch (DocumentException de) {
+        } catch (DocumentException _) {
             return false;
         }
     }

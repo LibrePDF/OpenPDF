@@ -982,7 +982,7 @@ public class PdfAnnotation extends PdfDictionary {
             parameters.putAll(annotation.hashMap);
             try {
                 destination = (PdfArray) parameters.remove(PdfName.DEST);
-            } catch (ClassCastException ex) {
+            } catch (ClassCastException _) {
                 throw new IllegalArgumentException(
                         MessageLocalization.getComposedMessage(
                                 "you.have.to.consolidate.the.named.destinations.of.your.reader"));

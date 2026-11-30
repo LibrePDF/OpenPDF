@@ -101,7 +101,7 @@ public class PdfFile {
         try {
             reader = new PdfReader(pdf, null);
             permissions.setEncrypted(false);
-        } catch (BadPasswordException bpe) {
+        } catch (BadPasswordException _) {
             JPasswordField passwordField = new JPasswordField(32);
             JOptionPane.showConfirmDialog(null, passwordField, "Enter the User or Owner Password of this PDF file",
                     JOptionPane.OK_CANCEL_OPTION);
