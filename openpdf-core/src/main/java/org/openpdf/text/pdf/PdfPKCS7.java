@@ -78,6 +78,7 @@ import java.security.cert.TrustAnchor;
 import java.security.cert.X509CRL;
 import java.security.cert.X509CertSelector;
 import java.security.cert.X509Certificate;
+import java.security.spec.NamedParameterSpec;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Calendar;
@@ -118,6 +119,7 @@ import org.bouncycastle.asn1.ocsp.BasicOCSPResponse;
 import org.bouncycastle.asn1.ocsp.OCSPObjectIdentifiers;
 import org.bouncycastle.asn1.pkcs.PKCSObjectIdentifiers;
 import org.bouncycastle.asn1.tsp.MessageImprint;
+import org.bouncycastle.asn1.x509.SubjectPublicKeyInfo;
 import org.bouncycastle.cert.jcajce.JcaX509CertificateHolder;
 import org.bouncycastle.cert.ocsp.BasicOCSPResp;
 import org.bouncycastle.cert.ocsp.CertificateID;
@@ -141,7 +143,7 @@ public class PdfPKCS7 {
     private static final String ID_RSA = "1.2.840.113549.1.1.1";
     private static final String ID_DSA = "1.2.840.10040.4.1";
     private static final String ID_ECDSA = "1.2.840.10045.2.1";
-    // ML-DSA (NIST FIPS 204) signature algorithm OIDs. See RFC draft-ietf-lamps-dilithium-certificates.
+    // ML-DSA (NIST FIPS 204) signature algorithm OIDs. See RFC 9881 and RFC 9882.
     private static final String ID_ML_DSA_44 = "2.16.840.1.101.3.4.3.17";
     private static final String ID_ML_DSA_65 = "2.16.840.1.101.3.4.3.18";
     private static final String ID_ML_DSA_87 = "2.16.840.1.101.3.4.3.19";
@@ -152,7 +154,17 @@ public class PdfPKCS7 {
     private static final String CANNOT_BE_VERIFIED =
             "Cannot be verified against the KeyStore or the certificate chain";
     private static final String DIGEST_SHA3_256 = "SHA3-256";
+    private static final String DIGEST_SHA3_384 = "SHA3-384";
     private static final String DIGEST_SHA3_512 = "SHA3-512";
+    private static final String DIGEST_SHAKE256 = "SHAKE256";
+    /**
+     * The digest algorithms that are strong enough for each ML-DSA parameter set, see table 1 of RFC 9882.
+     */
+    private static final Map<String, Set<String>> ML_DSA_DIGESTS = Map.of(
+            ID_ML_DSA_44, Set.of("SHA256", "SHA384", "SHA512", DIGEST_SHA3_256, DIGEST_SHA3_384, DIGEST_SHA3_512,
+                    DIGEST_SHAKE256),
+            ID_ML_DSA_65, Set.of("SHA384", "SHA512", DIGEST_SHA3_384, DIGEST_SHA3_512, DIGEST_SHAKE256),
+            ID_ML_DSA_87, Set.of("SHA512", DIGEST_SHA3_512, DIGEST_SHAKE256));
     private static final Map<String, String> digestNames = new HashMap<>();
     private static final Map<String, String> algorithmNames = new HashMap<>();
     private static final Map<String, String> allowedDigests = new HashMap<>();
@@ -185,9 +197,13 @@ public class PdfPKCS7 {
         digestNames.put("1.3.36.3.3.1.4", "RIPEMD256");
         // SHA-3 family (FIPS 202)
         digestNames.put("2.16.840.1.101.3.4.2.8", DIGEST_SHA3_256);
+        digestNames.put("2.16.840.1.101.3.4.2.9", DIGEST_SHA3_384);
         digestNames.put("2.16.840.1.101.3.4.2.10", DIGEST_SHA3_512);
+        // SHAKE256 with an output of 512 bits (RFC 8702)
+        digestNames.put("2.16.840.1.101.3.4.2.12", DIGEST_SHAKE256);
         // RSASSA-PKCS1-v1_5 with SHA-3
         digestNames.put("2.16.840.1.101.3.4.3.14", DIGEST_SHA3_256);
+        digestNames.put("2.16.840.1.101.3.4.3.15", DIGEST_SHA3_384);
         digestNames.put("2.16.840.1.101.3.4.3.16", DIGEST_SHA3_512);
 
         algorithmNames.put("1.2.840.113549.1.1.1", "RSA");
@@ -214,6 +230,7 @@ public class PdfPKCS7 {
         algorithmNames.put("1.2.840.113549.1.1.10", "RSAandMGF1");
         // RSASSA-PKCS1-v1_5 with SHA-3 family (FIPS 202)
         algorithmNames.put("2.16.840.1.101.3.4.3.14", "RSA");
+        algorithmNames.put("2.16.840.1.101.3.4.3.15", "RSA");
         algorithmNames.put("2.16.840.1.101.3.4.3.16", "RSA");
         // ML-DSA (NIST FIPS 204) post-quantum signature algorithms
         algorithmNames.put(ID_ML_DSA_44, "ML-DSA-44");
@@ -241,7 +258,10 @@ public class PdfPKCS7 {
         allowedDigests.put("RIPEMD-256", "1.3.36.3.2.3");
         // SHA-3 family (FIPS 202)
         allowedDigests.put(DIGEST_SHA3_256, "2.16.840.1.101.3.4.2.8");
+        allowedDigests.put(DIGEST_SHA3_384, "2.16.840.1.101.3.4.2.9");
         allowedDigests.put(DIGEST_SHA3_512, "2.16.840.1.101.3.4.2.10");
+        // SHAKE256 with an output of 512 bits (RFC 8702)
+        allowedDigests.put(DIGEST_SHAKE256, "2.16.840.1.101.3.4.2.12");
     }
 
     private final List<Certificate> certs;
@@ -556,7 +576,8 @@ public class PdfPKCS7 {
             } else if (digestEncryptionAlgorithm.equals("EC") || digestEncryptionAlgorithm.equals("ECDSA")) {
                 digestEncryptionAlgorithm = ID_ECDSA;
             } else if (isMlDsaName(digestEncryptionAlgorithm)) {
-                digestEncryptionAlgorithm = mlDsaOid(digestEncryptionAlgorithm);
+                digestEncryptionAlgorithm = mlDsaOid(digestEncryptionAlgorithm, privKey);
+                checkMlDsaDigest();
             } else {
                 throw new NoSuchAlgorithmException(
                         MessageLocalization.getComposedMessage("unknown.key.algorithm.1",
@@ -623,23 +644,79 @@ public class PdfPKCS7 {
      * ML-DSA (NIST FIPS 204) post-quantum signature algorithm. The legacy
      * Bouncy Castle "Dilithium" names are accepted as aliases.
      */
-    private static boolean isMlDsaName(String name) {
+    static boolean isMlDsaName(String name) {
         return name != null && (name.startsWith("ML-DSA") || name.startsWith("Dilithium"));
     }
 
     /**
-     * Maps a JCE ML-DSA / Dilithium key or signature algorithm name to the
-     * corresponding NIST OID. Defaults to ML-DSA-65 when the parameter set is
-     * not explicitly encoded in the name.
+     * Maps the name of an ML-DSA parameter set to its NIST OID.
+     *
+     * @return the OID or <CODE>null</CODE> if the name does not say which parameter set it is
      */
-    private static String mlDsaOid(String name) {
-        if ("ML-DSA-44".equals(name) || "Dilithium2".equals(name)) {
-            return ID_ML_DSA_44;
+    private static String mlDsaParameterSetOid(String name) {
+        return switch (name) {
+            case "ML-DSA-44", "Dilithium2" -> ID_ML_DSA_44;
+            case "ML-DSA-65", "Dilithium3" -> ID_ML_DSA_65;
+            case "ML-DSA-87", "Dilithium5" -> ID_ML_DSA_87;
+            default -> null;
+        };
+    }
+
+    /**
+     * Finds the NIST OID of the ML-DSA parameter set that is used to sign.
+     * <p>
+     * The keys of the JDK are all named "ML-DSA" and carry their parameter set as a {@link NamedParameterSpec}. The
+     * keys of other providers have the parameter set in their name. When neither says which parameter set it is, as
+     * for an external signature made with "ML-DSA", it is taken from the public key of the signing certificate.
+     *
+     * @param name the JCE name of the key or signature algorithm
+     * @param key  the private key or <CODE>null</CODE> for an external signature
+     */
+    private String mlDsaOid(String name, PrivateKey key) throws NoSuchAlgorithmException {
+        String oid = null;
+        if (key != null && key.getParams() instanceof NamedParameterSpec spec) {
+            oid = mlDsaParameterSetOid(spec.getName());
         }
-        if ("ML-DSA-87".equals(name) || "Dilithium5".equals(name)) {
-            return ID_ML_DSA_87;
+        if (oid == null) {
+            oid = mlDsaParameterSetOid(name);
         }
-        return ID_ML_DSA_65;
+        if (oid == null && signCert != null) {
+            String keyOid = SubjectPublicKeyInfo.getInstance(signCert.getPublicKey().getEncoded())
+                    .getAlgorithm().getAlgorithm().getId();
+            if (ML_DSA_DIGESTS.containsKey(keyOid)) {
+                oid = keyOid;
+            }
+        }
+        if (oid == null) {
+            throw new NoSuchAlgorithmException(
+                    MessageLocalization.getComposedMessage("unknown.key.algorithm.1", name));
+        }
+        return oid;
+    }
+
+    /**
+     * Checks that the digest algorithm is strong enough for the ML-DSA parameter set that signs, see RFC 9882.
+     */
+    private void checkMlDsaDigest() throws NoSuchAlgorithmException {
+        Set<String> suitable = ML_DSA_DIGESTS.get(digestEncryptionAlgorithm);
+        if (suitable != null && !suitable.contains(getHashAlgorithm())) {
+            throw new NoSuchAlgorithmException(MessageLocalization.getComposedMessage(
+                    "the.digest.1.is.not.suitable.for.2", getHashAlgorithm(),
+                    getAlgorithm(digestEncryptionAlgorithm)));
+        }
+    }
+
+    /**
+     * Writes an AlgorithmIdentifier. The identifiers of an ML-DSA signature have no parameters, see RFC 9882. The
+     * others keep the NULL parameters that they always had.
+     */
+    private DERSequence algorithmIdentifier(String oid) {
+        ASN1EncodableVector v = new ASN1EncodableVector();
+        v.add(new ASN1ObjectIdentifier(oid));
+        if (!ML_DSA_DIGESTS.containsKey(digestEncryptionAlgorithm)) {
+            v.add(DERNull.INSTANCE);
+        }
+        return new DERSequence(v);
     }
 
     /**
@@ -1382,7 +1459,12 @@ public class PdfPKCS7 {
             } else if (digestEncryptionAlgorithm.equals("EC")) {
                 digestEncryptionAlgorithm = ID_ECDSA;
             } else if (isMlDsaName(digestEncryptionAlgorithm)) {
-                this.digestEncryptionAlgorithm = mlDsaOid(digestEncryptionAlgorithm);
+                try {
+                    this.digestEncryptionAlgorithm = mlDsaOid(digestEncryptionAlgorithm, null);
+                    checkMlDsaDigest();
+                } catch (NoSuchAlgorithmException e) {
+                    throw new ExceptionConverter(e);
+                }
             } else {
                 throw new ExceptionConverter(new NoSuchAlgorithmException(
                         MessageLocalization.getComposedMessage("unknown.key.algorithm.1",
@@ -1446,10 +1528,7 @@ public class PdfPKCS7 {
             // Create the set of Hash algorithms
             ASN1EncodableVector digestAlgorithms = new ASN1EncodableVector();
             for (String digestalgo : digestalgos) {
-                ASN1EncodableVector algos = new ASN1EncodableVector();
-                algos.add(new ASN1ObjectIdentifier(digestalgo));
-                algos.add(DERNull.INSTANCE);
-                digestAlgorithms.add(new DERSequence(algos));
+                digestAlgorithms.add(algorithmIdentifier(digestalgo));
             }
 
             // Create the contentInfo.
@@ -1485,10 +1564,7 @@ public class PdfPKCS7 {
             signerinfo.add(new DERSequence(v));
 
             // Add the digestAlgorithm
-            v = new ASN1EncodableVector();
-            v.add(new ASN1ObjectIdentifier(digestAlgorithm));
-            v.add(DERNull.INSTANCE);
-            signerinfo.add(new DERSequence(v));
+            signerinfo.add(algorithmIdentifier(digestAlgorithm));
 
             // add the authenticated attribute if present
             if (secondDigest != null && signingTime != null) {
@@ -1496,10 +1572,7 @@ public class PdfPKCS7 {
                         getAuthenticatedAttributeSet(secondDigest, signingTime, ocsp)));
             }
             // Add the digestEncryptionAlgorithm
-            v = new ASN1EncodableVector();
-            v.add(new ASN1ObjectIdentifier(digestEncryptionAlgorithm));
-            v.add(DERNull.INSTANCE);
-            signerinfo.add(new DERSequence(v));
+            signerinfo.add(algorithmIdentifier(digestEncryptionAlgorithm));
 
             // Add the digest
             signerinfo.add(new DEROctetString(digest));
