@@ -1,5 +1,6 @@
 package org.openpdf.text.pdf;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -17,6 +18,8 @@ import java.util.List;
 import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.TestFactory;
 import org.openpdf.text.Phrase;
+import org.openpdf.text.Rectangle;
+import java.io.OutputStream;
 
 class PdfDocumentTest {
 
@@ -97,5 +100,13 @@ class PdfDocumentTest {
             ));
         }
         document.close();
+    }
+
+    @Test
+    void newPageReturnsWhenThePageHasNoRoomInsideItsMargins() {
+        Document document = new Document(new Rectangle(10, 10));
+        PdfWriter.getInstance(document, OutputStream.nullOutputStream());
+        document.open();
+        assertDoesNotThrow(document::newPage);
     }
 }
