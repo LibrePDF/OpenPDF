@@ -297,6 +297,12 @@ public class PdfDocument extends Document {
      * This checks if the page is empty.
      */
     private boolean pageEmpty = true;
+
+    /**
+     * True while {@link #initPage()} runs. A page with no room inside its margins makes initPage() call newPage()
+     * again, and newPage() must not start that page a second time.
+     */
+    private boolean initializingPage = false;
     /**
      * This is the flag meaning whether document is creating footer.
      */
@@ -856,7 +862,9 @@ public class PdfDocument extends Document {
         if (isPageEmpty()) {
             setNewPageSizeAndMargins();
             resetText(true);
-            initPage();
+            if (!initializingPage) {
+                initPage();
+            }
             return false;
         }
         if (!open || close) {
@@ -1128,6 +1136,15 @@ public class PdfDocument extends Document {
      * @throws DocumentException on error
      */
     protected void initPage() throws DocumentException {
+        initializingPage = true;
+        try {
+            initPageContent();
+        } finally {
+            initializingPage = false;
+        }
+    }
+
+    private void initPageContent() throws DocumentException {
         // the pagenumber is incremented
         pageN++;
 
