@@ -82,6 +82,7 @@ class PdfStamperImpTest {
 
         flattenedReader.close();
     }
+
     private int countObjectReferences(PdfObject object) {
         object = PdfReader.getPdfObject(object);
 

@@ -1266,6 +1266,7 @@ class PdfStamperImp extends PdfWriter {
         return referencedObject instanceof PRIndirectReference
                 && widgetRefs.contains(((PRIndirectReference) referencedObject).getNumber());
     }
+
     void eliminateAcroformObjects() {
         PdfObject acro = reader.getCatalog().get(PdfName.ACROFORM);
         if (acro == null) {
