@@ -98,6 +98,11 @@ public abstract class PdfSigGenericPKCS extends PdfSignature {
      */
     public void setSignInfo(PrivateKey privKey, Certificate[] certChain, CRL[] crlList) {
         try {
+            // an ML-DSA signature that is made without signed attributes names SHA-512 as its digest (RFC 9882)
+            if (PdfName.ADBE_PKCS7_DETACHED.equals(get(PdfName.SUBFILTER)) && PdfPKCS7.isMlDsaName(
+                    privKey != null ? privKey.getAlgorithm() : digestEncryptionAlgorithm)) {
+                hashAlgorithm = "SHA512";
+            }
             pkcs = new PdfPKCS7(privKey, certChain, crlList, hashAlgorithm, provider,
                     PdfName.ADBE_PKCS7_SHA1.equals(get(PdfName.SUBFILTER)));
             pkcs.setExternalDigest(externalDigest, externalRSAdata, digestEncryptionAlgorithm);
