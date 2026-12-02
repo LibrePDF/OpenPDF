@@ -1761,7 +1761,11 @@ class PdfStamperImp extends PdfWriter {
      * @throws IOException if the file specification cannot be written
      */
     void addPageAssociatedFile(PdfFileSpecification fs, int page) throws IOException {
-        addAssociatedFile(reader.getPageN(page), fs);
+        PdfDictionary pageDictionary = reader.getPageN(page);
+        if (pageDictionary == null) {
+            throw new IllegalArgumentException(MessageLocalization.getComposedMessage("invalid.page.number.1", page));
+        }
+        addAssociatedFile(pageDictionary, fs);
     }
 
     /**

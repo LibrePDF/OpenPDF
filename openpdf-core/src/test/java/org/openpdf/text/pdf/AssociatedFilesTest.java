@@ -142,6 +142,25 @@ class AssociatedFilesTest {
         }
     }
 
+    @Test
+    void stamperRejectsAPageThatDoesNotExist() throws Exception {
+        ByteArrayOutputStream original = new ByteArrayOutputStream();
+        try (Document document = new Document(PageSize.A4)) {
+            PdfWriter.getInstance(document, original);
+            document.open();
+            document.add(new Paragraph("One page"));
+        }
+
+        try (PdfReader reader = new PdfReader(original.toByteArray())) {
+            PdfStamper stamper = new PdfStamper(reader, new ByteArrayOutputStream());
+            PdfFileSpecification fs = invoiceXml(stamper.getWriter(), PdfName.DATA);
+
+            assertThatThrownBy(() -> stamper.addAssociatedFile(fs, 2))
+                    .isInstanceOf(IllegalArgumentException.class);
+            stamper.close();
+        }
+    }
+
     private static PdfFileSpecification invoiceXml(PdfWriter writer, PdfName relationship) throws IOException {
         PdfFileSpecification fs = PdfFileSpecification.fileEmbedded(writer, null, "invoice.xml", INVOICE_XML,
                 "application/xml", null, PdfStream.BEST_COMPRESSION);
