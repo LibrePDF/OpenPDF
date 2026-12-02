@@ -418,6 +418,14 @@ public class PdfWriter extends DocWriter implements
      */
     public static final int PDFA3U = 10;
     /**
+     * PDF/X-4 (ISO 15930-7:2010), the exchange format for print production that allows transparency, layers and ICC
+     * based colour. The document is written as PDF 1.6. It needs an output intent with an ICC profile, see
+     * {@link #setOutputIntents(String, String, String, String, java.awt.color.ICC_Profile)}, and all fonts must be
+     * embedded. The XMP metadata with the PDF/X-4 identification is created when the document is closed, unless it was
+     * set before.
+     */
+    public static final int PDFX4 = 11;
+    /**
      * No encryption
      */
     public static final int ENCRYPTION_NONE = -1;
@@ -1358,6 +1366,10 @@ public class PdfWriter extends DocWriter implements
                 PdfIndirectReference rootRef = root.writePageTree();
                 // make the catalog-object and add it to the body
                 PdfDictionary catalog = getCatalog(rootRef);
+                // PDF/X-4 requires XMP metadata with its identification
+                if (xmpMetadata == null && isPdfX4()) {
+                    createXmpMetadata();
+                }
                 // [C9] if there is XMP data to add: add it
                 if (xmpMetadata != null) {
                     PdfStream xmp = new PdfStream(xmpMetadata);
@@ -1888,6 +1900,10 @@ public class PdfWriter extends DocWriter implements
      */
     private byte[] createXmpMetadataBytes() {
         ByteArrayOutputStream baos = new ByteArrayOutputStream();
+        if (isPdfX4()) {
+            // the metadata of PDF/X-4 repeats the PDF/X keys of the info dictionary, such as Trapped
+            pdfxConformance.completeInfoDictionary(getInfo());
+        }
         try {
             XmpWriter xmp = new XmpWriter(baos, pdf.getInfo(), pdfxConformance.getPDFXConformance());
             for (XmpSchema schema : additionalXmpSchemas) {
@@ -1933,6 +1949,8 @@ public class PdfWriter extends DocWriter implements
         } else if (pdfx == PDFA2A || pdfx == PDFA2B || pdfx == PDFA2U
                 || pdfx == PDFA3A || pdfx == PDFA3B || pdfx == PDFA3U) {
             setPdfVersion(VERSION_1_7);
+        } else if (pdfx == PDFX4) {
+            setPdfVersion(VERSION_1_6);
         } else if (pdfx != PDFXNONE) {
             setPdfVersion(VERSION_1_3);
         }
@@ -1944,6 +1962,15 @@ public class PdfWriter extends DocWriter implements
      */
     public boolean isPdfX() {
         return pdfxConformance.isPdfX();
+    }
+
+    /**
+     * Checks if the PDF has to be in conformance with PDF/X-4.
+     *
+     * @return true if the PDF has to be in conformance with PDF/X-4
+     */
+    public boolean isPdfX4() {
+        return pdfxConformance.isPdfX4();
     }
 
 //  [F12] tagged PDF

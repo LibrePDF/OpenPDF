@@ -59,6 +59,7 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.io.OutputStreamWriter;
 import java.util.Map;
+import java.util.UUID;
 
 /**
  * With this class you can create an Xmp Stream that can be used for adding Metadata to a PDF Dictionary. Remark that
@@ -194,6 +195,12 @@ public class XmpWriter implements AutoCloseable {
                 }
                 if (PdfName.MODDATE.equals(key)) {
                     basic.addModDate(((PdfDate) obj).getW3CDate());
+                    if (PdfXConformance == PdfWriter.PDFX4) {
+                        basic.setProperty(XmpBasicSchema.METADATADATE, ((PdfDate) obj).getW3CDate());
+                    }
+                }
+                if (PdfName.TRAPPED.equals(key) && obj.isName()) {
+                    p.setProperty(PdfSchema.TRAPPED, PdfName.decodeName(obj.toString()));
                 }
             }
             if (dc.size() > 0) {
@@ -237,6 +244,8 @@ public class XmpWriter implements AutoCloseable {
                     pdfA3Schema.addConformance("U");
                 }
                 addRdfDescription(pdfA3Schema);
+            } else if (PdfXConformance == PdfWriter.PDFX4) {
+                addPdfX4Identification();
             }
         }
     }
@@ -302,6 +311,22 @@ public class XmpWriter implements AutoCloseable {
     /**
      * Sets the XMP to read-only
      */
+    /**
+     * Writes the identification of PDF/X-4 (ISO 15930-7, 6.2.2): the version in {@code pdfxid:GTS_PDFXVersion} and
+     * the document ID, version ID and rendition class of the XMP media management schema.
+     *
+     * @throws IOException on error
+     */
+    private void addPdfX4Identification() throws IOException {
+        addRdfDescription("xmlns:pdfxid=\"http://www.npes.org/pdfx/ns/id/\"",
+                "<pdfxid:GTS_PDFXVersion>PDF/X-4</pdfxid:GTS_PDFXVersion>");
+        XmpMMSchema mm = new XmpMMSchema();
+        mm.setProperty(XmpMMSchema.DOCUMENTID, "uuid:" + UUID.randomUUID());
+        mm.setProperty(XmpMMSchema.VERSIONID, "1");
+        mm.setProperty(XmpMMSchema.RENDITIONCLASS, "default");
+        addRdfDescription(mm);
+    }
+
     public void setReadOnly() {
         end = 'r';
     }
