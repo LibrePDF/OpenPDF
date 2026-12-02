@@ -283,6 +283,70 @@ public class PdfFileSpecification extends PdfDictionary {
     }
 
     /**
+     * Sets how this file relates to the PDF component that it is associated with (PDF 2.0, ISO 32000-2, 14.13, and
+     * PDF/A-3). The value is one of {@link PdfName#SOURCE}, {@link PdfName#DATA}, {@link PdfName#ALTERNATIVE},
+     * {@link PdfName#SUPPLEMENT}, {@link PdfName#ENCRYPTEDPAYLOAD}, {@link PdfName#FORMDATA}, {@link PdfName#SCHEMA}
+     * or {@link PdfName#UNSPECIFIED}. A second-class name is allowed as well.
+     * <p>
+     * Set the relationship before this file specification is associated with a component or is written, because it
+     * is written only once.
+     *
+     * @param relationship the relationship, for example {@link PdfName#DATA} for the XML of an electronic invoice
+     * @throws IllegalStateException if this file specification has already been written
+     */
+    public void setAFRelationship(PdfName relationship) {
+        if (ref != null) {
+            throw new IllegalStateException("The file specification has already been written.");
+        }
+        if (relationship == null) {
+            remove(PdfName.AFRELATIONSHIP);
+        } else {
+            put(PdfName.AFRELATIONSHIP, relationship);
+        }
+    }
+
+    /**
+     * Gets how this file relates to the PDF component that it is associated with.
+     *
+     * @return the relationship, or {@code null} if it is not set
+     * @see #setAFRelationship(PdfName)
+     */
+    public PdfName getAFRelationship() {
+        return getAsName(PdfName.AFRELATIONSHIP);
+    }
+
+    /**
+     * Associates this file with a PDF component, by adding it to the {@code /AF} array of the dictionary of the
+     * component (PDF 2.0, ISO 32000-2, 14.13). The component can be an annotation, a structure element, a form
+     * XObject, an image or another dictionary that is written after this call. Use
+     * {@link PdfWriter#addAssociatedFile(String, PdfFileSpecification)} for the document and
+     * {@link PdfWriter#addPageAssociatedFile(PdfFileSpecification)} for a page.
+     *
+     * @param component the dictionary of the component, for example a {@link PdfAnnotation} or a
+     *                  {@link PdfStructureElement}
+     * @throws IOException if the file specification cannot be written
+     */
+    public void associateWith(PdfDictionary component) throws IOException {
+        addAssociatedFile(component, getReference());
+    }
+
+    /**
+     * Adds a reference to a file specification to the {@code /AF} array of a dictionary, and creates the array if
+     * the dictionary does not have one.
+     *
+     * @param dictionary the dictionary
+     * @param reference  the reference to the file specification
+     */
+    static void addAssociatedFile(PdfDictionary dictionary, PdfIndirectReference reference) {
+        PdfArray associatedFiles = dictionary.getAsArray(PdfName.AF);
+        if (associatedFiles == null) {
+            associatedFiles = new PdfArray();
+            dictionary.put(PdfName.AF, associatedFiles);
+        }
+        associatedFiles.add(reference);
+    }
+
+    /**
      * Sets the file name (the key /F) string as an hex representation to support multi byte file names. The name must
      * have the slash and backslash escaped according to the file specification rules
      *

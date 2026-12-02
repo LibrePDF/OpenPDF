@@ -726,6 +726,34 @@ public class PdfStamper
     }
 
     /**
+     * Associates a file with the whole document (PDF 2.0, ISO 32000-2, 14.13, and PDF/A-3). The file is added to the
+     * {@code /AF} array of the catalog and to the embedded files of the document. Files that were associated with the
+     * document before are kept. Create the file specification with the writer of this stamper, see
+     * {@link #getWriter()}, and set its relationship with {@link PdfFileSpecification#setAFRelationship(PdfName)}
+     * first.
+     *
+     * @param description the description of the file, or {@code null} to use the description of the file
+     *                    specification
+     * @param fs          the file specification, usually of an embedded file
+     * @throws IOException if the file specification cannot be written
+     */
+    public void addAssociatedFile(String description, PdfFileSpecification fs) throws IOException {
+        stamper.addAssociatedFile(description, fs);
+    }
+
+    /**
+     * Associates a file with a page (PDF 2.0, ISO 32000-2, 14.13). The file is added to the {@code /AF} array of the
+     * page. Files that were associated with the page before are kept.
+     *
+     * @param fs   the file specification, usually of an embedded file
+     * @param page the page number, starting at 1
+     * @throws IOException if the file specification cannot be written
+     */
+    public void addAssociatedFile(PdfFileSpecification fs, int page) throws IOException {
+        stamper.addPageAssociatedFile(fs, page);
+    }
+
+    /**
      * This is the most simple way to change a PDF into a portable collection. Choose one of the following names:
      * <ul>
      * <li>PdfName.D (detailed view)

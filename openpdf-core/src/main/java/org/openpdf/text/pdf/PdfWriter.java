@@ -568,6 +568,11 @@ public class PdfWriter extends DocWriter implements
      * Holds value of property extraCatalog this is used for Output Intents.
      */
     protected PdfDictionary extraCatalog;
+
+    /**
+     * The files associated with the whole document, written as the {@code /AF} array of the catalog.
+     */
+    private PdfArray documentAssociatedFiles;
     /**
      * The root of the page tree.
      */
@@ -1084,6 +1089,9 @@ public class PdfWriter extends DocWriter implements
         if (!documentOCG.isEmpty()) {
             fillOCProperties(false);
             catalog.put(PdfName.OCPROPERTIES, OCProperties);
+        }
+        if (documentAssociatedFiles != null) {
+            catalog.put(PdfName.AF, documentAssociatedFiles);
         }
         return catalog;
     }
@@ -1694,6 +1702,41 @@ public class PdfWriter extends DocWriter implements
      */
     public void addFileAttachment(PdfFileSpecification fs) throws IOException {
         addFileAttachment(null, fs);
+    }
+
+    /**
+     * Associates a file with the whole document (PDF 2.0, ISO 32000-2, 14.13, and PDF/A-3). The file is added to the
+     * {@code /AF} array of the catalog and, like {@link #addFileAttachment(String, PdfFileSpecification)}, to the
+     * embedded files of the document, so that viewers list it as an attachment. An example is the XML of a ZUGFeRD or
+     * Factur-X electronic invoice, with the relationship {@link PdfName#DATA} or {@link PdfName#ALTERNATIVE}.
+     * <p>
+     * Set the relationship with {@link PdfFileSpecification#setAFRelationship(PdfName)} before calling this method.
+     *
+     * @param description the description of the file, or {@code null} to use the description of the file
+     *                    specification
+     * @param fs          the file specification, usually of an embedded file
+     * @throws IOException if the file specification cannot be written
+     */
+    public void addAssociatedFile(String description, PdfFileSpecification fs) throws IOException {
+        addFileAttachment(description, fs);
+        if (documentAssociatedFiles == null) {
+            documentAssociatedFiles = new PdfArray();
+        }
+        documentAssociatedFiles.add(fs.getReference());
+    }
+
+    /**
+     * Associates a file with the current page (PDF 2.0, ISO 32000-2, 14.13). The file is added to the {@code /AF}
+     * array of the page that is written next. To associate a file with another component, such as an annotation or a
+     * structure element, use {@link PdfFileSpecification#associateWith(PdfDictionary)}.
+     * <p>
+     * Set the relationship with {@link PdfFileSpecification#setAFRelationship(PdfName)} before calling this method.
+     *
+     * @param fs the file specification, usually of an embedded file
+     * @throws IOException if the file specification cannot be written
+     */
+    public void addPageAssociatedFile(PdfFileSpecification fs) throws IOException {
+        pdf.addPageAssociatedFile(fs.getReference());
     }
 
 //  [F6] spot colors
