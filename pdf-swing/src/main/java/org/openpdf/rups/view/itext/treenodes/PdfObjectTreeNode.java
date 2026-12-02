@@ -63,38 +63,51 @@ public class PdfObjectTreeNode extends IconTreeNode {
     protected PdfObjectTreeNode(PdfObject object) {
         super(null, getCaption(object));
         this.object = object;
+        if (object == null) {
+            // captioned "null" by getCaption(); there is no type to pick an icon for
+            return;
+        }
         switch (object.type()) {
-            case PdfObject.INDIRECT:
+            case PdfObject.INDIRECT -> {
                 if (isRecursive()) {
                     icon = IconFetcher.getIcon("ref_recursive.png");
                 } else {
                     icon = IconFetcher.getIcon("ref.png");
                 }
                 return;
-            case PdfObject.ARRAY:
+            }
+            case PdfObject.ARRAY -> {
                 icon = IconFetcher.getIcon("array.png");
                 return;
-            case PdfObject.DICTIONARY:
+            }
+            case PdfObject.DICTIONARY -> {
                 icon = IconFetcher.getIcon("dictionary.png");
                 return;
-            case PdfObject.STREAM:
+            }
+            case PdfObject.STREAM -> {
                 icon = IconFetcher.getIcon("stream.png");
                 return;
-            case PdfObject.BOOLEAN:
+            }
+            case PdfObject.BOOLEAN -> {
                 icon = IconFetcher.getIcon("boolean.png");
                 return;
-            case PdfObject.NAME:
+            }
+            case PdfObject.NAME -> {
                 icon = IconFetcher.getIcon("name.png");
                 return;
-            case PdfObject.NULL:
+            }
+            case PdfObject.NULL -> {
                 icon = IconFetcher.getIcon("null.png");
                 return;
-            case PdfObject.NUMBER:
+            }
+            case PdfObject.NUMBER -> {
                 icon = IconFetcher.getIcon("number.png");
                 return;
-            case PdfObject.STRING:
+            }
+            case PdfObject.STRING -> {
                 icon = IconFetcher.getIcon("string.png");
                 return;
+            }
         }
     }
 
@@ -165,16 +178,19 @@ public class PdfObjectTreeNode extends IconTreeNode {
             return "null";
         }
         switch (object.type()) {
-            case PdfObject.INDIRECT: {
+            case PdfObject.INDIRECT -> {
                 String reffedCaption = getCaption(PdfReader.getPdfObject(object));
                 return object.toString() + " -> " + reffedCaption;
             }
-            case PdfObject.ARRAY:
+            case PdfObject.ARRAY -> {
                 return "Array";
-            case PdfObject.STREAM:
+            }
+            case PdfObject.STREAM -> {
                 return "Stream";
-            case PdfObject.STRING:
+            }
+            case PdfObject.STRING -> {
                 return ((PdfString) object).toUnicodeString();
+            }
         }
         return object.toString();
     }

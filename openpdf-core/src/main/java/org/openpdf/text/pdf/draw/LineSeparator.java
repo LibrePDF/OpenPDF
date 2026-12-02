@@ -129,17 +129,11 @@ public class LineSeparator extends VerticalPositionMark {
             w = (rightX - leftX) * getPercentage() / 100.0f;
         }
         float s;
-        switch (getAlignment()) {
-            case Element.ALIGN_LEFT:
-                s = 0;
-                break;
-            case Element.ALIGN_RIGHT:
-                s = rightX - leftX - w;
-                break;
-            default:
-                s = (rightX - leftX - w) / 2;
-                break;
-        }
+        s = switch (getAlignment()) {
+            case Element.ALIGN_LEFT -> 0;
+            case Element.ALIGN_RIGHT -> rightX - leftX - w;
+            default -> (rightX - leftX - w) / 2;
+        };
         canvas.setLineWidth(getLineWidth());
         if (getLineColor() != null) {
             canvas.setColorStroke(getLineColor());

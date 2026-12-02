@@ -99,20 +99,21 @@ public class PdfSpotColor {
         if (altcs instanceof ExtendedColor) {
             int type = ((ExtendedColor) altcs).type;
             switch (type) {
-                case ExtendedColor.TYPE_GRAY:
+                case ExtendedColor.TYPE_GRAY -> {
                     array.add(PdfName.DEVICEGRAY);
                     func = PdfFunction.type2(writer, new float[]{0, 1}, null, new float[]{0},
                             new float[]{((GrayColor) altcs).getGray()}, 1);
-                    break;
-                case ExtendedColor.TYPE_CMYK:
+                }
+                case ExtendedColor.TYPE_CMYK -> {
                     array.add(PdfName.DEVICECMYK);
                     CMYKColor cmyk = (CMYKColor) altcs;
                     func = PdfFunction.type2(writer, new float[]{0, 1}, null, new float[]{0, 0, 0, 0},
                             new float[]{cmyk.getCyan(), cmyk.getMagenta(), cmyk.getYellow(), cmyk.getBlack()}, 1);
-                    break;
-                default:
+                }
+                default -> {
                     throw new RuntimeException(MessageLocalization.getComposedMessage(
                             "only.rgb.gray.and.cmyk.are.supported.as.alternative.color.spaces"));
+                }
             }
         } else {
             array.add(PdfName.DEVICERGB);

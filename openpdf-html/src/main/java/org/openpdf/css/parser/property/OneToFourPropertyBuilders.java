@@ -48,7 +48,7 @@ public abstract class OneToFourPropertyBuilders {
             PropertyDeclaration decl3;
             PropertyDeclaration decl4;
             switch (values.size()) {
-                case 1:
+                case 1 -> {
                     decl1 = builder.buildDeclarations(
                             cssName, values, origin, important).get(0);
 
@@ -56,9 +56,9 @@ public abstract class OneToFourPropertyBuilders {
                     result.add(copyOf(decl1, props[1]));
                     result.add(copyOf(decl1, props[2]));
                     result.add(copyOf(decl1, props[3]));
-                    break;
+                }
 
-                case 2:
+                case 2 -> {
                     decl1 = builder.buildDeclarations(
                                     cssName, values.subList(0, 1), origin, important, false).get(0);
                     decl2 = builder.buildDeclarations(
@@ -68,9 +68,9 @@ public abstract class OneToFourPropertyBuilders {
                     result.add(copyOf(decl2, props[1]));
                     result.add(copyOf(decl1, props[2]));
                     result.add(copyOf(decl2, props[3]));
-                    break;
+                }
 
-                case 3:
+                case 3 -> {
                     decl1 = builder.buildDeclarations(
                                     cssName, values.subList(0, 1), origin, important, false).get(0);
                     decl2 = builder.buildDeclarations(
@@ -82,9 +82,9 @@ public abstract class OneToFourPropertyBuilders {
                     result.add(copyOf(decl2, props[1]));
                     result.add(copyOf(decl3, props[2]));
                     result.add(copyOf(decl2, props[3]));
-                    break;
+                }
 
-                case 4:
+                case 4 -> {
                     decl1 = builder.buildDeclarations(
                                     cssName, values.subList(0, 1), origin, important, false).get(0);
                     decl2 = builder.buildDeclarations(
@@ -98,7 +98,7 @@ public abstract class OneToFourPropertyBuilders {
                     result.add(copyOf(decl2, props[1]));
                     result.add(copyOf(decl3, props[2]));
                     result.add(copyOf(decl4, props[3]));
-                    break;
+                }
             }
 
             return result;

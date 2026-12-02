@@ -280,31 +280,39 @@ public final class ValueConstants {
 
     private static short guessTypeByFont(String value, String hmm) {
         switch (hmm) {
-            case "pt":
+            case "pt" -> {
                 return CSSPrimitiveValue.CSS_PT;
-            case "px":
+            }
+            case "px" -> {
                 return CSSPrimitiveValue.CSS_PX;
-            case "em":
+            }
+            case "em" -> {
                 return CSSPrimitiveValue.CSS_EMS;
-            case "ex":
+            }
+            case "ex" -> {
                 return CSSPrimitiveValue.CSS_EXS;
-            case "in":
+            }
+            case "in" -> {
                 return CSSPrimitiveValue.CSS_IN;
-            case "cm":
+            }
+            case "cm" -> {
                 return CSSPrimitiveValue.CSS_CM;
-            case "mm":
+            }
+            case "mm" -> {
                 return CSSPrimitiveValue.CSS_MM;
-            default:
+            }
+            default -> {
                 if (Character.isDigit(value.charAt(value.length() - 1))) {
                     try {
                         parseFloat(value);
                         return CSSPrimitiveValue.CSS_NUMBER;
-                    } catch (NumberFormatException ex) {
+                    } catch (NumberFormatException _) {
                         return CSSPrimitiveValue.CSS_STRING;
                     }
                 } else {
                     return CSSPrimitiveValue.CSS_STRING;
                 }
+            }
         }
     }
 }

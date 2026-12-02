@@ -57,6 +57,7 @@ import java.io.FileInputStream;
 import java.io.IOException;
 import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
+import java.security.GeneralSecurityException;
 import java.security.InvalidKeyException;
 import java.security.KeyStore;
 import java.security.MessageDigest;
@@ -66,9 +67,18 @@ import java.security.PrivateKey;
 import java.security.Signature;
 import java.security.SignatureException;
 import java.security.cert.CRL;
+import java.security.cert.CertPathBuilder;
+import java.security.cert.CertPathBuilderException;
+import java.security.cert.CertStore;
 import java.security.cert.Certificate;
+import java.security.cert.CollectionCertStoreParameters;
+import java.security.cert.PKIXBuilderParameters;
+import java.security.cert.PKIXCertPathBuilderResult;
+import java.security.cert.TrustAnchor;
 import java.security.cert.X509CRL;
+import java.security.cert.X509CertSelector;
 import java.security.cert.X509Certificate;
+import java.security.spec.NamedParameterSpec;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Calendar;
@@ -109,6 +119,7 @@ import org.bouncycastle.asn1.ocsp.BasicOCSPResponse;
 import org.bouncycastle.asn1.ocsp.OCSPObjectIdentifiers;
 import org.bouncycastle.asn1.pkcs.PKCSObjectIdentifiers;
 import org.bouncycastle.asn1.tsp.MessageImprint;
+import org.bouncycastle.asn1.x509.SubjectPublicKeyInfo;
 import org.bouncycastle.cert.jcajce.JcaX509CertificateHolder;
 import org.bouncycastle.cert.ocsp.BasicOCSPResp;
 import org.bouncycastle.cert.ocsp.CertificateID;
@@ -132,7 +143,7 @@ public class PdfPKCS7 {
     private static final String ID_RSA = "1.2.840.113549.1.1.1";
     private static final String ID_DSA = "1.2.840.10040.4.1";
     private static final String ID_ECDSA = "1.2.840.10045.2.1";
-    // ML-DSA (NIST FIPS 204) signature algorithm OIDs. See RFC draft-ietf-lamps-dilithium-certificates.
+    // ML-DSA (NIST FIPS 204) signature algorithm OIDs. See RFC 9881 and RFC 9882.
     private static final String ID_ML_DSA_44 = "2.16.840.1.101.3.4.3.17";
     private static final String ID_ML_DSA_65 = "2.16.840.1.101.3.4.3.18";
     private static final String ID_ML_DSA_87 = "2.16.840.1.101.3.4.3.19";
@@ -140,8 +151,20 @@ public class PdfPKCS7 {
     private static final String ID_MESSAGE_DIGEST = "1.2.840.113549.1.9.4";
     private static final String ID_SIGNING_TIME = "1.2.840.113549.1.9.5";
     private static final String ID_ADBE_REVOCATION = "1.2.840.113583.1.1.8";
+    private static final String CANNOT_BE_VERIFIED =
+            "Cannot be verified against the KeyStore or the certificate chain";
     private static final String DIGEST_SHA3_256 = "SHA3-256";
+    private static final String DIGEST_SHA3_384 = "SHA3-384";
     private static final String DIGEST_SHA3_512 = "SHA3-512";
+    private static final String DIGEST_SHAKE256 = "SHAKE256";
+    /**
+     * The digest algorithms that are strong enough for each ML-DSA parameter set, see table 1 of RFC 9882.
+     */
+    private static final Map<String, Set<String>> ML_DSA_DIGESTS = Map.of(
+            ID_ML_DSA_44, Set.of("SHA256", "SHA384", "SHA512", DIGEST_SHA3_256, DIGEST_SHA3_384, DIGEST_SHA3_512,
+                    DIGEST_SHAKE256),
+            ID_ML_DSA_65, Set.of("SHA384", "SHA512", DIGEST_SHA3_384, DIGEST_SHA3_512, DIGEST_SHAKE256),
+            ID_ML_DSA_87, Set.of("SHA512", DIGEST_SHA3_512, DIGEST_SHAKE256));
     private static final Map<String, String> digestNames = new HashMap<>();
     private static final Map<String, String> algorithmNames = new HashMap<>();
     private static final Map<String, String> allowedDigests = new HashMap<>();
@@ -174,9 +197,13 @@ public class PdfPKCS7 {
         digestNames.put("1.3.36.3.3.1.4", "RIPEMD256");
         // SHA-3 family (FIPS 202)
         digestNames.put("2.16.840.1.101.3.4.2.8", DIGEST_SHA3_256);
+        digestNames.put("2.16.840.1.101.3.4.2.9", DIGEST_SHA3_384);
         digestNames.put("2.16.840.1.101.3.4.2.10", DIGEST_SHA3_512);
+        // SHAKE256 with an output of 512 bits (RFC 8702)
+        digestNames.put("2.16.840.1.101.3.4.2.12", DIGEST_SHAKE256);
         // RSASSA-PKCS1-v1_5 with SHA-3
         digestNames.put("2.16.840.1.101.3.4.3.14", DIGEST_SHA3_256);
+        digestNames.put("2.16.840.1.101.3.4.3.15", DIGEST_SHA3_384);
         digestNames.put("2.16.840.1.101.3.4.3.16", DIGEST_SHA3_512);
 
         algorithmNames.put("1.2.840.113549.1.1.1", "RSA");
@@ -203,6 +230,7 @@ public class PdfPKCS7 {
         algorithmNames.put("1.2.840.113549.1.1.10", "RSAandMGF1");
         // RSASSA-PKCS1-v1_5 with SHA-3 family (FIPS 202)
         algorithmNames.put("2.16.840.1.101.3.4.3.14", "RSA");
+        algorithmNames.put("2.16.840.1.101.3.4.3.15", "RSA");
         algorithmNames.put("2.16.840.1.101.3.4.3.16", "RSA");
         // ML-DSA (NIST FIPS 204) post-quantum signature algorithms
         algorithmNames.put(ID_ML_DSA_44, "ML-DSA-44");
@@ -230,7 +258,10 @@ public class PdfPKCS7 {
         allowedDigests.put("RIPEMD-256", "1.3.36.3.2.3");
         // SHA-3 family (FIPS 202)
         allowedDigests.put(DIGEST_SHA3_256, "2.16.840.1.101.3.4.2.8");
+        allowedDigests.put(DIGEST_SHA3_384, "2.16.840.1.101.3.4.2.9");
         allowedDigests.put(DIGEST_SHA3_512, "2.16.840.1.101.3.4.2.10");
+        // SHAKE256 with an output of 512 bits (RFC 8702)
+        allowedDigests.put(DIGEST_SHAKE256, "2.16.840.1.101.3.4.2.12");
     }
 
     private final List<Certificate> certs;
@@ -243,6 +274,9 @@ public class PdfPKCS7 {
     private List<Certificate> signCerts;
     private X509Certificate signCert;
     private byte[] digest;
+    // The digest accumulates the signed content across successive update() calls, exactly like the Signature below,
+    // so it has to live as long as this object. Instances of this class are not meant to be shared between threads.
+    @SuppressWarnings("java:S9428")
     private MessageDigest messageDigest;
     private String digestAlgorithm, digestEncryptionAlgorithm;
     private Signature sig;
@@ -278,7 +312,8 @@ public class PdfPKCS7 {
      * @param certsKey    the /Cert key
      * @param provider    the provider or <code>null</code> for the default provider
      */
-    @SuppressWarnings("unchecked")
+    // SHA-1 is required by the PDF signature sub-filter adbe.x509.rsa_sha1
+    @SuppressWarnings({"unchecked", "java:S4790"})
     public PdfPKCS7(byte[] contentsKey, byte[] certsKey, String provider) {
         try {
             this.provider = provider;
@@ -319,17 +354,16 @@ public class PdfPKCS7 {
                 // Basic checks to make sure it's a PKCS#7 SignedData Object
                 //
                 pkcs = din.readObject();
-            } catch (IOException e) {
+            } catch (IOException _) {
                 throw new IllegalArgumentException(
                         MessageLocalization
                                 .getComposedMessage("can.t.decode.pkcs7signeddata.object"));
             }
-            if (!(pkcs instanceof ASN1Sequence)) {
+            if (!(pkcs instanceof ASN1Sequence signedData)) {
                 throw new IllegalArgumentException(
                         MessageLocalization
                                 .getComposedMessage("not.a.valid.pkcs.7.object.not.a.sequence"));
             }
-            ASN1Sequence signedData = (ASN1Sequence) pkcs;
             ASN1ObjectIdentifier objId = (ASN1ObjectIdentifier) signedData
                     .getObjectAt(0);
             if (!objId.getId().equals(ID_PKCS7_SIGNED_DATA)) {
@@ -542,7 +576,8 @@ public class PdfPKCS7 {
             } else if (digestEncryptionAlgorithm.equals("EC") || digestEncryptionAlgorithm.equals("ECDSA")) {
                 digestEncryptionAlgorithm = ID_ECDSA;
             } else if (isMlDsaName(digestEncryptionAlgorithm)) {
-                digestEncryptionAlgorithm = mlDsaOid(digestEncryptionAlgorithm);
+                digestEncryptionAlgorithm = mlDsaOid(digestEncryptionAlgorithm, privKey);
+                checkMlDsaDigest();
             } else {
                 throw new NoSuchAlgorithmException(
                         MessageLocalization.getComposedMessage("unknown.key.algorithm.1",
@@ -609,23 +644,79 @@ public class PdfPKCS7 {
      * ML-DSA (NIST FIPS 204) post-quantum signature algorithm. The legacy
      * Bouncy Castle "Dilithium" names are accepted as aliases.
      */
-    private static boolean isMlDsaName(String name) {
+    static boolean isMlDsaName(String name) {
         return name != null && (name.startsWith("ML-DSA") || name.startsWith("Dilithium"));
     }
 
     /**
-     * Maps a JCE ML-DSA / Dilithium key or signature algorithm name to the
-     * corresponding NIST OID. Defaults to ML-DSA-65 when the parameter set is
-     * not explicitly encoded in the name.
+     * Maps the name of an ML-DSA parameter set to its NIST OID.
+     *
+     * @return the OID or <CODE>null</CODE> if the name does not say which parameter set it is
      */
-    private static String mlDsaOid(String name) {
-        if ("ML-DSA-44".equals(name) || "Dilithium2".equals(name)) {
-            return ID_ML_DSA_44;
+    private static String mlDsaParameterSetOid(String name) {
+        return switch (name) {
+            case "ML-DSA-44", "Dilithium2" -> ID_ML_DSA_44;
+            case "ML-DSA-65", "Dilithium3" -> ID_ML_DSA_65;
+            case "ML-DSA-87", "Dilithium5" -> ID_ML_DSA_87;
+            default -> null;
+        };
+    }
+
+    /**
+     * Finds the NIST OID of the ML-DSA parameter set that is used to sign.
+     * <p>
+     * The keys of the JDK are all named "ML-DSA" and carry their parameter set as a {@link NamedParameterSpec}. The
+     * keys of other providers have the parameter set in their name. When neither says which parameter set it is, as
+     * for an external signature made with "ML-DSA", it is taken from the public key of the signing certificate.
+     *
+     * @param name the JCE name of the key or signature algorithm
+     * @param key  the private key or <CODE>null</CODE> for an external signature
+     */
+    private String mlDsaOid(String name, PrivateKey key) throws NoSuchAlgorithmException {
+        String oid = null;
+        if (key != null && key.getParams() instanceof NamedParameterSpec spec) {
+            oid = mlDsaParameterSetOid(spec.getName());
         }
-        if ("ML-DSA-87".equals(name) || "Dilithium5".equals(name)) {
-            return ID_ML_DSA_87;
+        if (oid == null) {
+            oid = mlDsaParameterSetOid(name);
         }
-        return ID_ML_DSA_65;
+        if (oid == null && signCert != null) {
+            String keyOid = SubjectPublicKeyInfo.getInstance(signCert.getPublicKey().getEncoded())
+                    .getAlgorithm().getAlgorithm().getId();
+            if (ML_DSA_DIGESTS.containsKey(keyOid)) {
+                oid = keyOid;
+            }
+        }
+        if (oid == null) {
+            throw new NoSuchAlgorithmException(
+                    MessageLocalization.getComposedMessage("unknown.key.algorithm.1", name));
+        }
+        return oid;
+    }
+
+    /**
+     * Checks that the digest algorithm is strong enough for the ML-DSA parameter set that signs, see RFC 9882.
+     */
+    private void checkMlDsaDigest() throws NoSuchAlgorithmException {
+        Set<String> suitable = ML_DSA_DIGESTS.get(digestEncryptionAlgorithm);
+        if (suitable != null && !suitable.contains(getHashAlgorithm())) {
+            throw new NoSuchAlgorithmException(MessageLocalization.getComposedMessage(
+                    "the.digest.1.is.not.suitable.for.2", getHashAlgorithm(),
+                    getAlgorithm(digestEncryptionAlgorithm)));
+        }
+    }
+
+    /**
+     * Writes an AlgorithmIdentifier. The identifiers of an ML-DSA signature have no parameters, see RFC 9882. The
+     * others keep the NULL parameters that they always had.
+     */
+    private DERSequence algorithmIdentifier(String oid) {
+        ASN1EncodableVector v = new ASN1EncodableVector();
+        v.add(new ASN1ObjectIdentifier(oid));
+        if (!ML_DSA_DIGESTS.containsKey(digestEncryptionAlgorithm)) {
+            v.add(DERNull.INSTANCE);
+        }
+        return new DERSequence(v);
     }
 
     /**
@@ -662,7 +753,11 @@ public class PdfPKCS7 {
     }
 
     /**
-     * Verifies a single certificate.
+     * Verifies a single certificate: that it has no unsupported critical extension, that it is valid at the given
+     * date, and that it is not listed in the given certificate revocation lists.
+     * <p>
+     * The certificate revocation lists are used as they are. Their signatures, issuers and validity are not checked,
+     * so only pass lists from a trusted source, not lists that were embedded in the signature.
      *
      * @param cert     the certificate to verify
      * @param crls     the certificate revocation list or <CODE>null</CODE>
@@ -694,10 +789,19 @@ public class PdfPKCS7 {
     }
 
     /**
-     * Verifies a certificate chain against a KeyStore.
+     * Verifies a certificate against a KeyStore.
+     * <p>
+     * The first certificate of <CODE>certs</CODE> is the one that is verified, which is the signing certificate for
+     * the arrays returned by {@link #getSignCertificateChain()} and {@link #getCertificates()}. It is accepted when
+     * it is one of the trusted certificates of the KeyStore, or when a certification path leads from it to one of
+     * them. The other certificates of <CODE>certs</CODE> are only used as intermediate certificates of that path.
+     * <p>
+     * The path is validated with the PKIX algorithm: every certificate has to be issued by the next one, and the
+     * issuing certificates have to be certification authorities. Revocation is only checked against the given
+     * certificate revocation lists.
      *
-     * @param certs    the certificate chain
-     * @param keystore the <CODE>KeyStore</CODE>
+     * @param certs    the certificate to verify, followed by the other certificates of its chain
+     * @param keystore the <CODE>KeyStore</CODE> with the trusted certificates
      * @param crls     the certificate revocation list or <CODE>null</CODE>
      * @param calendar the date or <CODE>null</CODE> for the current date
      * @return <CODE>null</CODE> if the certificate chain could be validated or a
@@ -709,54 +813,76 @@ public class PdfPKCS7 {
         if (calendar == null) {
             calendar = new GregorianCalendar();
         }
-        for (int k = 0; k < certs.length; ++k) {
-            X509Certificate cert = (X509Certificate) certs[k];
-            String err = verifyCertificate(cert, crls, calendar);
-            if (err != null) {
-                return new Object[]{cert, err};
-            }
-            try {
-                for (Enumeration aliases = keystore.aliases(); aliases
-                        .hasMoreElements(); ) {
-                    try {
-                        String alias = (String) aliases.nextElement();
-                        if (!keystore.isCertificateEntry(alias)) {
-                            continue;
-                        }
-                        X509Certificate certStoreX509 = (X509Certificate) keystore
-                                .getCertificate(alias);
-                        if (verifyCertificate(certStoreX509, crls, calendar) != null) {
-                            continue;
-                        }
-                        try {
-                            cert.verify(certStoreX509.getPublicKey());
-                            return null;
-                        } catch (Exception ignored) {
-                        }
-                    } catch (Exception ignored) {
-                    }
-                }
-            } catch (Exception ignored) {
-            }
-            int j;
-            for (j = 0; j < certs.length; ++j) {
-                if (j == k) {
-                    continue;
-                }
-                X509Certificate certNext = (X509Certificate) certs[j];
-                try {
-                    cert.verify(certNext.getPublicKey());
-                    break;
-                } catch (Exception ignored) {
+        if (certs == null || certs.length == 0) {
+            return new Object[]{null, "There is no certificate to verify"};
+        }
+        X509Certificate cert = (X509Certificate) certs[0];
+        String err = verifyCertificate(cert, crls, calendar);
+        if (err != null) {
+            return new Object[]{cert, err};
+        }
+        try {
+            Set<TrustAnchor> anchors = getTrustAnchors(keystore, crls, calendar);
+            for (TrustAnchor anchor : anchors) {
+                if (cert.equals(anchor.getTrustedCert())) {
+                    return null;
                 }
             }
-            if (j == certs.length) {
-                return new Object[]{cert,
-                        "Cannot be verified against the KeyStore or the certificate chain"};
+            if (anchors.isEmpty()) {
+                return new Object[]{cert, CANNOT_BE_VERIFIED};
+            }
+            return verifyCertificationPath(cert, certs, anchors, crls, calendar);
+        } catch (CertPathBuilderException _) {
+            return new Object[]{cert, CANNOT_BE_VERIFIED};
+        } catch (GeneralSecurityException e) {
+            return new Object[]{cert, CANNOT_BE_VERIFIED + ": " + e.getMessage()};
+        }
+    }
+
+    /**
+     * Gets the certificates of a KeyStore that are trusted and valid at the given date.
+     */
+    private static Set<TrustAnchor> getTrustAnchors(KeyStore keystore, Collection crls, Calendar calendar)
+            throws GeneralSecurityException {
+        Set<TrustAnchor> anchors = new HashSet<>();
+        for (Enumeration<String> aliases = keystore.aliases(); aliases.hasMoreElements(); ) {
+            String alias = aliases.nextElement();
+            if (!keystore.isCertificateEntry(alias)
+                    || !(keystore.getCertificate(alias) instanceof X509Certificate trusted)) {
+                continue;
+            }
+            if (verifyCertificate(trusted, crls, calendar) == null) {
+                anchors.add(new TrustAnchor(trusted, null));
             }
         }
-        return new Object[]{null,
-                "Invalid state. Possible circular certificate chain"};
+        return anchors;
+    }
+
+    /**
+     * Builds and validates the certification path from a certificate to one of the trust anchors.
+     *
+     * @return <CODE>null</CODE> if the path is valid or the failed certificate and the error message
+     * @throws CertPathBuilderException if there is no valid path
+     */
+    private static Object[] verifyCertificationPath(X509Certificate cert, Certificate[] certs,
+            Set<TrustAnchor> anchors, Collection crls, Calendar calendar) throws GeneralSecurityException {
+        X509CertSelector target = new X509CertSelector();
+        target.setCertificate(cert);
+        PKIXBuilderParameters parameters = new PKIXBuilderParameters(anchors, target);
+        parameters.addCertStore(CertStore.getInstance("Collection",
+                new CollectionCertStoreParameters(Arrays.asList(certs))));
+        parameters.setDate(calendar.getTime());
+        // revocation is checked below, against the certificate revocation lists that were passed in
+        parameters.setRevocationEnabled(false);
+        PKIXCertPathBuilderResult result =
+                (PKIXCertPathBuilderResult) CertPathBuilder.getInstance("PKIX").build(parameters);
+        for (Certificate intermediate : result.getCertPath().getCertificates()) {
+            String err = verifyCertificate((X509Certificate) intermediate, crls, calendar);
+            if (err != null) {
+                return new Object[]{intermediate, err};
+            }
+        }
+        return null;
     }
 
     /**
@@ -904,6 +1030,11 @@ public class PdfPKCS7 {
     /**
      * Gets the timestamp date
      *
+     * <p>
+     * The date is read from the timestamp token as it is. The signature and the certificate of the timestamp
+     * authority are not verified by this class, so the date is only as trustworthy as the source of the document.
+     * {@link #verifyTimestampImprint()} only checks that the token belongs to this signature.
+     *
      * @return a date
      * @since 2.1.6
      */
@@ -980,6 +1111,18 @@ public class PdfPKCS7 {
 
     /**
      * Verify the digest.
+     * <p>
+     * This only checks the integrity of the signed bytes: that they were signed with the private key of the
+     * certificate returned by {@link #getSigningCertificate()}. It says nothing about who holds that key. A signature
+     * made with a self-signed certificate verifies as well. To decide whether a signature can be trusted, also
+     * <ul>
+     * <li>verify the signing certificate against trusted certificates, see
+     * {@link #verifyCertificates(Certificate[], KeyStore, Collection, Calendar)},</li>
+     * <li>check that the signature covers the whole document, see
+     * {@link AcroFields#signatureCoversWholeDocument(String)},</li>
+     * <li>check that the digest algorithm, see {@link #getHashAlgorithm()}, is acceptable. Signatures made with MD2,
+     * MD5 or RIPEMD128 are verified by this method, but those algorithms are not collision resistant.</li>
+     * </ul>
      *
      * @return <CODE>true</CODE> if the signature checks out, <CODE>false</CODE>
      * otherwise
@@ -1028,13 +1171,17 @@ public class PdfPKCS7 {
     }
 
     /**
-     * Get all the X.509 certificates associated with this PKCS#7 object in no particular order. Other certificates,
-     * from OCSP for example, will also be included.
+     * Get all the X.509 certificates associated with this PKCS#7 object. The signing certificate comes first, the
+     * others follow in no particular order. Other certificates, from OCSP for example, will also be included.
      *
      * @return the X.509 certificates associated with this PKCS#7 object
      */
     public Certificate[] getCertificates() {
-        return certs.toArray(new Certificate[0]);
+        List<Certificate> all = new ArrayList<>(certs);
+        if (signCert != null && all.remove(signCert)) {
+            all.add(0, signCert);
+        }
+        return all.toArray(new Certificate[0]);
     }
 
     // OJO... Modificacion de
@@ -1202,7 +1349,7 @@ public class PdfPKCS7 {
         // ML-DSA (NIST FIPS 204) is a single-shot signature scheme whose JCE
         // service name (e.g. "ML-DSA-65") is not combined with a separate
         // message-digest algorithm.
-        if (dea.startsWith("ML-DSA")) {
+        if (dea != null && dea.startsWith("ML-DSA")) {
             return dea;
         }
 
@@ -1219,7 +1366,13 @@ public class PdfPKCS7 {
     }
 
     /**
-     * Checks if OCSP revocation refers to the document signing certificate.
+     * Checks the OCSP response that is embedded in the signature: it has to be about the document signing
+     * certificate, state that the certificate is good, and be signed by the issuer of the signing certificate or
+     * by a responder certificate that the issuer issued for OCSP signing.
+     * <p>
+     * The issuer is taken from the certificates of the signature. Whether the issuer can be trusted is a separate
+     * question, see {@link #verifyCertificates(Certificate[], KeyStore, Collection, Calendar)}. The response is not
+     * checked for its age.
      *
      * @return true if it checks false otherwise
      * @since 2.1.6
@@ -1241,13 +1394,19 @@ public class PdfPKCS7 {
             // Felix--------------------------------------------------
             // CertificateID tis = new CertificateID(CertificateID.HASH_SHA1, isscer,
             // sigcer.getSerialNumber());
-            DigestCalculatorProvider digCalcProv = new JcaDigestCalculatorProviderBuilder()
-                    .setProvider(provider).build();
+            JcaDigestCalculatorProviderBuilder digCalcProvBuilder = new JcaDigestCalculatorProviderBuilder();
+            if (provider != null) {
+                // without this check, the default provider (null) made every response invalid
+                digCalcProvBuilder.setProvider(provider);
+            }
+            DigestCalculatorProvider digCalcProv = digCalcProvBuilder.build();
             CertificateID id = new CertificateID(
                     digCalcProv.get(CertificateID.HASH_SHA1),
                     new JcaX509CertificateHolder(isscer), sigcer.getSerialNumber());
 
-            return id.equals(cid);
+            // a response without a status object says that the certificate is good
+            return id.equals(cid) && sr.getCertStatus() == null
+                    && OcspClientBouncyCastle.isSignedByIssuerOrDelegate(basicResp, isscer);
             // ******************************************************************************
         } catch (Exception ignored) {
         }
@@ -1300,7 +1459,12 @@ public class PdfPKCS7 {
             } else if (digestEncryptionAlgorithm.equals("EC")) {
                 digestEncryptionAlgorithm = ID_ECDSA;
             } else if (isMlDsaName(digestEncryptionAlgorithm)) {
-                this.digestEncryptionAlgorithm = mlDsaOid(digestEncryptionAlgorithm);
+                try {
+                    this.digestEncryptionAlgorithm = mlDsaOid(digestEncryptionAlgorithm, null);
+                    checkMlDsaDigest();
+                } catch (NoSuchAlgorithmException e) {
+                    throw new ExceptionConverter(e);
+                }
             } else {
                 throw new ExceptionConverter(new NoSuchAlgorithmException(
                         MessageLocalization.getComposedMessage("unknown.key.algorithm.1",
@@ -1364,10 +1528,7 @@ public class PdfPKCS7 {
             // Create the set of Hash algorithms
             ASN1EncodableVector digestAlgorithms = new ASN1EncodableVector();
             for (String digestalgo : digestalgos) {
-                ASN1EncodableVector algos = new ASN1EncodableVector();
-                algos.add(new ASN1ObjectIdentifier(digestalgo));
-                algos.add(DERNull.INSTANCE);
-                digestAlgorithms.add(new DERSequence(algos));
+                digestAlgorithms.add(algorithmIdentifier(digestalgo));
             }
 
             // Create the contentInfo.
@@ -1403,10 +1564,7 @@ public class PdfPKCS7 {
             signerinfo.add(new DERSequence(v));
 
             // Add the digestAlgorithm
-            v = new ASN1EncodableVector();
-            v.add(new ASN1ObjectIdentifier(digestAlgorithm));
-            v.add(DERNull.INSTANCE);
-            signerinfo.add(new DERSequence(v));
+            signerinfo.add(algorithmIdentifier(digestAlgorithm));
 
             // add the authenticated attribute if present
             if (secondDigest != null && signingTime != null) {
@@ -1414,10 +1572,7 @@ public class PdfPKCS7 {
                         getAuthenticatedAttributeSet(secondDigest, signingTime, ocsp)));
             }
             // Add the digestEncryptionAlgorithm
-            v = new ASN1EncodableVector();
-            v.add(new ASN1ObjectIdentifier(digestEncryptionAlgorithm));
-            v.add(DERNull.INSTANCE);
-            signerinfo.add(new DERSequence(v));
+            signerinfo.add(algorithmIdentifier(digestEncryptionAlgorithm));
 
             // Add the digest
             signerinfo.add(new DEROctetString(digest));
@@ -1623,6 +1778,9 @@ public class PdfPKCS7 {
     /**
      * Getter for property signDate.
      *
+     * <p>
+     * The date is the one the signer wrote into the signature dictionary. It is not authenticated.
+     *
      * @return Value of property signDate.
      */
     public Calendar getSignDate() {
@@ -1807,7 +1965,7 @@ public class PdfPKCS7 {
                     if (id == null) {
                         continue;
                     }
-                    List<String> vs = valuesMap.computeIfAbsent(id, k -> new ArrayList<>());
+                    List<String> vs = valuesMap.computeIfAbsent(id, _ -> new ArrayList<>());
                     vs.add(((ASN1String) s.getObjectAt(1)).getString());
                 }
             }
@@ -1833,7 +1991,7 @@ public class PdfPKCS7 {
 
                 String id = token.substring(0, index).toUpperCase();
                 String value = token.substring(index + 1);
-                List<String> vs = valuesMap.computeIfAbsent(id, k -> new ArrayList<>());
+                List<String> vs = valuesMap.computeIfAbsent(id, _ -> new ArrayList<>());
                 vs.add(value);
             }
 

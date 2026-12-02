@@ -49,7 +49,13 @@ public class CMapParser {
     private static final String MARK_END_OF_DICTIONARY = ">>";
     private static final String MARK_END_OF_ARRAY = "]";
 
+    /**
+     * The deepest nesting of arrays and dictionaries that is parsed.
+     */
+    private static final int MAX_NESTING_DEPTH = 256;
+
     private byte[] tokenParserByteBuffer = new byte[512];
+    private int nestingDepth;
 
     /**
      * Creates a new instance of CMapParser.
@@ -86,47 +92,40 @@ public class CMapParser {
         Object previousToken = null;
         Object token = null;
         while ((token = parseNextToken(cmapStream)) != null) {
-            if (token instanceof Operator) {
-                Operator op = (Operator) token;
+            if (token instanceof Operator op) {
                 switch (op.op) {
-                    case BEGIN_CODESPACE_RANGE: {
+                    case BEGIN_CODESPACE_RANGE -> {
                         Number cosCount = (Number) previousToken;
                         for (int j = 0; j < cosCount.intValue(); j++) {
-                            byte[] startRange = (byte[]) parseNextToken(cmapStream);
-                            byte[] endRange = (byte[]) parseNextToken(cmapStream);
+                            byte[] startRange = (byte[]) parseRequiredToken(cmapStream);
+                            byte[] endRange = (byte[]) parseRequiredToken(cmapStream);
                             CodespaceRange range = new CodespaceRange();
                             range.setStart(startRange);
                             range.setEnd(endRange);
                             result.addCodespaceRange(range);
                         }
-                        break;
                     }
-                    case BEGIN_BASE_FONT_CHAR: {
+                    case BEGIN_BASE_FONT_CHAR -> {
                         Number cosCount = (Number) previousToken;
                         for (int j = 0; j < cosCount.intValue(); j++) {
-                            byte[] inputCode = (byte[]) parseNextToken(cmapStream);
-                            Object nextToken = parseNextToken(cmapStream);
-                            if (nextToken instanceof byte[]) {
-                                byte[] bytes = (byte[]) nextToken;
-                                String value = createStringFromBytes(bytes);
-                                result.addMapping(inputCode, value);
-                            } else if (nextToken instanceof LiteralName) {
-                                result.addMapping(inputCode, ((LiteralName) nextToken).name);
-                            } else {
-                                throw new IOException(MessageLocalization.getComposedMessage(
+                            byte[] inputCode = (byte[]) parseRequiredToken(cmapStream);
+                            Object nextToken = parseRequiredToken(cmapStream);
+                            switch (nextToken) {
+                                case byte[] bytes -> result.addMapping(inputCode, createStringFromBytes(bytes));
+                                case LiteralName literalName -> result.addMapping(inputCode, literalName.name);
+                                case null, default -> throw new IOException(MessageLocalization.getComposedMessage(
                                         "error.parsing.cmap.beginbfchar.expected.cosstring.or.cosname.and.not.1",
                                         nextToken));
                             }
                         }
-                        break;
                     }
-                    case BEGIN_BASE_FONT_RANGE: {
+                    case BEGIN_BASE_FONT_RANGE -> {
                         Number cosCount = (Number) previousToken;
 
                         for (int j = 0; j < cosCount.intValue(); j++) {
-                            byte[] startCode = (byte[]) parseNextToken(cmapStream);
-                            byte[] endCode = (byte[]) parseNextToken(cmapStream);
-                            Object nextToken = parseNextToken(cmapStream);
+                            byte[] startCode = (byte[]) parseRequiredToken(cmapStream);
+                            byte[] endCode = (byte[]) parseRequiredToken(cmapStream);
+                            Object nextToken = parseRequiredToken(cmapStream);
                             List array = null;
                             byte[] tokenBytes = null;
                             if (nextToken instanceof List) {
@@ -158,13 +157,74 @@ public class CMapParser {
                                 }
                             }
                         }
-                        break;
                     }
                 }
             }
             previousToken = token;
         }
         return result;
+    }
+
+    /**
+     * Reads the next token of an entry that the CMap announced.
+     *
+     * @throws IOException if the input ends before the entry does
+     */
+    private Object parseRequiredToken(PushbackInputStream is) throws IOException {
+        Object token = parseNextToken(is);
+        if (token == null) {
+            throw new IOException(MessageLocalization.getComposedMessage("unexpected.end.of.file"));
+        }
+        return token;
+    }
+
+    private void enterNestedToken() throws IOException {
+        if (nestingDepth >= MAX_NESTING_DEPTH) {
+            throw new IOException(MessageLocalization.getComposedMessage("cmap.nesting.too.deep"));
+        }
+        ++nestingDepth;
+    }
+
+    private List<Object> parseArray(PushbackInputStream is) throws IOException {
+        enterNestedToken();
+        try {
+            List<Object> list = new ArrayList<>();
+            Object nextToken = parseRequiredToken(is);
+            while (nextToken != MARK_END_OF_ARRAY) {
+                list.add(nextToken);
+                nextToken = parseRequiredToken(is);
+            }
+            return list;
+        } finally {
+            --nestingDepth;
+        }
+    }
+
+    private Map<String, Object> parseDictionary(PushbackInputStream is) throws IOException {
+        enterNestedToken();
+        try {
+            Map<String, Object> result = new HashMap<>();
+            Object key = parseNextToken(is);
+            while (key instanceof LiteralName && key != MARK_END_OF_DICTIONARY) {
+                Object value = parseNextToken(is);
+                result.put(((LiteralName) key).name, value);
+                key = parseNextToken(is);
+            }
+            return result;
+        } finally {
+            --nestingDepth;
+        }
+    }
+
+    /**
+     * Makes room for one more byte of a hexadecimal string.
+     */
+    private void ensureTokenBufferCapacity(int index) {
+        if (index >= tokenParserByteBuffer.length) {
+            byte[] larger = new byte[tokenParserByteBuffer.length * 2];
+            System.arraycopy(tokenParserByteBuffer, 0, larger, 0, tokenParserByteBuffer.length);
+            tokenParserByteBuffer = larger;
+        }
     }
 
     private Object parseNextToken(PushbackInputStream is) throws IOException {
@@ -175,16 +235,15 @@ public class CMapParser {
             nextByte = is.read();
         }
         switch (nextByte) {
-            case '%': {
+            case '%' -> {
                 //header operations, for now return the entire line
                 //may need to smarter in the future
                 StringBuffer buffer = new StringBuffer();
                 buffer.append((char) nextByte);
                 readUntilEndOfLine(is, buffer);
                 retval = buffer.toString();
-                break;
             }
-            case '(': {
+            case '(' -> {
                 StringBuilder buffer = new StringBuilder();
                 int stringByte = is.read();
 
@@ -193,9 +252,8 @@ public class CMapParser {
                     stringByte = is.read();
                 }
                 retval = buffer.toString();
-                break;
             }
-            case '>': {
+            case '>' -> {
                 int secondCloseBrace = is.read();
                 if (secondCloseBrace == '>') {
                     retval = MARK_END_OF_DICTIONARY;
@@ -203,37 +261,19 @@ public class CMapParser {
                     throw new IOException(
                             MessageLocalization.getComposedMessage("error.expected.the.end.of.a.dictionary"));
                 }
-                break;
             }
-            case ']': {
+            case ']' -> {
                 retval = MARK_END_OF_ARRAY;
-                break;
             }
-            case '[': {
-                List<Object> list = new ArrayList<>();
-
-                Object nextToken = parseNextToken(is);
-                while (nextToken != MARK_END_OF_ARRAY) {
-                    list.add(nextToken);
-                    nextToken = parseNextToken(is);
-                }
-                retval = list;
-                break;
+            case '[' -> {
+                retval = parseArray(is);
             }
-            case '<': {
+            case '<' -> {
                 int theNextByte = is.read();
                 if (theNextByte == '<') {
-                    Map<String, Object> result = new HashMap<>();
                     //we are reading a dictionary
-                    Object key = parseNextToken(is);
-                    while (key instanceof LiteralName && key != MARK_END_OF_DICTIONARY) {
-                        Object value = parseNextToken(is);
-                        result.put(((LiteralName) key).name, value);
-                        key = parseNextToken(is);
-                    }
-                    retval = result;
+                    retval = parseDictionary(is);
                 } else {
-                    //won't read more than 512 bytes
 
                     int multiplyer = 16;
                     int bufferIndex = -1;
@@ -256,6 +296,7 @@ public class CMapParser {
                         intValue *= multiplyer;
                         if (multiplyer == 16) {
                             bufferIndex++;
+                            ensureTokenBufferCapacity(bufferIndex);
                             tokenParserByteBuffer[bufferIndex] = 0;
                             multiplyer = 1;
                         } else {
@@ -268,9 +309,8 @@ public class CMapParser {
                     System.arraycopy(tokenParserByteBuffer, 0, finalResult, 0, bufferIndex + 1);
                     retval = finalResult;
                 }
-                break;
             }
-            case '/': {
+            case '/' -> {
                 StringBuilder buffer = new StringBuilder();
                 int stringByte = is.read();
 
@@ -279,22 +319,11 @@ public class CMapParser {
                     stringByte = is.read();
                 }
                 retval = new LiteralName(buffer.toString());
-                break;
             }
-            case -1: {
+            case -1 -> {
                 //EOF return null;
-                break;
             }
-            case '0':
-            case '1':
-            case '2':
-            case '3':
-            case '4':
-            case '5':
-            case '6':
-            case '7':
-            case '8':
-            case '9': {
+            case '0', '1', '2', '3', '4', '5', '6', '7', '8', '9' -> {
                 StringBuilder buffer = new StringBuilder();
                 buffer.append((char) nextByte);
                 nextByte = is.read();
@@ -312,9 +341,8 @@ public class CMapParser {
                 } else {
                     retval = Integer.valueOf(buffer.toString());
                 }
-                break;
             }
-            default: {
+            default -> {
                 StringBuilder buffer = new StringBuilder();
                 buffer.append((char) nextByte);
                 nextByte = is.read();
@@ -325,7 +353,6 @@ public class CMapParser {
                 }
                 retval = new Operator(buffer.toString());
 
-                break;
             }
         }
         return retval;

@@ -209,22 +209,22 @@ public final class SimpleXMLParser {
         // FF FE 00 00  UTF-32LE
         // FF FE .. ..  UTF-16LE
         switch (bom[0]) {
-            case (byte) 0x00:
+            case (byte) 0x00 -> {
                 if (bom[1] == (byte) 0x00 && bom[2] == (byte) 0xFE && bom[3] == (byte) 0xFF) {
                     return Optional.of(Charset.forName("UTF-32BE"));
                 }
-                break;
-            case (byte) 0xEF:
+            }
+            case (byte) 0xEF -> {
                 if (bom[1] == (byte) 0xBB && bom[2] == (byte) 0xBF) {
                     return Optional.of(StandardCharsets.UTF_8);
                 }
-                break;
-            case (byte) 0xFE:
+            }
+            case (byte) 0xFE -> {
                 if (bom[1] == (byte) 0xFF) {
                     return Optional.of(StandardCharsets.UTF_16BE);
                 }
-                break;
-            case (byte) 0xFF:
+            }
+            case (byte) 0xFF -> {
                 if (bom[1] == (byte) 0xFE) {
                     if (bom[2] == (byte) 0x00 && bom[3] == (byte) 0x00) {
                         return Optional.of(Charset.forName("UTF-32LE"));
@@ -232,7 +232,7 @@ public final class SimpleXMLParser {
                         return Optional.of(StandardCharsets.UTF_16LE);
                     }
                 }
-                break;
+            }
         }
         return Optional.empty();
     }
@@ -266,7 +266,7 @@ public final class SimpleXMLParser {
             } else {
                 try {
                     encoding = Charset.forName(decl);
-                } catch (UnsupportedCharsetException e) {
+                } catch (UnsupportedCharsetException _) {
                     encoding = Charset.forName(IanaEncodings.getJavaEncoding(decl));
                 }
             }
@@ -313,8 +313,8 @@ public final class SimpleXMLParser {
      */
     private void go(Reader r) throws IOException {
         BufferedReader reader;
-        if (r instanceof BufferedReader) {
-            reader = (BufferedReader) r;
+        if (r instanceof BufferedReader bufferedReader) {
+            reader = bufferedReader;
         } else {
             reader = new BufferedReader(r);
         }
@@ -362,14 +362,14 @@ public final class SimpleXMLParser {
 
             switch (state) {
                 // we are in an unknown state before there's actual content
-                case UNKNOWN:
+                case UNKNOWN -> {
                     if (character == '<') {
                         saveState(TEXT);
                         state = TAG_ENCOUNTERED;
                     }
-                    break;
+                }
                 // we can encounter any content
-                case TEXT:
+                case TEXT -> {
                     if (character == '<') {
                         flush();
                         saveState(state);
@@ -388,10 +388,10 @@ public final class SimpleXMLParser {
                         text.append((char) character);
                         nowhite = true;
                     }
-                    break;
+                }
                 // we have just seen a < and are wondering what we are looking at
                 // <foo>, </foo>, <!-- ... --->, etc.
-                case TAG_ENCOUNTERED:
+                case TAG_ENCOUNTERED -> {
                     initTag();
                     if (character == '/') {
                         state = IN_CLOSETAG;
@@ -402,10 +402,10 @@ public final class SimpleXMLParser {
                         text.append((char) character);
                         state = EXAMIN_TAG;
                     }
-                    break;
+                }
                 // we are processing something like this <foo ... >.
                 // It could still be a <!-- ... --> or something.
-                case EXAMIN_TAG:
+                case EXAMIN_TAG -> {
                     if (character == '>') {
                         doTag();
                         processTag(true);
@@ -428,9 +428,9 @@ public final class SimpleXMLParser {
                     } else {
                         text.append((char) character);
                     }
-                    break;
+                }
                 // we know the name of the tag now.
-                case TAG_EXAMINED:
+                case TAG_EXAMINED -> {
                     if (character == '>') {
                         processTag(true);
                         initTag();
@@ -443,10 +443,10 @@ public final class SimpleXMLParser {
                         text.append((char) character);
                         state = ATTRIBUTE_KEY;
                     }
-                    break;
+                }
 
                 // we are processing a closing tag: e.g. </foo>
-                case IN_CLOSETAG:
+                case IN_CLOSETAG -> {
                     if (character == '>') {
                         doTag();
                         processTag(false);
@@ -459,11 +459,11 @@ public final class SimpleXMLParser {
                             text.append((char) character);
                         }
                     }
-                    break;
+                }
 
                 // we have just seen something like this: <foo a="b"/
                 // and are looking for the final >.
-                case SINGLE_TAG:
+                case SINGLE_TAG -> {
                     if (character != '>') {
                         throwException(MessageLocalization.getComposedMessage("expected.gt.for.tag.lt.1.gt", tag));
                     }
@@ -476,10 +476,10 @@ public final class SimpleXMLParser {
                         return;
                     }
                     state = restoreState();
-                    break;
+                }
 
                 // we are processing CDATA
-                case CDATA:
+                case CDATA -> {
                     if (character == '>'
                             && text.toString().endsWith("]]")) {
                         text.setLength(text.length() - 2);
@@ -488,11 +488,11 @@ public final class SimpleXMLParser {
                     } else {
                         text.append((char) character);
                     }
-                    break;
+                }
 
                 // we are processing a comment.  We are inside
                 // the <!-- .... --> looking for the -->.
-                case COMMENT:
+                case COMMENT -> {
                     if (character == '>'
                             && text.toString().endsWith("--")) {
                         text.setLength(text.length() - 2);
@@ -501,20 +501,20 @@ public final class SimpleXMLParser {
                     } else {
                         text.append((char) character);
                     }
-                    break;
+                }
 
                 // We are inside one of these <? ... ?> or one of these <!DOCTYPE ... >
-                case PI:
+                case PI -> {
                     if (character == '>') {
                         state = restoreState();
                         if (state == TEXT) {
                             state = UNKNOWN;
                         }
                     }
-                    break;
+                }
 
                 // we are processing an entity, e.g. &lt;, &#187;, etc.
-                case ENTITY:
+                case ENTITY -> {
                     if (character == ';') {
                         state = restoreState();
                         String cent = entity.toString();
@@ -535,9 +535,9 @@ public final class SimpleXMLParser {
                     } else {
                         entity.append((char) character);
                     }
-                    break;
+                }
                 // We are processing the quoted right-hand side of an element's attribute.
-                case QUOTE:
+                case QUOTE -> {
                     if (html && quoteCharacter == ' ' && character == '>') {
                         flush();
                         processTag(true);
@@ -560,9 +560,9 @@ public final class SimpleXMLParser {
                     } else {
                         text.append((char) character);
                     }
-                    break;
+                }
 
-                case ATTRIBUTE_KEY:
+                case ATTRIBUTE_KEY -> {
                     if (Character.isWhitespace((char) character)) {
                         flush();
                         state = ATTRIBUTE_EQUAL;
@@ -577,9 +577,9 @@ public final class SimpleXMLParser {
                     } else {
                         text.append((char) character);
                     }
-                    break;
+                }
 
-                case ATTRIBUTE_EQUAL:
+                case ATTRIBUTE_EQUAL -> {
                     if (character == '=') {
                         state = ATTRIBUTE_VALUE;
                     } else if (Character.isWhitespace((char) character)) {
@@ -599,9 +599,9 @@ public final class SimpleXMLParser {
                     } else {
                         throwException(MessageLocalization.getComposedMessage("error.in.attribute.processing"));
                     }
-                    break;
+                }
 
-                case ATTRIBUTE_VALUE:
+                case ATTRIBUTE_VALUE -> {
                     if (character == '"' || character == '\'') {
                         quoteCharacter = character;
                         state = QUOTE;
@@ -619,7 +619,7 @@ public final class SimpleXMLParser {
                     } else {
                         throwException(MessageLocalization.getComposedMessage("error.in.attribute.processing"));
                     }
-                    break;
+                }
             }
         }
     }
@@ -652,29 +652,29 @@ public final class SimpleXMLParser {
      */
     private void flush() {
         switch (state) {
-            case TEXT:
-            case CDATA:
+            case TEXT, CDATA -> {
                 if (text.length() > 0) {
                     doc.text(text.toString());
                 }
-                break;
-            case COMMENT:
+            }
+            case COMMENT -> {
                 if (comment != null) {
                     comment.comment(text.toString());
                 }
-                break;
-            case ATTRIBUTE_KEY:
+            }
+            case ATTRIBUTE_KEY -> {
                 attributekey = text.toString();
                 if (html) {
                     attributekey = attributekey.toLowerCase();
                 }
-                break;
-            case QUOTE:
-            case ATTRIBUTE_VALUE:
+            }
+            case QUOTE, ATTRIBUTE_VALUE -> {
                 attributevalue = text.toString();
                 attributes.put(attributekey, attributevalue);
-                break;
-            default:
+            }
+            default -> {
+                // nothing to do
+            }
                 // do nothing
         }
         text.setLength(0);

@@ -402,7 +402,7 @@ public class IntHashtable implements Cloneable {
                         ? (Entry) table[i].clone() : null;
             }
             return t;
-        } catch (CloneNotSupportedException e) {
+        } catch (CloneNotSupportedException _) {
             // this shouldn't happen, since we are Cloneable
             throw new InternalError();
         }

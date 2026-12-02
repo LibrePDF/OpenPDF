@@ -3380,22 +3380,11 @@ public class PdfName extends PdfObject implements Comparable<PdfName> {
             c = (char) (chars[k] & 0xff);
             // Escape special characters
             switch (c) {
-                case ' ':
-                case '%':
-                case '(':
-                case ')':
-                case '<':
-                case '>':
-                case '[':
-                case ']':
-                case '{':
-                case '}':
-                case '/':
-                case '#':
+                case ' ', '%', '(', ')', '<', '>', '[', ']', '{', '}', '/', '#' -> {
                     buf.append('#');
                     buf.append(Integer.toString(c, 16));
-                    break;
-                default:
+                }
+                default -> {
                     if (c >= 32 && c <= 126) {
                         buf.append(c);
                     } else {
@@ -3405,7 +3394,7 @@ public class PdfName extends PdfObject implements Comparable<PdfName> {
                         }
                         buf.append(Integer.toString(c, 16));
                     }
-                    break;
+                }
             }
         }
         return buf.toByteArray();
@@ -3472,8 +3461,8 @@ public class PdfName extends PdfObject implements Comparable<PdfName> {
         if (this == obj) {
             return true;
         }
-        if (obj instanceof PdfName) {
-            return compareTo((PdfName) obj) == 0;
+        if (obj instanceof PdfName pdfName) {
+            return compareTo(pdfName) == 0;
         }
         return false;
     }

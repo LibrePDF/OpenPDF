@@ -88,7 +88,7 @@ public class PdfPages {
             if ((pages.size() % leafSize) == 0) {
                 parents.add(writer.getPdfIndirectReference());
             }
-            PdfIndirectReference parent = parents.get(parents.size() - 1);
+            PdfIndirectReference parent = parents.getLast();
             page.put(PdfName.PARENT, parent);
             PdfIndirectReference current = writer.getCurrentPage();
             writer.addToBody(page, current);
@@ -104,7 +104,7 @@ public class PdfPages {
                 parents.add(writer.getPdfIndirectReference());
             }
             pages.add(pageRef);
-            return parents.get(parents.size() - 1);
+            return parents.getLast();
         } catch (Exception e) {
             throw new ExceptionConverter(e);
         }

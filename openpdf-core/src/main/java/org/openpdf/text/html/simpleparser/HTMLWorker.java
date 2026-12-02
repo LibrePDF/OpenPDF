@@ -450,7 +450,7 @@ public class HTMLWorker implements SimpleXMLDocHandler, DocListener {
                 org.openpdf.text.List list = new org.openpdf.text.List(false);
                 try {
                     list.setIndentationLeft(Float.parseFloat(cprops.getProperty("indent")));
-                } catch (Exception e) {
+                } catch (Exception _) {
                     list.setAutoindent(true);
                 }
                 list.setListSymbol("\u2022");
@@ -466,7 +466,7 @@ public class HTMLWorker implements SimpleXMLDocHandler, DocListener {
                 org.openpdf.text.List list = new org.openpdf.text.List(true);
                 try {
                     list.setIndentationLeft(Float.parseFloat(cprops.getProperty("indent")));
-                } catch (Exception e) {
+                } catch (Exception _) {
                     list.setAutoindent(true);
                 }
                 stack.push(list);

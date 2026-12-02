@@ -81,7 +81,7 @@ public class GrayColor extends ExtendedColor {
     }
 
     public boolean equals(Object obj) {
-        return obj instanceof GrayColor && ((GrayColor) obj).gray == this.gray;
+        return obj instanceof GrayColor grayColor && grayColor.gray == this.gray;
     }
 
     public int hashCode() {

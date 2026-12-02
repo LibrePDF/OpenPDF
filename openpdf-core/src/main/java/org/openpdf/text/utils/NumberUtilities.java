@@ -16,7 +16,7 @@ public final class NumberUtilities {
     public static Optional<Float> parseFloat(String value) {
         try {
             return Optional.of(Float.parseFloat(value));
-        } catch (NumberFormatException e) {
+        } catch (NumberFormatException _) {
             return Optional.empty();
         }
     }
@@ -30,7 +30,7 @@ public final class NumberUtilities {
     public static Optional<Integer> parseInt(String value) {
         try {
             return Optional.of(Integer.parseInt(value));
-        } catch (NumberFormatException e) {
+        } catch (NumberFormatException _) {
             return Optional.empty();
         }
     }

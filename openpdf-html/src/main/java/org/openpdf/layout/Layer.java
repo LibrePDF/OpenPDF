@@ -239,7 +239,7 @@ public final class Layer {
     private static class ZIndexComparator implements Comparator<Layer> {
         @Override
         public int compare(Layer l1, Layer l2) {
-            return l1.getZIndex() - l2.getZIndex();
+            return Integer.compare(l1.getZIndex(), l2.getZIndex());
         }
     }
 
@@ -255,8 +255,8 @@ public final class Layer {
             Box box = blocks.get(i);
             box.paintBackground(c);
             box.paintBorder(c);
-            if (c.debugDrawBoxes() && box instanceof BlockBox) {
-                ((BlockBox) box).paintDebugOutline(c);
+            if (c.debugDrawBoxes() && box instanceof BlockBox blockBox) {
+                blockBox.paintDebugOutline(c);
             }
 
             if (collapsedTableBorders != null && box instanceof TableCellBox cell) {
@@ -290,8 +290,8 @@ public final class Layer {
     private void paintSelection(RenderingContext c, List<Box> lines) {
         if (c.getOutputDevice().isSupportsSelection()) {
             for (Box paintable : lines) {
-                if (paintable instanceof InlineLayoutBox) {
-                    ((InlineLayoutBox) paintable).paintSelection(c);
+                if (paintable instanceof InlineLayoutBox inlineLayoutBox) {
+                    inlineLayoutBox.paintSelection(c);
                 }
             }
         }
@@ -429,7 +429,7 @@ public final class Layer {
         for (Box b : blocks) {
             if (b instanceof TableCellBox cell) {
                 if (cell.hasCollapsedPaintingBorder()) {
-                    List<CollapsedBorderSide> borders = cellBordersByTable.computeIfAbsent(cell.getTable(), k -> new ArrayList<>());
+                    List<CollapsedBorderSide> borders = cellBordersByTable.computeIfAbsent(cell.getTable(), _ -> new ArrayList<>());
                     triggerCellsByTable.put(cell.getTable(), cell);
                     cell.addCollapsedBorders(all, borders);
                 }
@@ -788,8 +788,8 @@ public final class Layer {
         // HACK We only create pages during layout, but the OutputDevice
         // queries page positions and since pages are created lazily, changing
         // this method to use LayoutContext is tricky
-        if (c instanceof LayoutContext) {
-            pageName = ((LayoutContext) c).getPageName();
+        if (c instanceof LayoutContext layoutContext) {
+            pageName = layoutContext.getPageName();
         }
 
         PageInfo pageInfo = c.getCss().getPageStyle(pageName, pseudoPage);
@@ -939,7 +939,7 @@ public final class Layer {
     @Nullable
     public PageBox getLastPage() {
         List<PageBox> pages = getPages();
-        return pages.isEmpty() ? null : pages.get(pages.size() - 1);
+        return pages.isEmpty() ? null : pages.getLast();
     }
 
     public boolean crossesPageBreak(LayoutContext c, int top, int bottom) {
@@ -965,7 +965,7 @@ public final class Layer {
         }
 
         String identifier = block.getStyle().getRunningName();
-        List<BlockBox> blocks = _runningBlocks.computeIfAbsent(identifier, k -> new ArrayList<>());
+        List<BlockBox> blocks = _runningBlocks.computeIfAbsent(identifier, _ -> new ArrayList<>());
         blocks.add(block);
         blocks.sort(comparingInt(Box::getAbsY));
     }

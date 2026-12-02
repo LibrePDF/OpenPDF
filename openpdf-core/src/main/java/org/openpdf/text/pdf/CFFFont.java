@@ -404,7 +404,8 @@ public class CFFFont {
 
     int getPosition() {
         try {
-            return buf.getFilePointer();
+            // CFF font data is always well below 2 GB, so the narrowing cast is safe
+            return (int) buf.getFilePointer();
         } catch (Exception e) {
             throw new ExceptionConverter(e);
         }
@@ -513,29 +514,19 @@ public class CFFFont {
                         avail--;
                     }
                     switch (nibble) {
-                        case 0xa:
-                            item += ".";
-                            break;
-                        case 0xb:
-                            item += "E";
-                            break;
-                        case 0xc:
-                            item += "E-";
-                            break;
-                        case 0xe:
-                            item += "-";
-                            break;
-                        case 0xf:
-                            done = true;
-                            break;
-                        default:
+                        case 0xa -> item += ".";
+                        case 0xb -> item += "E";
+                        case 0xc -> item += "E-";
+                        case 0xe -> item += "-";
+                        case 0xf -> done = true;
+                        default -> {
                             if (nibble >= 0 && nibble <= 9) {
                                 item += String.valueOf(nibble);
                             } else {
                                 item += "<NIBBLE ERROR: " + nibble + '>';
                                 done = true;
                             }
-                            break;
+                        }
                     }
                 }
                 args[arg_count] = item;

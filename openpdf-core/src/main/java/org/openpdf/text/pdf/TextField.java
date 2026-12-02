@@ -47,7 +47,6 @@
 
 package org.openpdf.text.pdf;
 
-import com.ibm.icu.text.Bidi;
 import org.openpdf.text.Chunk;
 import org.openpdf.text.DocumentException;
 import org.openpdf.text.Element;
@@ -56,6 +55,7 @@ import org.openpdf.text.Phrase;
 import org.openpdf.text.Rectangle;
 import java.awt.Color;
 import java.io.IOException;
+import java.text.Bidi;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -112,74 +112,45 @@ public class TextField extends BaseField {
         super(writer, box, fieldName);
     }
 
-    private static boolean checkRTL(String text) {
-        if (text == null || text.isEmpty()) {
-            return false;
-        }
-        char[] cc = text.toCharArray();
-        for (int c : cc) {
-            if (c >= 0x590 && c < 0x0780) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private static int textRunDirectionDefault(String ptext) {
-        return checkRTL(ptext) ? PdfWriter.RUN_DIRECTION_LTR : PdfWriter.RUN_DIRECTION_NO_BIDI;
-    }
-
     /**
-     * Chose the run direction of a text field by it's content
+     * Chooses the run direction of a text field by its content.
      *
      * @param ptext text field content
      * @return int run direction (PdfWriter.RUN_DIRECTION_LTR or PdfWriter.RUN_DIRECTION_RTL or
      * PdfWriter.RUN_DIRECTION_NO_BIDI)
      */
-    private static int textRunDirectionByContent(String ptext) {
-        if (ptext == null || ptext.length() == 0) {
+    static int textRunDirection(String ptext) {
+        if (ptext == null || ptext.isEmpty()) {
             return PdfWriter.RUN_DIRECTION_NO_BIDI;
         }
 
-        Bidi bidi = new Bidi();
-        bidi.setPara(ptext, Bidi.LTR, null);
+        Bidi bidi = new Bidi(ptext, Bidi.DIRECTION_LEFT_TO_RIGHT);
 
-        byte direction = bidi.getDirection();
-
-        if (direction == Bidi.LTR) {
+        if (bidi.isLeftToRight()) {
             // This is what OpenPDF uses for LTR
             // https://github.com/LibrePDF/OpenPDF/blob/1.3.26/openpdf/src/main/java/com/lowagie/text/pdf/TextField.java#L211
             return PdfWriter.RUN_DIRECTION_NO_BIDI;
-        } else if (direction == Bidi.RTL) {
+        } else if (bidi.isRightToLeft()) {
             // We can't have RUN_DIRECTION_NO_BIDI for RTL
             // In RTL texts ending in punctuation this will place the punctuation in the
             // start of the file.
             return PdfWriter.RUN_DIRECTION_RTL;
         }
 
-        // Bidi.MIXED => Choose LTR/RTL based on which is more prominent
+        // mixed => Choose LTR/RTL based on which is more prominent
         int ltrCount = 0;
-        byte[] levels = bidi.getLevels();
+        int length = bidi.getLength();
 
-        for (int i = 0; i < levels.length; i++) {
-            if (levels[i] % 2 == 0) {
+        for (int i = 0; i < length; i++) {
+            if (bidi.getLevelAt(i) % 2 == 0) {
                 ltrCount++;
             }
         }
 
-        if (ltrCount / levels.length >= 0.5) {
+        if (ltrCount * 2 >= length) {
             return PdfWriter.RUN_DIRECTION_LTR;
         } else {
             return PdfWriter.RUN_DIRECTION_RTL;
-        }
-    }
-
-    private static int textRunDirection(String ptext) {
-        try {
-            Class.forName("com.ibm.icu.text.Bidi");
-            return textRunDirectionByContent(ptext);
-        } catch (Exception e) {
-            return textRunDirectionDefault(ptext);
         }
     }
 

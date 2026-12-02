@@ -228,6 +228,23 @@ public class BarcodeEAN extends Barcode {
     }
 
     /**
+     * Converts the code to digits. Rejects codes that would otherwise be silently truncated or misread.
+     *
+     * @param code   the code
+     * @param length the required number of digits
+     * @param type   the barcode type, used in the error message
+     * @return the digits
+     * @throws IllegalArgumentException if the code doesn't consist of exactly {@code length} digits
+     */
+    private static int[] toDigits(String code, int length, String type) {
+        if (code.length() != length || !code.chars().allMatch(c -> c >= '0' && c <= '9')) {
+            throw new IllegalArgumentException(MessageLocalization.getComposedMessage(
+                    "the.barcode.1.must.contain.exactly.2.digits.instead.of.3", type, length, code));
+        }
+        return code.chars().map(c -> c - '0').toArray();
+    }
+
+    /**
      * Calculates the EAN parity character.
      *
      * @param code the code
@@ -283,10 +300,7 @@ public class BarcodeEAN extends Barcode {
      * @return the barcode
      */
     public static byte[] getBarsEAN13(String _code) {
-        int[] code = new int[_code.length()];
-        for (int k = 0; k < code.length; ++k) {
-            code[k] = _code.charAt(k) - '0';
-        }
+        int[] code = toDigits(_code, 13, "EAN13");
         byte[] bars = new byte[TOTALBARS_EAN13];
         int pb = 0;
         bars[pb++] = 1;
@@ -328,16 +342,24 @@ public class BarcodeEAN extends Barcode {
     }
 
     /**
+     * Creates the bars for the barcode UPCA.
+     *
+     * @param code the text with 12 digits
+     * @return the barcode
+     */
+    private static byte[] getBarsUPCA(String code) {
+        toDigits(code, 12, "UPCA");
+        return getBarsEAN13("0" + code);
+    }
+
+    /**
      * Creates the bars for the barcode EAN8.
      *
      * @param _code the text with 8 digits
      * @return the barcode
      */
     public static byte[] getBarsEAN8(String _code) {
-        int[] code = new int[_code.length()];
-        for (int k = 0; k < code.length; ++k) {
-            code[k] = _code.charAt(k) - '0';
-        }
+        int[] code = toDigits(_code, 8, "EAN8");
         byte[] bars = new byte[TOTALBARS_EAN8];
         int pb = 0;
         bars[pb++] = 1;
@@ -377,9 +399,10 @@ public class BarcodeEAN extends Barcode {
      * @return the barcode
      */
     public static byte[] getBarsUPCE(String _code) {
-        int[] code = new int[_code.length()];
-        for (int k = 0; k < code.length; ++k) {
-            code[k] = _code.charAt(k) - '0';
+        int[] code = toDigits(_code, 8, "UPCE");
+        if (code[0] > 1) {
+            throw new IllegalArgumentException(
+                    MessageLocalization.getComposedMessage("the.upce.number.system.must.be.0.or.1.instead.of.1", _code));
         }
         byte[] bars = new byte[TOTALBARS_UPCE];
         boolean flip = (code[0] != 0);
@@ -419,10 +442,7 @@ public class BarcodeEAN extends Barcode {
      * @return the barcode
      */
     public static byte[] getBarsSupplemental2(String _code) {
-        int[] code = new int[2];
-        for (int k = 0; k < code.length; ++k) {
-            code[k] = _code.charAt(k) - '0';
-        }
+        int[] code = toDigits(_code, 2, "SUPP2");
         byte[] bars = new byte[TOTALBARS_SUPP2];
         int pb = 0;
         int parity = (code[0] * 10 + code[1]) % 4;
@@ -459,10 +479,7 @@ public class BarcodeEAN extends Barcode {
      * @return the barcode
      */
     public static byte[] getBarsSupplemental5(String _code) {
-        int[] code = new int[5];
-        for (int k = 0; k < code.length; ++k) {
-            code[k] = _code.charAt(k) - '0';
-        }
+        int[] code = toDigits(_code, 5, "SUPP5");
         byte[] bars = new byte[TOTALBARS_SUPP5];
         int pb = 0;
         int parity = (((code[0] + code[2] + code[4]) * 3) + ((code[1] + code[3]) * 9)) % 10;
@@ -509,35 +526,30 @@ public class BarcodeEAN extends Barcode {
             }
         }
         switch (codeType) {
-            case EAN13:
+            case EAN13 -> {
                 width = x * (11 + 12 * 7);
                 if (font != null) {
                     width += font.getWidthPoint(code.charAt(0), size);
                 }
-                break;
-            case EAN8:
-                width = x * (11 + 8 * 7);
-                break;
-            case UPCA:
+            }
+            case EAN8 -> width = x * (11 + 8 * 7);
+            case UPCA -> {
                 width = x * (11 + 12 * 7);
                 if (font != null) {
                     width += font.getWidthPoint(code.charAt(0), size) + font.getWidthPoint(code.charAt(11), size);
                 }
-                break;
-            case UPCE:
+            }
+            case UPCE -> {
                 width = x * (9 + 6 * 7);
                 if (font != null) {
                     width += font.getWidthPoint(code.charAt(0), size) + font.getWidthPoint(code.charAt(7), size);
                 }
-                break;
-            case SUPP2:
-                width = x * (6 + 2 * 7);
-                break;
-            case SUPP5:
-                width = x * (4 + 5 * 7 + 4 * 2);
-                break;
-            default:
+            }
+            case SUPP2 -> width = x * (6 + 2 * 7);
+            case SUPP5 -> width = x * (4 + 5 * 7 + 4 * 2);
+            default -> {
                 throw new RuntimeException(MessageLocalization.getComposedMessage("invalid.code.type"));
+            }
         }
         return new Rectangle(width, height);
     }
@@ -594,39 +606,33 @@ public class BarcodeEAN extends Barcode {
             }
         }
         switch (codeType) {
-            case EAN13:
-            case UPCA:
-            case UPCE:
+            case EAN13, UPCA, UPCE -> {
                 if (font != null) {
                     barStartX += font.getWidthPoint(code.charAt(0), size);
                 }
-                break;
+            }
         }
         byte[] bars = null;
         int[] guard = GUARD_EMPTY;
         switch (codeType) {
-            case EAN13:
+            case EAN13 -> {
                 bars = getBarsEAN13(code);
                 guard = GUARD_EAN13;
-                break;
-            case EAN8:
+            }
+            case EAN8 -> {
                 bars = getBarsEAN8(code);
                 guard = GUARD_EAN8;
-                break;
-            case UPCA:
-                bars = getBarsEAN13("0" + code);
+            }
+            case UPCA -> {
+                bars = getBarsUPCA(code);
                 guard = GUARD_UPCA;
-                break;
-            case UPCE:
+            }
+            case UPCE -> {
                 bars = getBarsUPCE(code);
                 guard = GUARD_UPCE;
-                break;
-            case SUPP2:
-                bars = getBarsSupplemental2(code);
-                break;
-            case SUPP5:
-                bars = getBarsSupplemental5(code);
-                break;
+            }
+            case SUPP2 -> bars = getBarsSupplemental2(code);
+            case SUPP5 -> bars = getBarsSupplemental5(code);
         }
         float keepBarX = barStartX;
         boolean print = true;
@@ -659,7 +665,7 @@ public class BarcodeEAN extends Barcode {
             cb.beginText();
             cb.setFontAndSize(font, size);
             switch (codeType) {
-                case EAN13:
+                case EAN13 -> {
                     cb.setTextMatrix(0, textStartY);
                     cb.showText(code.substring(0, 1));
                     for (int k = 1; k < 13; ++k) {
@@ -669,8 +675,8 @@ public class BarcodeEAN extends Barcode {
                         cb.setTextMatrix(pX, textStartY);
                         cb.showText(c);
                     }
-                    break;
-                case EAN8:
+                }
+                case EAN8 -> {
                     for (int k = 0; k < 8; ++k) {
                         String c = code.substring(k, k + 1);
                         float len = font.getWidthPoint(c, size);
@@ -678,8 +684,8 @@ public class BarcodeEAN extends Barcode {
                         cb.setTextMatrix(pX, textStartY);
                         cb.showText(c);
                     }
-                    break;
-                case UPCA:
+                }
+                case UPCA -> {
                     cb.setTextMatrix(0, textStartY);
                     cb.showText(code.substring(0, 1));
                     for (int k = 1; k < 11; ++k) {
@@ -691,8 +697,8 @@ public class BarcodeEAN extends Barcode {
                     }
                     cb.setTextMatrix(keepBarX + x * (11 + 12 * 7), textStartY);
                     cb.showText(code.substring(11, 12));
-                    break;
-                case UPCE:
+                }
+                case UPCE -> {
                     cb.setTextMatrix(0, textStartY);
                     cb.showText(code.substring(0, 1));
                     for (int k = 1; k < 7; ++k) {
@@ -704,9 +710,8 @@ public class BarcodeEAN extends Barcode {
                     }
                     cb.setTextMatrix(keepBarX + x * (9 + 6 * 7), textStartY);
                     cb.showText(code.substring(7, 8));
-                    break;
-                case SUPP2:
-                case SUPP5:
+                }
+                case SUPP2, SUPP5 -> {
                     for (int k = 0; k < code.length(); ++k) {
                         String c = code.substring(k, k + 1);
                         float len = font.getWidthPoint(c, size);
@@ -714,7 +719,7 @@ public class BarcodeEAN extends Barcode {
                         cb.setTextMatrix(pX, textStartY);
                         cb.showText(c);
                     }
-                    break;
+                }
             }
             cb.endText();
         }
@@ -736,32 +741,33 @@ public class BarcodeEAN extends Barcode {
         int width = 0;
         byte[] bars = null;
         switch (codeType) {
-            case EAN13:
+            case EAN13 -> {
                 bars = getBarsEAN13(code);
                 width = 11 + 12 * 7;
-                break;
-            case EAN8:
+            }
+            case EAN8 -> {
                 bars = getBarsEAN8(code);
                 width = 11 + 8 * 7;
-                break;
-            case UPCA:
-                bars = getBarsEAN13("0" + code);
+            }
+            case UPCA -> {
+                bars = getBarsUPCA(code);
                 width = 11 + 12 * 7;
-                break;
-            case UPCE:
+            }
+            case UPCE -> {
                 bars = getBarsUPCE(code);
                 width = 9 + 6 * 7;
-                break;
-            case SUPP2:
+            }
+            case SUPP2 -> {
                 bars = getBarsSupplemental2(code);
                 width = 6 + 2 * 7;
-                break;
-            case SUPP5:
+            }
+            case SUPP5 -> {
                 bars = getBarsSupplemental5(code);
                 width = 4 + 5 * 7 + 4 * 2;
-                break;
-            default:
+            }
+            default -> {
                 throw new RuntimeException(MessageLocalization.getComposedMessage("invalid.code.type"));
+            }
         }
 
         boolean print = true;

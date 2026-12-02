@@ -57,6 +57,7 @@ import org.openpdf.text.Element;
 import org.openpdf.text.ElementTags;
 import org.openpdf.text.Font;
 import org.openpdf.text.FontFactory;
+import org.openpdf.text.FontFactoryImp;
 import org.openpdf.text.FontProvider;
 import org.openpdf.text.ListItem;
 import org.openpdf.text.Paragraph;
@@ -116,7 +117,7 @@ public class FactoryProperties {
             v = tokenizer.nextToken();
             float v2 = Float.parseFloat(v);
             paragraph.setLeading(v1, v2);
-        } catch (Exception e) {
+        } catch (Exception _) {
             paragraph.setLeading(0, 1.5f);
         }
     }
@@ -223,78 +224,6 @@ public class FactoryProperties {
         return new HyphenationAuto(lang, country, leftMin, rightMin);
     }
 
-    @Deprecated
-    // this method is nor called anywhere. But it is public so theoretically it could be called by consumers of OpenPdf, but why?
-    public static void insertStyle(Map<String, String> h) {
-        String style = h.get("style");
-        if (style == null) {
-            return;
-        }
-        Properties prop = Markup.parseAttributes(style);
-        for (Object o : prop.keySet()) {
-            String key = (String) o;
-            switch (key) {
-                case Markup.CSS_KEY_FONTFAMILY:
-                    h.put("face", prop.getProperty(key));
-                    break;
-                case Markup.CSS_KEY_FONTSIZE:
-                    h.put("size", parseLength(prop
-                            .getProperty(key))
-                            + "pt");
-                    break;
-                case Markup.CSS_KEY_FONTSTYLE: {
-                    String ss = prop.getProperty(key).trim().toLowerCase();
-                    if (ss.equals("italic") || ss.equals("oblique")) {
-                        h.put("i", null);
-                    }
-                    break;
-                }
-                case Markup.CSS_KEY_FONTWEIGHT: {
-                    String ss = prop.getProperty(key).trim().toLowerCase();
-                    if (ss.equals("bold") || ss.equals("700") || ss.equals("800")
-                            || ss.equals("900")) {
-                        h.put("b", null);
-                    }
-                    break;
-                }
-                case Markup.CSS_KEY_TEXTDECORATION: {
-                    String ss = prop.getProperty(key).trim().toLowerCase();
-                    if (ss.equals(Markup.CSS_VALUE_UNDERLINE)) {
-                        h.put("u", null);
-                    }
-                    break;
-                }
-                case Markup.CSS_KEY_COLOR:
-                    Color c = Markup.decodeColor(prop.getProperty(key));
-                    if (c != null) {
-                        int hh = c.getRGB();
-                        String hs = Integer.toHexString(hh);
-                        hs = "000000" + hs;
-                        hs = "#" + hs.substring(hs.length() - 6);
-                        h.put("color", hs);
-                    }
-                    break;
-                case Markup.CSS_KEY_LINEHEIGHT: {
-                    String ss = prop.getProperty(key).trim();
-                    float v = parseLength(prop.getProperty(key));
-                    if (ss.endsWith("%")) {
-                        h.put("leading", "0," + (v / 100));
-                    } else if ("normal".equalsIgnoreCase(ss)) {
-                        h.put("leading", "0,1.5");
-                    } else {
-                        h.put("leading", v + ",0");
-                    }
-                    break;
-                }
-                case Markup.CSS_KEY_TEXTALIGN: {
-                    String ss = prop.getProperty(key).trim().toLowerCase();
-                    h.put("align", ss);
-                    break;
-                }
-            }
-        }
-    }
-
     /**
      * New method contributed by Lubos Strapko
      *
@@ -311,10 +240,8 @@ public class FactoryProperties {
         for (Object o : prop.keySet()) {
             String key = (String) o;
             switch (key) {
-                case Markup.CSS_KEY_FONTFAMILY:
-                    h.put(ElementTags.FACE, prop.getProperty(key));
-                    break;
-                case Markup.CSS_KEY_FONTSIZE: {
+                case Markup.CSS_KEY_FONTFAMILY -> h.put(ElementTags.FACE, prop.getProperty(key));
+                case Markup.CSS_KEY_FONTSIZE -> {
                     float actualFontSize = parseLength(cprops.getProperty(ElementTags.SIZE), Markup.DEFAULT_FONT_SIZE);
                     if (actualFontSize <= 0f) {
                         actualFontSize = Markup.DEFAULT_FONT_SIZE;
@@ -322,35 +249,30 @@ public class FactoryProperties {
                     h.put(ElementTags.SIZE, parseLength(prop
                             .getProperty(key), actualFontSize)
                             + "pt");
-                    break;
                 }
-                case Markup.CSS_KEY_FONTSTYLE: {
+                case Markup.CSS_KEY_FONTSTYLE -> {
                     String ss = prop.getProperty(key).trim().toLowerCase();
                     if (ss.equals("italic") || ss.equals("oblique")) {
                         h.put("i", null);
                     }
-                    break;
                 }
-                case Markup.CSS_KEY_FONTWEIGHT: {
+                case Markup.CSS_KEY_FONTWEIGHT -> {
                     String ss = prop.getProperty(key).trim().toLowerCase();
                     if (ss.equals("bold") || ss.equals("700") || ss.equals("800")
                             || ss.equals("900")) {
                         h.put("b", null);
                     }
-                    break;
                 }
-                case Markup.CSS_KEY_TEXTDECORATION: {
+                case Markup.CSS_KEY_TEXTDECORATION -> {
                     String ss = prop.getProperty(key).trim().toLowerCase();
                     if (ss.equals(Markup.CSS_VALUE_UNDERLINE)) {
                         h.put("u", null);
                     }
-                    break;
                 }
-                case Markup.CSS_KEY_BGCOLOR: {
+                case Markup.CSS_KEY_BGCOLOR -> {
                     h.put(Markup.CSS_KEY_BGCOLOR, prop.getProperty(key));
-                    break;
                 }
-                case Markup.CSS_KEY_BG: {
+                case Markup.CSS_KEY_BG -> {
                     for (String attribute : prop.getProperty(key).split(" ")) {
                         Color c = Markup.decodeColor(attribute.trim());
                         if (c != null) {
@@ -358,12 +280,9 @@ public class FactoryProperties {
                             break;
                         }
                     }
-                    break;
                 }
-                case Markup.CSS_KEY_COLOR:
-                    h.put(Markup.CSS_KEY_COLOR, prop.getProperty(key));
-                    break;
-                case Markup.CSS_KEY_LINEHEIGHT: {
+                case Markup.CSS_KEY_COLOR -> h.put(Markup.CSS_KEY_COLOR, prop.getProperty(key));
+                case Markup.CSS_KEY_LINEHEIGHT -> {
                     String ss = prop.getProperty(key).trim();
                     float actualFontSize = parseLength(cprops.getProperty(ElementTags.SIZE),
                             Markup.DEFAULT_FONT_SIZE);
@@ -385,17 +304,14 @@ public class FactoryProperties {
                     } else {
                         h.put("leading", v + ",0");
                     }
-                    break;
                 }
-                case Markup.CSS_KEY_TEXTALIGN: {
+                case Markup.CSS_KEY_TEXTALIGN -> {
                     String ss = prop.getProperty(key).trim().toLowerCase();
                     h.put("align", ss);
-                    break;
                 }
-                case Markup.CSS_KEY_PADDINGLEFT: {
+                case Markup.CSS_KEY_PADDINGLEFT -> {
                     String ss = prop.getProperty(key).trim().toLowerCase();
                     h.put("indent", Float.toString(parseLength(ss)));
-                    break;
                 }
             }
         }
@@ -456,7 +372,19 @@ public class FactoryProperties {
 
         Color color = Markup.decodeColor(props.getProperty(Markup.CSS_KEY_COLOR));
         String encoding = props.getOrDefault("encoding", BaseFont.WINANSI);
-        return fontImp.getFont(face, encoding, true, size, style, color);
+        return getDocumentFont(face, encoding, size, style, color);
+    }
+
+    /**
+     * Gets the font for a face name that comes from the HTML. Such a name is only looked up as a font name, it is
+     * never used as the path or URL of a font file.
+     */
+    private Font getDocumentFont(String face, String encoding, float size, int style, Color color) {
+        if (fontImp instanceof FontFactoryImp) {
+            return ((FontFactoryImp) fontImp).getRegisteredFont(face, encoding, true, size, style, color);
+        }
+        boolean unregisteredFile = face != null && FontFactoryImp.isFontFileName(face) && !fontImp.isRegistered(face);
+        return fontImp.getFont(unregisteredFile ? null : face, encoding, true, size, style, color);
     }
 
     public FontProvider getFontImp() {

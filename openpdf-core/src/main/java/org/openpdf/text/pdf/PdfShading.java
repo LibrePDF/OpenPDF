@@ -112,17 +112,17 @@ public class PdfShading {
     public static float[] getColorArray(Color color) {
         int type = ExtendedColor.getType(color);
         switch (type) {
-            case ExtendedColor.TYPE_GRAY: {
+            case ExtendedColor.TYPE_GRAY -> {
                 return new float[]{((GrayColor) color).getGray()};
             }
-            case ExtendedColor.TYPE_CMYK: {
+            case ExtendedColor.TYPE_CMYK -> {
                 CMYKColor cmyk = (CMYKColor) color;
                 return new float[]{cmyk.getCyan(), cmyk.getMagenta(), cmyk.getYellow(), cmyk.getBlack()};
             }
-            case ExtendedColor.TYPE_SEPARATION: {
+            case ExtendedColor.TYPE_SEPARATION -> {
                 return new float[]{((SpotColor) color).getTint()};
             }
-            case ExtendedColor.TYPE_RGB: {
+            case ExtendedColor.TYPE_RGB -> {
                 return new float[]{color.getRed() / 255f, color.getGreen() / 255f, color.getBlue() / 255f};
             }
         }
@@ -212,27 +212,19 @@ public class PdfShading {
         int type = ExtendedColor.getType(color);
         PdfObject colorSpace = null;
         switch (type) {
-            case ExtendedColor.TYPE_GRAY: {
+            case ExtendedColor.TYPE_GRAY -> {
                 colorSpace = PdfName.DEVICEGRAY;
-                break;
             }
-            case ExtendedColor.TYPE_CMYK: {
+            case ExtendedColor.TYPE_CMYK -> {
                 colorSpace = PdfName.DEVICECMYK;
-                break;
             }
-            case ExtendedColor.TYPE_SEPARATION: {
+            case ExtendedColor.TYPE_SEPARATION -> {
                 SpotColor spot = (SpotColor) color;
                 colorDetails = writer.addSimple(spot.getPdfSpotColor());
                 colorSpace = colorDetails.getIndirectReference();
-                break;
             }
-            case ExtendedColor.TYPE_PATTERN:
-            case ExtendedColor.TYPE_SHADING:
-                throwColorSpaceError();
-                break;
-            default:
-                colorSpace = PdfName.DEVICERGB;
-                break;
+            case ExtendedColor.TYPE_PATTERN, ExtendedColor.TYPE_SHADING -> throwColorSpaceError();
+            default -> colorSpace = PdfName.DEVICERGB;
         }
         shading.put(PdfName.COLORSPACE, colorSpace);
     }

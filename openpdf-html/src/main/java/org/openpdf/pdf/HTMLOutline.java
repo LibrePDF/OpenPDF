@@ -157,7 +157,7 @@ class HTMLOutline {
                 if (level < 1) {
                     continue; // Illegal value
                 }
-            } catch (NumberFormatException ignore) {
+            } catch (NumberFormatException _) {
                 continue; // Invalid value
             }
 
@@ -219,8 +219,8 @@ class HTMLOutline {
 
         private static NodeIterator iterator(Element root) {
             Document ownerDocument = root.getOwnerDocument();
-            return (ownerDocument instanceof DocumentTraversal)
-                ? ((DocumentTraversal) ownerDocument).createNodeIterator(root, SHOW_ELEMENT, INSTANCE, true)
+            return (ownerDocument instanceof DocumentTraversal documentTraversal)
+                ? documentTraversal.createNodeIterator(root, SHOW_ELEMENT, INSTANCE, true)
                 : null;
         }
 

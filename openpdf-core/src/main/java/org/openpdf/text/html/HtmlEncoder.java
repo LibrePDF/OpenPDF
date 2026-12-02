@@ -81,12 +81,7 @@ import java.awt.Color;
  * </p>
  *
  * @author mario.maccarini@ugent.be
- *
- * @deprecated
- *
  */
-
-@Deprecated(since = "2.1.0")
 public final class HtmlEncoder {
 
     // membervariables
@@ -192,26 +187,16 @@ public final class HtmlEncoder {
      */
 
     public static String getAlignment(int alignment) {
-        switch (alignment) {
-            case Element.ALIGN_LEFT:
-                return HtmlTags.ALIGN_LEFT;
-            case Element.ALIGN_CENTER:
-                return HtmlTags.ALIGN_CENTER;
-            case Element.ALIGN_RIGHT:
-                return HtmlTags.ALIGN_RIGHT;
-            case Element.ALIGN_JUSTIFIED:
-            case Element.ALIGN_JUSTIFIED_ALL:
-                return HtmlTags.ALIGN_JUSTIFIED;
-            case Element.ALIGN_TOP:
-                return HtmlTags.ALIGN_TOP;
-            case Element.ALIGN_MIDDLE:
-                return HtmlTags.ALIGN_MIDDLE;
-            case Element.ALIGN_BOTTOM:
-                return HtmlTags.ALIGN_BOTTOM;
-            case Element.ALIGN_BASELINE:
-                return HtmlTags.ALIGN_BASELINE;
-            default:
-                return "";
-        }
+        return switch (alignment) {
+            case Element.ALIGN_LEFT -> HtmlTags.ALIGN_LEFT;
+            case Element.ALIGN_CENTER -> HtmlTags.ALIGN_CENTER;
+            case Element.ALIGN_RIGHT -> HtmlTags.ALIGN_RIGHT;
+            case Element.ALIGN_JUSTIFIED, Element.ALIGN_JUSTIFIED_ALL -> HtmlTags.ALIGN_JUSTIFIED;
+            case Element.ALIGN_TOP -> HtmlTags.ALIGN_TOP;
+            case Element.ALIGN_MIDDLE -> HtmlTags.ALIGN_MIDDLE;
+            case Element.ALIGN_BOTTOM -> HtmlTags.ALIGN_BOTTOM;
+            case Element.ALIGN_BASELINE -> HtmlTags.ALIGN_BASELINE;
+            default -> "";
+        };
     }
 }

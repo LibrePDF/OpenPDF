@@ -67,7 +67,6 @@ import org.openpdf.text.pdf.internal.PdfXConformanceImp;
 import java.awt.Color;
 import java.awt.font.GlyphVector;
 import java.awt.geom.AffineTransform;
-import java.awt.geom.Point2D;
 import java.awt.print.PrinterJob;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -151,6 +150,11 @@ public class PdfContentByte {
      */
     public static final int TEXT_RENDER_MODE_CLIP = 7;
     static final float MIN_FONT_SIZE = 0.0001f;
+    /**
+     * The difference, in user space units, between the X position of a glyph in a glyph vector and the position from
+     * the advance of the previous glyph, above which {@link #showText(GlyphVector, int, int)} adjusts the position.
+     */
+    private static final double GLYPH_POSITION_TOLERANCE = 0.1;
     private static final float[] unitRect = {0, 0, 0, 1, 1, 0, 1, 1};
     private static final Map<PdfName, String> abrev = new HashMap<>();
     // membervariables
@@ -201,9 +205,6 @@ public class PdfContentByte {
     private boolean inText = false;
     private int lastFillAlpha = MAX_COLOR_VALUE;
     private int lastStrokeAlpha = MAX_COLOR_VALUE;
-
-    // Correction to apply to next moveText after calling LayoutProcessor.showText
-    private Point2D layoutPositionCorrection = null;
 
     /**
      * Constructs a new <CODE>PdfContentByte</CODE>-object.
@@ -275,28 +276,13 @@ public class PdfContentByte {
         content.append_i('(');
         for (byte c : b) {
             switch (c) {
-                case '\r':
-                    content.append("\\r");
-                    break;
-                case '\n':
-                    content.append("\\n");
-                    break;
-                case '\t':
-                    content.append("\\t");
-                    break;
-                case '\b':
-                    content.append("\\b");
-                    break;
-                case '\f':
-                    content.append("\\f");
-                    break;
-                case '(':
-                case ')':
-                case '\\':
-                    content.append_i('\\').append_i(c);
-                    break;
-                default:
-                    content.append_i(c);
+                case '\r' -> content.append("\\r");
+                case '\n' -> content.append("\\n");
+                case '\t' -> content.append("\\t");
+                case '\b' -> content.append("\\b");
+                case '\f' -> content.append("\\f");
+                case '(', ')', '\\' -> content.append_i('\\').append_i(c);
+                default -> content.append_i(c);
             }
         }
         content.append(")");
@@ -1463,8 +1449,8 @@ public class PdfContentByte {
                 if (inlineImage) {
                     content.append("\nBI\n");
                     PdfImage pimage = new PdfImage(image, "", null);
-                    if (image instanceof ImgJBIG2) {
-                        byte[] globals = ((ImgJBIG2) image).getGlobalBytes();
+                    if (image instanceof ImgJBIG2 imgJBIG2) {
+                        byte[] globals = imgJBIG2.getGlobalBytes();
                         if (globals != null) {
                             PdfDictionary decodeparms = new PdfDictionary();
                             decodeparms.put(PdfName.JBIG2GLOBALS, writer.getReferenceJBIG2Globals(globals));
@@ -1590,7 +1576,6 @@ public class PdfContentByte {
         inText = true;
         state.xTLM = 0;
         state.yTLM = 0;
-        layoutPositionCorrection = null;
         content.append("BT").append_i(separator);
     }
 
@@ -1691,7 +1676,8 @@ public class PdfContentByte {
     }
 
     /**
-     * Shows the <CODE>text</CODE>. If applicable, the LayoutProcessor is used
+     * Shows the <CODE>text</CODE>. If the document has a {@link GlyphLayoutManager} that supports the font, it is
+     * used to lay out the glyphs.
      *
      * @param text the text to write
      */
@@ -1704,21 +1690,13 @@ public class PdfContentByte {
         GlyphLayoutManager glyphLayoutManager = writer.getPdfDocument().getGlyphLayoutManager();
         if (glyphLayoutManager != null && glyphLayoutManager.supportsFont(baseFont)) {
             glyphLayoutManager.showText(this, baseFont, state.size, text);
-        } else if (LayoutProcessor.supportsFont(baseFont)) {
-            Point2D corr = LayoutProcessor.showText(this, baseFont, state.size, text);
-            if (layoutPositionCorrection == null) {
-                layoutPositionCorrection = corr;
-            } else {
-                layoutPositionCorrection.setLocation(layoutPositionCorrection.getX() + corr.getX(),
-                        layoutPositionCorrection.getY() + corr.getY());
-            }
         } else {
             showTextBasic(text);
         }
     }
 
     /**
-     * Shows the <CODE>text</CODE>. LayoutProcessor is not used.
+     * Shows the <CODE>text</CODE> without laying out the glyphs.
      *
      * @param text the text to write
      */
@@ -1748,9 +1726,62 @@ public class PdfContentByte {
             throw new NullPointerException(
                     MessageLocalization.getComposedMessage("font.and.size.must.be.set.before.writing.any.text"));
         }
-        byte[] b = state.fontDetails.convertToBytes(glyphVector, beginIndex, endIndex);
-        escapeAndAppendString(b, content);
-        content.append("Tj").append_i(separator);
+        List<GlyphPositionAdjustment> adjustments = findGlyphPositionAdjustments(glyphVector, beginIndex, endIndex);
+        if (adjustments.isEmpty()) {
+            byte[] b = state.fontDetails.convertToBytes(glyphVector, beginIndex, endIndex);
+            escapeAndAppendString(b, content);
+            content.append("Tj").append_i(separator);
+            return;
+        }
+        content.append("[");
+        int segmentStart = beginIndex;
+        for (GlyphPositionAdjustment adjustment : adjustments) {
+            byte[] segment = state.fontDetails.convertToBytes(glyphVector, segmentStart, adjustment.glyphIndex());
+            escapeAndAppendString(segment, content);
+            content.append(adjustment.displacement());
+            segmentStart = adjustment.glyphIndex();
+        }
+        byte[] remaining = state.fontDetails.convertToBytes(glyphVector, segmentStart, endIndex);
+        escapeAndAppendString(remaining, content);
+        content.append("]TJ").append_i(separator);
+    }
+
+    /**
+     * A displacement, in thousandths of a text space unit as used by the {@code TJ} operator, that is applied before
+     * the glyph at {@code glyphIndex}.
+     */
+    private record GlyphPositionAdjustment(int glyphIndex, float displacement) {
+    }
+
+    /**
+     * Compares the X position of each glyph in the glyph vector with the position the glyph would get from the
+     * advance of the previous glyph, as a PDF viewer places it. Complex scripts (for example the Devanagari matras)
+     * can have glyphs whose X positions differ from these advances.
+     *
+     * @param glyphVector the glyph vector
+     * @param beginIndex  the index of the first glyph
+     * @param endIndex    the index after the last glyph
+     * @return the displacements needed to put the glyphs at the X positions of the glyph vector, empty if none are
+     * needed
+     */
+    private List<GlyphPositionAdjustment> findGlyphPositionAdjustments(GlyphVector glyphVector, int beginIndex,
+            int endIndex) {
+        List<GlyphPositionAdjustment> adjustments = new ArrayList<>();
+        double expectedX = glyphVector.getGlyphPosition(beginIndex).getX();
+        boolean segmentHasGlyph = false;
+        for (int i = beginIndex; i < endIndex; i++) {
+            if (FontDetails.isAwtNonGlyph(glyphVector.getGlyphCode(i))) {
+                continue;
+            }
+            double actualX = glyphVector.getGlyphPosition(i).getX();
+            double delta = actualX - expectedX;
+            if (segmentHasGlyph && Math.abs(delta) > GLYPH_POSITION_TOLERANCE) {
+                adjustments.add(new GlyphPositionAdjustment(i, (float) (-delta * 1000 / state.size)));
+            }
+            segmentHasGlyph = true;
+            expectedX = actualX + glyphVector.getGlyphMetrics(i).getAdvanceX();
+        }
+        return adjustments;
     }
 
     /**
@@ -1841,11 +1872,6 @@ public class PdfContentByte {
      * @param y y-coordinate of the new current point
      */
     public void moveText(float x, float y) {
-        if (layoutPositionCorrection != null) {
-            x += (float) layoutPositionCorrection.getX();
-            y += (float) layoutPositionCorrection.getY();
-            layoutPositionCorrection = null;
-        }
         moveTextBasic(x, y);
     }
 
@@ -1870,11 +1896,6 @@ public class PdfContentByte {
      * @param y y-coordinate of the new current point
      */
     public void moveTextWithLeading(float x, float y) {
-        if (layoutPositionCorrection != null) {
-            x += (float) layoutPositionCorrection.getX();
-            y += (float) layoutPositionCorrection.getY();
-            layoutPositionCorrection = null;
-        }
         state.xTLM += x;
         state.yTLM += y;
         state.leading = -y;
@@ -1981,12 +2002,10 @@ public class PdfContentByte {
         }
         if (rotation == 0) {
             switch (alignment) {
-                case ALIGN_CENTER:
+                case ALIGN_CENTER -> {
                     x -= getEffectiveStringWidth(text, kerned) / 2;
-                    break;
-                case ALIGN_RIGHT:
-                    x -= getEffectiveStringWidth(text, kerned);
-                    break;
+                }
+                case ALIGN_RIGHT -> x -= getEffectiveStringWidth(text, kerned);
             }
             setTextMatrix(x, y);
             if (kerned) {
@@ -2000,16 +2019,16 @@ public class PdfContentByte {
             float sin = (float) Math.sin(alpha);
             float len;
             switch (alignment) {
-                case ALIGN_CENTER:
+                case ALIGN_CENTER -> {
                     len = getEffectiveStringWidth(text, kerned) / 2;
                     x -= len * cos;
                     y -= len * sin;
-                    break;
-                case ALIGN_RIGHT:
+                }
+                case ALIGN_RIGHT -> {
                     len = getEffectiveStringWidth(text, kerned);
                     x -= len * cos;
                     y -= len * sin;
-                    break;
+                }
             }
             setTextMatrix(cos, sin, -sin, cos, x, y);
             if (kerned) {
@@ -2406,34 +2425,28 @@ public class PdfContentByte {
         PdfXConformanceImp.checkPDFXConformance(writer, PdfXConformanceImp.PDFXKEY_COLOR, color);
         int type = ExtendedColor.getType(color);
         switch (type) {
-            case ExtendedColor.TYPE_GRAY: {
+            case ExtendedColor.TYPE_GRAY -> {
                 final GrayColor grayColor = (GrayColor) color;
                 setGrayStroke(grayColor.getGray(), grayColor.getAlpha());
-                break;
             }
-            case ExtendedColor.TYPE_CMYK: {
+            case ExtendedColor.TYPE_CMYK -> {
                 CMYKColor cmyk = (CMYKColor) color;
                 setCMYKColorStrokeF(cmyk.getCyan(), cmyk.getMagenta(), cmyk.getYellow(), cmyk.getBlack(),
                         cmyk.getAlpha());
-                break;
             }
-            case ExtendedColor.TYPE_SEPARATION: {
+            case ExtendedColor.TYPE_SEPARATION -> {
                 SpotColor spot = (SpotColor) color;
                 setColorStroke(spot.getPdfSpotColor(), spot.getTint());
-                break;
             }
-            case ExtendedColor.TYPE_PATTERN: {
+            case ExtendedColor.TYPE_PATTERN -> {
                 PatternColor pat = (PatternColor) color;
                 setPatternStroke(pat.getPainter());
-                break;
             }
-            case ExtendedColor.TYPE_SHADING: {
+            case ExtendedColor.TYPE_SHADING -> {
                 ShadingColor shading = (ShadingColor) color;
                 setShadingStroke(shading.getPdfShadingPattern());
-                break;
             }
-            default:
-                setRGBColorStroke(color.getRed(), color.getGreen(), color.getBlue(), color.getAlpha());
+            default -> setRGBColorStroke(color.getRed(), color.getGreen(), color.getBlue(), color.getAlpha());
         }
     }
 
@@ -2459,34 +2472,28 @@ public class PdfContentByte {
         PdfXConformanceImp.checkPDFXConformance(writer, PdfXConformanceImp.PDFXKEY_COLOR, color);
         int type = ExtendedColor.getType(color);
         switch (type) {
-            case ExtendedColor.TYPE_GRAY: {
+            case ExtendedColor.TYPE_GRAY -> {
                 GrayColor grayColor = (GrayColor) color;
                 setGrayFill(grayColor.getGray(), color.getAlpha() / MAX_INT_COLOR_VALUE);
-                break;
             }
-            case ExtendedColor.TYPE_CMYK: {
+            case ExtendedColor.TYPE_CMYK -> {
                 CMYKColor cmyk = (CMYKColor) color;
                 setCMYKColorFillF(cmyk.getCyan(), cmyk.getMagenta(), cmyk.getYellow(), cmyk.getBlack(),
                         cmyk.getAlpha() / MAX_INT_COLOR_VALUE);
-                break;
             }
-            case ExtendedColor.TYPE_SEPARATION: {
+            case ExtendedColor.TYPE_SEPARATION -> {
                 SpotColor spot = (SpotColor) color;
                 setColorFill(spot.getPdfSpotColor(), spot.getTint());
-                break;
             }
-            case ExtendedColor.TYPE_PATTERN: {
+            case ExtendedColor.TYPE_PATTERN -> {
                 PatternColor pat = (PatternColor) color;
                 setPatternFill(pat.getPainter());
-                break;
             }
-            case ExtendedColor.TYPE_SHADING: {
+            case ExtendedColor.TYPE_SHADING -> {
                 ShadingColor shading = (ShadingColor) color;
                 setShadingFill(shading.getPdfShadingPattern());
-                break;
             }
-            default:
-                setRGBColorFill(color.getRed(), color.getGreen(), color.getBlue(), color.getAlpha());
+            default -> setRGBColorFill(color.getRed(), color.getGreen(), color.getBlue(), color.getAlpha());
         }
     }
 
@@ -2563,27 +2570,23 @@ public class PdfContentByte {
         PdfXConformanceImp.checkPDFXConformance(writer, PdfXConformanceImp.PDFXKEY_COLOR, color);
         int type = ExtendedColor.getType(color);
         switch (type) {
-            case ExtendedColor.TYPE_RGB:
+            case ExtendedColor.TYPE_RGB -> {
                 content.append((float) (color.getRed()) / MAX_INT_COLOR_VALUE);
                 content.append(' ');
                 content.append((float) (color.getGreen()) / MAX_INT_COLOR_VALUE);
                 content.append(' ');
                 content.append((float) (color.getBlue()) / MAX_INT_COLOR_VALUE);
-                break;
-            case ExtendedColor.TYPE_GRAY:
-                content.append(((GrayColor) color).getGray());
-                break;
-            case ExtendedColor.TYPE_CMYK: {
+            }
+            case ExtendedColor.TYPE_GRAY -> content.append(((GrayColor) color).getGray());
+            case ExtendedColor.TYPE_CMYK -> {
                 CMYKColor cmyk = (CMYKColor) color;
                 content.append(cmyk.getCyan()).append(' ').append(cmyk.getMagenta());
                 content.append(' ').append(cmyk.getYellow()).append(' ').append(cmyk.getBlack());
-                break;
             }
-            case ExtendedColor.TYPE_SEPARATION:
-                content.append(tint);
-                break;
-            default:
+            case ExtendedColor.TYPE_SEPARATION -> content.append(tint);
+            default -> {
                 throw new RuntimeException(MessageLocalization.getComposedMessage("invalid.color.type"));
+            }
         }
     }
 
@@ -2770,8 +2773,8 @@ public class PdfContentByte {
         List arrayList = glyphs.getList();
         boolean lastWasDisplacement = false;
         for (Object obj : arrayList) {
-            if (obj instanceof PdfGlyphArray.GlyphSubList) { // glyph codes
-                byte[] b = state.fontDetails.convertToBytes((PdfGlyphArray.GlyphSubList) obj);
+            if (obj instanceof PdfGlyphArray.GlyphSubList glyphSubList) { // glyph codes
+                byte[] b = state.fontDetails.convertToBytes(glyphSubList);
                 escapeAndAppendString(b, content); // appends escapedString to content
                 lastWasDisplacement = false;
             } else { // displacement
@@ -3346,7 +3349,7 @@ public class PdfContentByte {
      * @param layer the layer
      */
     public void beginLayer(PdfOCG layer) {
-        if ((layer instanceof PdfLayer) && ((PdfLayer) layer).getTitle() != null) {
+        if ((layer instanceof PdfLayer pdfLayer) && pdfLayer.getTitle() != null) {
             throw new IllegalArgumentException(MessageLocalization.getComposedMessage("a.title.is.not.a.layer"));
         }
         if (layerDepth == null) {
@@ -3382,8 +3385,7 @@ public class PdfContentByte {
     public void endLayer() {
         int n = 1;
         if (layerDepth != null && !layerDepth.isEmpty()) {
-            n = layerDepth.get(layerDepth.size() - 1);
-            layerDepth.remove(layerDepth.size() - 1);
+            n = layerDepth.removeLast();
         } else {
             throw new IllegalPdfSyntaxException(MessageLocalization.getComposedMessage("unbalanced.layer.operators"));
         }
@@ -3444,7 +3446,7 @@ public class PdfContentByte {
                 struc.put(PdfName.K, ar);
             } else if (obj.isArray()) {
                 ar = (PdfArray) obj;
-                if (!(ar.getPdfObject(0)).isNumber()) {
+                if (ar.getPdfObject(0) instanceof PdfStructureElement) {
                     throw new IllegalArgumentException(
                             MessageLocalization.getComposedMessage("the.structure.has.kids"));
                 }

@@ -170,11 +170,11 @@ public class PRTokeniser implements AutoCloseable {
         return null;
     }
 
-    public void seek(int pos) throws IOException {
+    public void seek(long pos) throws IOException {
         file.seek(pos);
     }
 
-    public int getFilePointer() throws IOException {
+    public long getFilePointer() throws IOException {
         return file.getFilePointer();
     }
 
@@ -182,7 +182,7 @@ public class PRTokeniser implements AutoCloseable {
         file.close();
     }
 
-    public int length() throws IOException {
+    public long length() throws IOException {
         return file.length();
     }
 
@@ -270,10 +270,10 @@ public class PRTokeniser implements AutoCloseable {
         file.setStartOffset(idx);
     }
 
-    public int getStartxref() throws IOException {
+    public long getStartxref() throws IOException {
         int step = 1024; // packet size to read the file from the end
         int delta = 8; // delta to provide packets overlapping in case 'startxref' appears split between two packets
-        int pos = file.length() - delta;
+        long pos = file.length() - delta;
         int idx;
         do {
             pos = Math.max(0, pos - step);
@@ -291,22 +291,21 @@ public class PRTokeniser implements AutoCloseable {
         int level = 0;
         String n1 = null;
         String n2 = null;
-        int ptr = 0;
+        long ptr = 0;
         while (nextToken() || level == 2) {
             if (type == TK_COMMENT) {
                 continue;
             }
             switch (level) {
-                case 0: {
+                case 0 -> {
                     if (type != TK_NUMBER) {
                         return;
                     }
                     ptr = file.getFilePointer();
                     n1 = stringValue;
                     ++level;
-                    break;
                 }
-                case 1: {
+                case 1 -> {
                     if (type != TK_NUMBER) {
                         file.seek(ptr);
                         type = TK_NUMBER;
@@ -315,9 +314,8 @@ public class PRTokeniser implements AutoCloseable {
                     }
                     n2 = stringValue;
                     ++level;
-                    break;
                 }
-                default: {
+                default -> {
                     if (type != TK_OTHER || !stringValue.equals("R")) {
                         file.seek(ptr);
                         type = TK_NUMBER;
@@ -368,13 +366,9 @@ public class PRTokeniser implements AutoCloseable {
         stringValue = EMPTY;
 
         switch (ch) {
-            case '[':
-                type = TK_START_ARRAY;
-                break;
-            case ']':
-                type = TK_END_ARRAY;
-                break;
-            case '/': {
+            case '[' -> type = TK_START_ARRAY;
+            case ']' -> type = TK_END_ARRAY;
+            case '/' -> {
                 outBuf = new StringBuffer();
                 type = TK_NAME;
                 while (true) {
@@ -388,16 +382,15 @@ public class PRTokeniser implements AutoCloseable {
                     outBuf.append((char) ch);
                 }
                 backOnePosition(ch);
-                break;
             }
-            case '>':
+            case '>' -> {
                 ch = file.read();
                 if (ch != '>') {
                     throwError(MessageLocalization.getComposedMessage("greaterthan.not.expected"));
                 }
                 type = TK_END_DIC;
-                break;
-            case '<': {
+            }
+            case '<' -> {
                 int v1 = file.read();
                 while (isWhitespace(v1)) {
                     v1 = file.read();
@@ -441,15 +434,14 @@ public class PRTokeniser implements AutoCloseable {
                 if (v1 < 0 || v2 < 0) {
                     throwError(MessageLocalization.getComposedMessage("error.reading.string"));
                 }
-                break;
             }
-            case '%':
+            case '%' -> {
                 type = TK_COMMENT;
                 do {
                     ch = file.read();
                 } while (ch != -1 && ch != '\r' && ch != '\n');
-                break;
-            case '(': {
+            }
+            case '(' -> {
                 outBuf = new StringBuffer();
                 type = TK_STRING;
                 hexString = false;
@@ -467,36 +459,23 @@ public class PRTokeniser implements AutoCloseable {
                         boolean lineBreak = false;
                         ch = file.read();
                         switch (ch) {
-                            case 'n':
-                                ch = '\n';
-                                break;
-                            case 'r':
-                                ch = '\r';
-                                break;
-                            case 't':
-                                ch = '\t';
-                                break;
-                            case 'b':
-                                ch = '\b';
-                                break;
-                            case 'f':
-                                ch = '\f';
-                                break;
-                            case '(':
-                            case ')':
-                            case '\\':
-                                break;
-                            case '\r':
+                            case 'n' -> ch = '\n';
+                            case 'r' -> ch = '\r';
+                            case 't' -> ch = '\t';
+                            case 'b' -> ch = '\b';
+                            case 'f' -> ch = '\f';
+                            case '(', ')', '\\' -> {
+                                // nothing to do
+                            }
+                            case '\r' -> {
                                 lineBreak = true;
                                 ch = file.read();
                                 if (ch != '\n') {
                                     backOnePosition(ch);
                                 }
-                                break;
-                            case '\n':
-                                lineBreak = true;
-                                break;
-                            default: {
+                            }
+                            case '\n' -> lineBreak = true;
+                            default -> {
                                 if (ch < '0' || ch > '7') {
                                     break;
                                 }
@@ -516,7 +495,6 @@ public class PRTokeniser implements AutoCloseable {
                                 }
                                 octal = (octal << 3) + ch - '0';
                                 ch = octal & 0xff;
-                                break;
                             }
                         }
                         if (lineBreak) {
@@ -543,9 +521,8 @@ public class PRTokeniser implements AutoCloseable {
                 if (ch == -1) {
                     throwError(MessageLocalization.getComposedMessage("error.reading.string"));
                 }
-                break;
             }
-            default: {
+            default -> {
                 outBuf = new StringBuffer();
                 if (ch == '-' || ch == '+' || ch == '.' || (ch >= '0' && ch <= '9')) {
                     type = TK_NUMBER;
@@ -561,7 +538,6 @@ public class PRTokeniser implements AutoCloseable {
                     } while (!delims[ch + 1]);
                 }
                 backOnePosition(ch);
-                break;
             }
         }
         if (outBuf != null) {
@@ -572,6 +548,15 @@ public class PRTokeniser implements AutoCloseable {
 
     public int intValue() {
         return Integer.parseInt(stringValue);
+    }
+
+    /**
+     * Returns the current token as a long. Needed for file offsets in PDF documents larger than 2 GB.
+     *
+     * @return the current token parsed as a long
+     */
+    public long longValue() {
+        return Long.parseLong(stringValue);
     }
 
     public boolean readLineSegment(byte[] input) throws IOException {
@@ -589,20 +574,15 @@ public class PRTokeniser implements AutoCloseable {
         }
         while (!eol && ptr < len) {
             switch (c) {
-                case -1:
-                case '\n':
+                case -1, '\n' -> eol = true;
+                case '\r' -> {
                     eol = true;
-                    break;
-                case '\r':
-                    eol = true;
-                    int cur = getFilePointer();
+                    long cur = getFilePointer();
                     if ((read()) != '\n') {
                         seek(cur);
                     }
-                    break;
-                default:
-                    input[ptr++] = (byte) c;
-                    break;
+                }
+                default -> input[ptr++] = (byte) c;
             }
 
             // break loop? do it before we read() again
@@ -616,17 +596,14 @@ public class PRTokeniser implements AutoCloseable {
             eol = false;
             while (!eol) {
                 switch (c = read()) {
-                    case -1:
-                    case '\n':
+                    case -1, '\n' -> eol = true;
+                    case '\r' -> {
                         eol = true;
-                        break;
-                    case '\r':
-                        eol = true;
-                        int cur = getFilePointer();
+                        long cur = getFilePointer();
                         if ((read()) != '\n') {
                             seek(cur);
                         }
-                        break;
+                    }
                 }
             }
         }

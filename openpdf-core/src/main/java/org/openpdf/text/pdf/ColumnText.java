@@ -381,18 +381,18 @@ public class ColumnText {
         float llx;
         float urx;
         switch (alignment) {
-            case Element.ALIGN_LEFT:
+            case Element.ALIGN_LEFT -> {
                 llx = 0;
                 urx = 20000;
-                break;
-            case Element.ALIGN_RIGHT:
+            }
+            case Element.ALIGN_RIGHT -> {
                 llx = -20000;
                 urx = 0;
-                break;
-            default:
+            }
+            default -> {
                 llx = -20000;
                 urx = 20000;
-                break;
+            }
         }
         if (rotation == 0) {
             llx += x;
@@ -590,8 +590,7 @@ public class ColumnText {
         if (element == null) {
             return;
         }
-        if (element instanceof Image) {
-            Image img = (Image) element;
+        if (element instanceof Image img) {
             PdfPTable t = new PdfPTable(1);
             float w = img.getWidthPercentage();
             if (w == 0) {
@@ -603,15 +602,9 @@ public class ColumnText {
             t.setSpacingAfter(img.getSpacingAfter());
             t.setSpacingBefore(img.getSpacingBefore());
             switch (img.getAlignment()) {
-                case Image.LEFT:
-                    t.setHorizontalAlignment(Element.ALIGN_LEFT);
-                    break;
-                case Image.RIGHT:
-                    t.setHorizontalAlignment(Element.ALIGN_RIGHT);
-                    break;
-                default:
-                    t.setHorizontalAlignment(Element.ALIGN_CENTER);
-                    break;
+                case Image.LEFT -> t.setHorizontalAlignment(Element.ALIGN_LEFT);
+                case Image.RIGHT -> t.setHorizontalAlignment(Element.ALIGN_RIGHT);
+                default -> t.setHorizontalAlignment(Element.ALIGN_CENTER);
             }
             PdfPCell c = new PdfPCell(img, true);
             c.setPadding(0);
@@ -630,7 +623,7 @@ public class ColumnText {
         if (element instanceof SimpleTable) {
             try {
                 element = ((SimpleTable) element).createPdfPTable();
-            } catch (DocumentException e) {
+            } catch (DocumentException _) {
                 throw new IllegalArgumentException(MessageLocalization.getComposedMessage("element.not.allowed"));
             }
         } else if (element.type() != Element.PARAGRAPH && element.type() != Element.LIST
@@ -1344,9 +1337,9 @@ public class ColumnText {
                     }
 
                     Object obj = items.get(k);
-                    if (obj instanceof ListItem) {
+                    if (obj instanceof ListItem listItem) {
                         if (count == listIdx) {
-                            item = (ListItem) obj;
+                            item = listItem;
                             break;
                         } else {
                             ++count;
@@ -1556,26 +1549,31 @@ public class ColumnText {
                 if (!simulate) {
                     // set the alignment
                     switch (table.getHorizontalAlignment()) {
-                        case Element.ALIGN_LEFT:
-                            break;
-                        case Element.ALIGN_RIGHT:
-                            x1 += rectangularWidth - tableWidth;
-                            break;
-                        default:
-                            x1 += (rectangularWidth - tableWidth) / 2f;
+                        case Element.ALIGN_LEFT -> {
+                            // nothing to do
+                        }
+                        case Element.ALIGN_RIGHT -> x1 += rectangularWidth - tableWidth;
+                        default -> x1 += (rectangularWidth - tableWidth) / 2f;
                     }
                     // copy the rows that fit on the page in a new table nt
                     PdfPTable nt = PdfPTable.shallowCopy(table);
                     List<PdfPRow> sub = nt.getRows();
 
-                    // first we add the real header rows (if necessary)
-                    if (!skipHeader && realHeaderRows > 0) {
-                        sub.addAll(table.getRows(0, realHeaderRows));
+                    if (!skipHeader && realHeaderRows > 0 && footerRows == 0 && listIdx == headerRows) {
+                        // the content directly follows the header rows, so we add them as one selection;
+                        // otherwise a cell in the header rows with a rowspan reaching into the content
+                        // would be split as if there was a page break after the header rows
+                        sub.addAll(table.getRows(0, k));
                     } else {
-                        nt.setHeaderRows(footerRows);
+                        // first we add the real header rows (if necessary)
+                        if (!skipHeader && realHeaderRows > 0) {
+                            sub.addAll(table.getRows(0, realHeaderRows));
+                        } else {
+                            nt.setHeaderRows(footerRows);
+                        }
+                        // then we add the real content
+                        sub.addAll(table.getRows(listIdx, k));
                     }
-                    // then we add the real content
-                    sub.addAll(table.getRows(listIdx, k));
                     // if k < table.size(), we must indicate that the new table is complete;
                     // otherwise no footers will be added (because iText thinks the table continues on the same page)
                     boolean showFooter = !table.isSkipLastFooter();

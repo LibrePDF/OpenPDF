@@ -51,12 +51,14 @@ package org.openpdf.text.pdf;
  * that the code of this is the original work of Paulo Soares. Hence it is perfectly justifiable to distribute it under
  * the MPL.
  *
+ * <p>
+ * This class is not part of the API of the library since OpenPDF 4.0.0. It is used for text with a run direction
+ * from right to left, through the Arabic options of {@link ColumnText} and {@link PdfPCell}. A
+ * {@link GlyphLayoutManager} shapes text with the tables of the font instead.
+ *
  * @author Paulo Soares (psoares@consiste.pt)
- * @deprecated Deprecated due lack of maintainer. Please use {@link LayoutProcessor} or render your Fonts using FOP so
- * glyph substitution is done correctly.
  */
-@Deprecated(since = "2.0.4")
-public class ArabicLigaturizer {
+final class ArabicLigaturizer {
 
     public static final int ar_nothing = 0x0;
     public static final int ar_novowel = 0x1;
@@ -125,6 +127,50 @@ public class ArabicLigaturizer {
     private static final char LAM_ALEFHAMZA = 0xFEF7;
     private static final char LAM_ALEFHAMZABELOW = 0xFEF9;
     private static final char LAM_ALEFMADDA = 0xFEF5;
+    /**
+     * Composed forms of a shadda combined with a vowel mark: first character, second character, ligature.
+     */
+    private static final char[][] TASHKEEL_LIGATURES = {
+            {SHADDA, KASRA, 0xFC62},
+            {SHADDA, FATHA, 0xFC60},
+            {SHADDA, DAMMA, 0xFC61},
+            {SHADDA, 0x064C, 0xFC5E},
+            {SHADDA, 0x064D, 0xFC5F},
+            {KASRA, SHADDA, 0xFC62},
+            {FATHA, SHADDA, 0xFC60},
+            {DAMMA, SHADDA, 0xFC61},
+    };
+
+    /**
+     * Presentation ligatures of two shaped letters: first character, second character, ligature.
+     */
+    private static final char[][] PRESENTATION_LIGATURES = {
+            {0xFEDF, 0xFE9E, 0xFC3F}, /* JEEM final */
+            {0xFEDF, 0xFEA0, 0xFCC9}, /* JEEM medial */
+            {0xFEDF, 0xFEA2, 0xFC40}, /* HAH final */
+            {0xFEDF, 0xFEA4, 0xFCCA}, /* HAH medial */
+            {0xFEDF, 0xFEA6, 0xFC41}, /* KHAH final */
+            {0xFEDF, 0xFEA8, 0xFCCB}, /* KHAH medial */
+            {0xFEDF, 0xFEE2, 0xFC42}, /* MEEM final */
+            {0xFEDF, 0xFEE4, 0xFCCC}, /* MEEM medial */
+            {0xFE97, 0xFEA0, 0xFCA1}, /* JEEM medial */
+            {0xFE97, 0xFEA4, 0xFCA2}, /* HAH medial */
+            {0xFE97, 0xFEA8, 0xFCA3}, /* KHAH medial */
+            {0xFE91, 0xFEA0, 0xFC9C}, /* JEEM medial */
+            {0xFE91, 0xFEA4, 0xFC9D}, /* HAH medial */
+            {0xFE91, 0xFEA8, 0xFC9E}, /* KHAH medial */
+            {0xFEE7, 0xFEA0, 0xFCD2}, /* JEEM initial */
+            {0xFEE7, 0xFEA4, 0xFCD3}, /* HAH medial */
+            {0xFEE7, 0xFEA8, 0xFCD4}, /* KHAH medial */
+            {0xFEE8, 0xFEAE, 0xFC8A}, /* REH final  */
+            {0xFEE8, 0xFEB0, 0xFC8B}, /* ZAIN final */
+            {0xFEE3, 0xFEA0, 0xFCCE}, /* JEEM medial */
+            {0xFEE3, 0xFEA4, 0xFCCF}, /* HAH medial */
+            {0xFEE3, 0xFEA8, 0xFCD0}, /* KHAH medial */
+            {0xFEE3, 0xFEE4, 0xFCD1}, /* MEEM medial */
+            {0xFED3, 0xFEF2, 0xFC32}, /* YEH final */
+    };
+
     private static final char[][] chartable = {
             {0x0621, 0xFE80}, /* HAMZA */
             {0x0622, 0xFE81, 0xFE82}, /* ALEF WITH MADDA ABOVE */
@@ -208,12 +254,15 @@ public class ArabicLigaturizer {
      */
     private static final int DIGITS_RESERVED = 0xa0;
 
+    private ArabicLigaturizer() {
+    }
+
     static boolean isVowel(char s) {
         return ((s >= 0x064B) && (s <= 0x0655)) || (s == 0x0670);
     }
 
-    static char charshape(char s, int which)
-        /* which 0=isolated 1=final 2=initial 3=medial */ {
+    /* which 0=isolated 1=final 2=initial 3=medial */
+    static char charshape(char s, int which) {
         int l, r, m;
         if ((s >= 0x0621) && (s <= 0x06D3)) {
             l = 0;
@@ -268,64 +317,58 @@ public class ArabicLigaturizer {
                 retval = 2;           /* we eliminate the old vowel .. */
             }
             switch (newchar) {
-                case SHADDA:
+                case SHADDA -> {
                     if (oldchar.mark1 == 0) {
                         oldchar.mark1 = SHADDA;
                     } else {
                         return 0;         /* no ligature possible */
                     }
-                    break;
-                case HAMZABELOW:
+                }
+                case HAMZABELOW -> {
                     switch (oldchar.basechar) {
-                        case ALEF:
+                        case ALEF -> {
                             oldchar.basechar = ALEFHAMZABELOW;
                             retval = 2;
-                            break;
-                        case LAM_ALEF:
+                        }
+                        case LAM_ALEF -> {
                             oldchar.basechar = LAM_ALEFHAMZABELOW;
                             retval = 2;
-                            break;
-                        default:
-                            oldchar.mark1 = HAMZABELOW;
-                            break;
+                        }
+                        default -> oldchar.mark1 = HAMZABELOW;
                     }
-                    break;
-                case HAMZAABOVE:
+                }
+                case HAMZAABOVE -> {
                     switch (oldchar.basechar) {
-                        case ALEF:
+                        case ALEF -> {
                             oldchar.basechar = ALEFHAMZA;
                             retval = 2;
-                            break;
-                        case LAM_ALEF:
+                        }
+                        case LAM_ALEF -> {
                             oldchar.basechar = LAM_ALEFHAMZA;
                             retval = 2;
-                            break;
-                        case WAW:
+                        }
+                        case WAW -> {
                             oldchar.basechar = WAWHAMZA;
                             retval = 2;
-                            break;
-                        case YEH:
-                        case ALEFMAKSURA:
-                        case FARSIYEH:
+                        }
+                        case YEH, ALEFMAKSURA, FARSIYEH -> {
                             oldchar.basechar = YEHHAMZA;
                             retval = 2;
-                            break;
-                        default:           /* whatever sense this may make .. */
+                        }
+                        default -> {           /* whatever sense this may make .. */
                             oldchar.mark1 = HAMZAABOVE;
-                            break;
+                        }
                     }
-                    break;
-                case MADDA:
+                }
+                case MADDA -> {
                     switch (oldchar.basechar) {
-                        case ALEF:
+                        case ALEF -> {
                             oldchar.basechar = ALEFMADDA;
                             retval = 2;
-                            break;
+                        }
                     }
-                    break;
-                default:
-                    oldchar.vowel = newchar;
-                    break;
+                }
+                default -> oldchar.vowel = newchar;
             }
             if (retval == 1) {
                 oldchar.lignum++;
@@ -337,35 +380,35 @@ public class ArabicLigaturizer {
         }
 
         switch (oldchar.basechar) {
-            case LAM:
+            case LAM -> {
                 switch (newchar) {
-                    case ALEF:
+                    case ALEF -> {
                         oldchar.basechar = LAM_ALEF;
                         oldchar.numshapes = 2;
                         retval = 3;
-                        break;
-                    case ALEFHAMZA:
+                    }
+                    case ALEFHAMZA -> {
                         oldchar.basechar = LAM_ALEFHAMZA;
                         oldchar.numshapes = 2;
                         retval = 3;
-                        break;
-                    case ALEFHAMZABELOW:
+                    }
+                    case ALEFHAMZABELOW -> {
                         oldchar.basechar = LAM_ALEFHAMZABELOW;
                         oldchar.numshapes = 2;
                         retval = 3;
-                        break;
-                    case ALEFMADDA:
+                    }
+                    case ALEFMADDA -> {
                         oldchar.basechar = LAM_ALEFMADDA;
                         oldchar.numshapes = 2;
                         retval = 3;
-                        break;
+                    }
                 }
-                break;
-            case 0:
+            }
+            case 0 -> {
                 oldchar.basechar = newchar;
                 oldchar.numshapes = shapecount(newchar);
                 retval = 1;
-                break;
+            }
         }
         return retval;
     }
@@ -403,8 +446,8 @@ public class ArabicLigaturizer {
     }
 
     // return len
-    static void doublelig(StringBuffer string, int level)
-    /* Ok. We have presentation ligatures in our font. */ {
+    /* Ok. We have presentation ligatures in our font. */
+    static void doublelig(StringBuffer string, int level) {
         int len;
         int olen = len = string.length();
         int j = 0, si = 1;
@@ -413,152 +456,14 @@ public class ArabicLigaturizer {
         while (si < olen) {
             lapresult = 0;
             if ((level & ar_composedtashkeel) != 0) {
-                switch (string.charAt(j)) {
-                    case SHADDA:
-                        switch (string.charAt(si)) {
-                            case KASRA:
-                                lapresult = 0xFC62;
-                                break;
-                            case FATHA:
-                                lapresult = 0xFC60;
-                                break;
-                            case DAMMA:
-                                lapresult = 0xFC61;
-                                break;
-                            case 0x064C:
-                                lapresult = 0xFC5E;
-                                break;
-                            case 0x064D:
-                                lapresult = 0xFC5F;
-                                break;
-                        }
-                        break;
-                    case KASRA:
-                        if (string.charAt(si) == SHADDA) {
-                            lapresult = 0xFC62;
-                        }
-                        break;
-                    case FATHA:
-                        if (string.charAt(si) == SHADDA) {
-                            lapresult = 0xFC60;
-                        }
-                        break;
-                    case DAMMA:
-                        if (string.charAt(si) == SHADDA) {
-                            lapresult = 0xFC61;
-                        }
-                        break;
-                }
+                lapresult = findLigature(TASHKEEL_LIGATURES, string.charAt(j), string.charAt(si));
             }
 
             if ((level & ar_lig) != 0) {
-                switch (string.charAt(j)) {
-                    case 0xFEDF:       /* LAM initial */
-                        switch (string.charAt(si)) {
-                            case 0xFE9E:
-                                lapresult = 0xFC3F;
-                                break;        /* JEEM final */
-                            case 0xFEA0:
-                                lapresult = 0xFCC9;
-                                break;        /* JEEM medial */
-                            case 0xFEA2:
-                                lapresult = 0xFC40;
-                                break;        /* HAH final */
-                            case 0xFEA4:
-                                lapresult = 0xFCCA;
-                                break;        /* HAH medial */
-                            case 0xFEA6:
-                                lapresult = 0xFC41;
-                                break;        /* KHAH final */
-                            case 0xFEA8:
-                                lapresult = 0xFCCB;
-                                break;        /* KHAH medial */
-                            case 0xFEE2:
-                                lapresult = 0xFC42;
-                                break;        /* MEEM final */
-                            case 0xFEE4:
-                                lapresult = 0xFCCC;
-                                break;        /* MEEM medial */
-                        }
-                        break;
-                    case 0xFE97:       /* TEH inital */
-                        switch (string.charAt(si)) {
-                            case 0xFEA0:
-                                lapresult = 0xFCA1;
-                                break;        /* JEEM medial */
-                            case 0xFEA4:
-                                lapresult = 0xFCA2;
-                                break;        /* HAH medial */
-                            case 0xFEA8:
-                                lapresult = 0xFCA3;
-                                break;        /* KHAH medial */
-                        }
-                        break;
-                    case 0xFE91:       /* BEH inital */
-                        switch (string.charAt(si)) {
-                            case 0xFEA0:
-                                lapresult = 0xFC9C;
-                                break;        /* JEEM medial */
-                            case 0xFEA4:
-                                lapresult = 0xFC9D;
-                                break;        /* HAH medial */
-                            case 0xFEA8:
-                                lapresult = 0xFC9E;
-                                break;        /* KHAH medial */
-                        }
-                        break;
-                    case 0xFEE7:       /* NOON inital */
-                        switch (string.charAt(si)) {
-                            case 0xFEA0:
-                                lapresult = 0xFCD2;
-                                break;        /* JEEM initial */
-                            case 0xFEA4:
-                                lapresult = 0xFCD3;
-                                break;        /* HAH medial */
-                            case 0xFEA8:
-                                lapresult = 0xFCD4;
-                                break;        /* KHAH medial */
-                        }
-                        break;
-
-                    case 0xFEE8:       /* NOON medial */
-                        switch (string.charAt(si)) {
-                            case 0xFEAE:
-                                lapresult = 0xFC8A;
-                                break;        /* REH final  */
-                            case 0xFEB0:
-                                lapresult = 0xFC8B;
-                                break;        /* ZAIN final */
-                        }
-                        break;
-                    case 0xFEE3:       /* MEEM initial */
-                        switch (string.charAt(si)) {
-                            case 0xFEA0:
-                                lapresult = 0xFCCE;
-                                break;        /* JEEM medial */
-                            case 0xFEA4:
-                                lapresult = 0xFCCF;
-                                break;        /* HAH medial */
-                            case 0xFEA8:
-                                lapresult = 0xFCD0;
-                                break;        /* KHAH medial */
-                            case 0xFEE4:
-                                lapresult = 0xFCD1;
-                                break;        /* MEEM medial */
-                        }
-                        break;
-
-                    case 0xFED3:       /* FEH initial */
-                        switch (string.charAt(si)) {
-                            case 0xFEF2:
-                                lapresult = 0xFC32;
-                                break;        /* YEH final */
-                        }
-                        break;
-
-                    default:
-                        break;
-                }                   /* end switch string[si] */
+                char lig = findLigature(PRESENTATION_LIGATURES, string.charAt(j), string.charAt(si));
+                if (lig != 0) {
+                    lapresult = lig;
+                }
             }
             if (lapresult != 0) {
                 string.setCharAt(j, lapresult);
@@ -572,6 +477,18 @@ public class ArabicLigaturizer {
             }
         }
         string.setLength(len);
+    }
+
+    /**
+     * Looks up the ligature for two characters, or returns 0 if the table has none.
+     */
+    private static char findLigature(char[][] table, char first, char second) {
+        for (char[] entry : table) {
+            if (entry[0] == first && entry[1] == second) {
+                return entry[2];
+            }
+        }
+        return 0;
     }
 
     static boolean connects_to_left(CharStruct a) {
@@ -648,9 +565,7 @@ public class ArabicLigaturizer {
     static int arabic_shape(char[] src, int srcoffset, int srclength, char[] dest, int destoffset, int destlength,
             int level) {
         char[] str = new char[srclength];
-        if (srclength + srcoffset - srcoffset >= 0) {
-            System.arraycopy(src, srcoffset, str, srcoffset - srcoffset, srclength + srcoffset - srcoffset);
-        }
+        System.arraycopy(src, srcoffset, str, 0, srclength);
         StringBuffer string = new StringBuffer(srclength);
         shape(str, string, level);
         if ((level & (ar_composedtashkeel | ar_lig)) != 0) {
@@ -666,20 +581,21 @@ public class ArabicLigaturizer {
         if ((options & DIGITS_MASK) != 0) {
             char digitBase = '\u0030'; // European digits
             switch (options & DIGIT_TYPE_MASK) {
-                case DIGIT_TYPE_AN:
+                case DIGIT_TYPE_AN -> {
                     digitBase = '\u0660';  // Arabic-Indic digits
-                    break;
+                }
 
-                case DIGIT_TYPE_AN_EXTENDED:
+                case DIGIT_TYPE_AN_EXTENDED -> {
                     digitBase = '\u06f0';  // Eastern Arabic-Indic digits (Persian and Urdu)
-                    break;
+                }
 
-                default:
-                    break;
+                default -> {
+                    // nothing to do
+                }
             }
 
             switch (options & DIGITS_MASK) {
-                case DIGITS_EN2AN: {
+                case DIGITS_EN2AN -> {
                     int digitDelta = digitBase - '\u0030';
                     for (int i = offset; i < limit; ++i) {
                         char ch = text[i];
@@ -688,9 +604,8 @@ public class ArabicLigaturizer {
                         }
                     }
                 }
-                break;
 
-                case DIGITS_AN2EN: {
+                case DIGITS_AN2EN -> {
                     char digitTop = (char) (digitBase + 9);
                     int digitDelta = '\u0030' - digitBase;
                     for (int i = offset; i < limit; ++i) {
@@ -700,18 +615,14 @@ public class ArabicLigaturizer {
                         }
                     }
                 }
-                break;
 
-                case DIGITS_EN2AN_INIT_LR:
-                    shapeToArabicDigitsWithContext(text, 0, length, digitBase, false);
-                    break;
+                case DIGITS_EN2AN_INIT_LR -> shapeToArabicDigitsWithContext(text, 0, length, digitBase, false);
 
-                case DIGITS_EN2AN_INIT_AL:
-                    shapeToArabicDigitsWithContext(text, 0, length, digitBase, true);
-                    break;
+                case DIGITS_EN2AN_INIT_AL -> shapeToArabicDigitsWithContext(text, 0, length, digitBase, true);
 
-                default:
-                    break;
+                default -> {
+                    // nothing to do
+                }
             }
         }
     }
@@ -740,20 +651,18 @@ public class ArabicLigaturizer {
         for (int i = start; i < limit; ++i) {
             char ch = dest[i];
             switch (Character.getDirectionality(ch)) {
-                case Character.DIRECTIONALITY_LEFT_TO_RIGHT:
-                case Character.DIRECTIONALITY_RIGHT_TO_LEFT:
+                case Character.DIRECTIONALITY_LEFT_TO_RIGHT, Character.DIRECTIONALITY_RIGHT_TO_LEFT -> {
                     lastStrongWasAL = false;
-                    break;
-                case Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC:
-                    lastStrongWasAL = true;
-                    break;
-                case Character.DIRECTIONALITY_EUROPEAN_NUMBER:
+                }
+                case Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC -> lastStrongWasAL = true;
+                case Character.DIRECTIONALITY_EUROPEAN_NUMBER -> {
                     if (lastStrongWasAL && ch <= '\u0039') {
                         dest[i] = (char) (ch + digitBase);
                     }
-                    break;
-                default:
-                    break;
+                }
+                default -> {
+                    // nothing to do
+                }
             }
         }
     }

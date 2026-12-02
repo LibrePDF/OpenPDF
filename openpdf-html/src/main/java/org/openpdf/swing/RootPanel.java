@@ -581,7 +581,7 @@ public class RootPanel extends JPanel implements Scrollable, UserInterface, FSCa
                 repaintRequestPending = true;
 
                 int delay = (int) Math.min(maxRepaintRequestWaitMs, Math.abs(maxRepaintRequestWaitMs - el));
-                new javax.swing.Timer(delay, e -> {
+                new javax.swing.Timer(delay, _ -> {
                     XRLog.general(Level.FINE, "--> running queued repaint request");
                     repaintRequested(doLayout);
                     repaintRequestPending = false;

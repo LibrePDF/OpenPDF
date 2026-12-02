@@ -33,8 +33,6 @@ The features of OpenPDF include:
 [![CodeQL](https://github.com/LibrePDF/OpenPDF/actions/workflows/codeql.yml/badge.svg)](https://github.com/LibrePDF/OpenPDF/actions/workflows/codeql.yml)
 [![CodeFactor](https://www.codefactor.io/repository/github/librepdf/openpdf/badge)](https://www.codefactor.io/repository/github/librepdf/openpdf)
 [![Join the chat at https://gitter.im/LibrePDF/OpenPDF](https://badges.gitter.im/LibrePDF/OpenPDF.svg)](https://gitter.im/LibrePDF/OpenPDF)
-![Java 21](https://img.shields.io/badge/Java-21-blue?logo=java&logoColor=white)
-![Java 24](https://img.shields.io/badge/Java-24-blue?logo=java&logoColor=yellow)
 ![Java 25](https://img.shields.io/badge/Java-25-blue?logo=java&logoColor=blue)
 [![Kotlin](https://img.shields.io/badge/Kotlin-Supported-ADD8E6?logo=kotlin&logoColor=white)](https://github.com/LibrePDF/OpenPDF/tree/master/openpdf-kotlin)
 
@@ -53,7 +51,7 @@ Add this to your pom.xml file to use the latest version of OpenPDF:
 <dependency>
   <groupId>com.github.librepdf</groupId>
   <artifactId>openpdf</artifactId>
-  <version>3.0.5</version>
+  <version>4.0.0</version>
 </dependency>
 ```
 
@@ -103,11 +101,24 @@ Ideal for creating styled reports, invoices, and documents from web templates.
 
 ### Openpdf-renderer – PDF Rendering
 
-[Openpdf-renderer](openpdf-renderer): Renders PDF pages to images or displays them in Java webapp/Swing/JavaFX
-applications.  
+[Openpdf-renderer](openpdf-renderer): Renders PDF pages to images with Java2D, for display in Swing applications or
+for saving as image files.  
 Useful for previews, thumbnails, or embedding PDFs in GUIs.
 
 **Maven artifact:** `com.github.librepdf:openpdf-renderer`
+
+---
+
+### Other modules
+
+- [Openpdf-kotlin](openpdf-kotlin): Kotlin builders for creating PDF files. **Maven artifact:**
+  `com.github.librepdf:openpdf-kotlin`
+- [Openpdf-fonts-extra](openpdf-fonts-extra): The Liberation fonts, see [UTF-8 Fonts](#utf-8-fonts). **Maven artifact:**
+  `com.github.librepdf:openpdf-fonts-extra`
+- [Pdf-swing](pdf-swing): Swing tools, including the RUPS PDF inspector. **Maven artifact:**
+  `com.github.librepdf:pdf-swing`
+- [Pdf-toolbox](pdf-toolbox): The toolbox application, command line tools and the examples. **Maven artifact:**
+  `com.github.librepdf:pdf-toolbox`
 
 ---
 
@@ -126,8 +137,8 @@ headers in the source code, and LGPL and MPL license documents in the svn reposi
 version 5.0 of iText, the developers have moved to the AGPL to improve their ability to sell
 commercial licenses.
 
-OpenPDF-html is a fork of Flying Saucer, forked in june 2025, project started in 2004.
-openpdf-renderer is a fork of PDFRenderer, porject started by Sun Labs in 2007.
+OpenPDF-html is a fork of Flying Saucer, forked in June 2025, project started in 2004.
+OpenPDF-renderer is a fork of PDFRenderer, project started by Sun Labs in 2007.
 OpenPDF-core is a fork of iText, forked in October 2016, iText started in 2000.
 
 OpenPDF ancestors in GitHub (in fork order):
@@ -166,14 +177,48 @@ More details: [Contributing](CONTRIBUTING.md)
 
 ## Dependencies
 
-### Required Dependencies
+### Java version
 
 We have now different versions of OpenPDF, and they require different versions of Java:
 
-- The 2.1.x Branch (and later) requires Java 21 or later.
+- OpenPDF 4.0 and later (the `master` branch) requires Java 25 or later.
+- OpenPDF 2.1 to 3.0 requires Java 21 or later. OpenPDF 3.0 is maintained in the
+  [3.0-java21](https://github.com/LibrePDF/OpenPDF/tree/3.0-java21) branch, which is the branch to use
+  if you need Java 21.
 - The 2.0.x Branch requires Java 17 or later.
 - The 1.4.x Branch requires Java 11 or later.
 - The 1.3.x Branch requires Java 8 or later.
+
+### Dependencies of the modules
+
+The `openpdf` artifact has no required dependencies. This is what each module of OpenPDF 4.0 needs besides the JDK:
+
+| Module                | Required                                               | Optional                           |
+|-----------------------|--------------------------------------------------------|------------------------------------|
+| `openpdf`             | None                                                   | BouncyCastle, Apache FOP, Brotli4j |
+| `openpdf-html`        | `openpdf`, `org.htmlunit:neko-htmlunit`                | `org.slf4j:slf4j-api` for logging  |
+| `openpdf-renderer`    | `openpdf`                                              |                                    |
+| `openpdf-kotlin`      | `openpdf`, `openpdf-html`, the Kotlin standard library |                                    |
+| `openpdf-fonts-extra` | `openpdf`                                              |                                    |
+| `pdf-swing`           | `openpdf`                                              |                                    |
+| `pdf-toolbox`         | `openpdf`                                              | BouncyCastle                       |
+
+An optional dependency is not pulled in transitively. Add it to your project if you use the feature that needs it:
+
+* [BouncyCastle](https://www.bouncycastle.org/) is used to sign and encrypt PDF files, so it is a recommended
+  dependency.
+  * Provider (`org.bouncycastle:bcprov-jdk18on` or `org.bouncycastle:bcprov-ext-jdk18on` depending
+    on which algorithm you are using)
+  * PKIX/CMS (`org.bouncycastle:bcpkix-jdk18on`)
+* Apache FOP (`org.apache.xmlgraphics:fop`) for glyph substitution, see
+  [below](#supporting-complex-glyph-substitution-ligature-substitution).
+* Brotli4j (`com.aayushatharva.brotli4j:brotli4j`) for Brotli stream compression (`/BrotliDecode`), see
+  [Brotli4j](#brotli4j).
+* SLF4J (`org.slf4j:slf4j-api`) is used by some classes of `openpdf-html` for logging.
+* Please refer to our [pom.xml](pom.xml) to see what version is needed.
+
+OpenPDF 4.0 no longer uses ICU4J, dom4j, JFreeChart, JCommon and the Jakarta Servlet API. The
+[changelog](changelogs/4.0.0.md) has the details.
 
 ### OpenPDF Java package name change from com.lowagie to org.openpdf
 
@@ -196,8 +241,18 @@ and use the class `org.librepdf.openpdf.fonts.Liberation`.
 
 ### Brotli4j
 
-Brotli4j is a required dependency for Brotli stream compression support.
-<https://github.com/hyperxpro/Brotli4j/>
+[Brotli4j](https://github.com/hyperxpro/Brotli4j/) is an optional dependency, only needed for
+Brotli stream compression support (`/BrotliDecode`). It is not pulled in transitively, so add it
+to your project if you want to read or write Brotli-compressed PDF streams:
+
+```xml
+
+<dependency>
+  <groupId>com.aayushatharva.brotli4j</groupId>
+  <artifactId>brotli4j</artifactId>
+  <version>${brotli4j.version}</version>
+</dependency>
+```
 
 ### Supporting complex glyph substitution/ Ligature substitution
 
@@ -217,9 +272,9 @@ OpenPDF can read and write PDF streams compressed with
 [Brotli](https://github.com/google/brotli) — exposed in the PDF as the
 `/BrotliDecode` filter, which is being standardised for PDF 2.0 (ISO 32000-2)
 through [ISO/TS 32001](https://www.iso.org/standard/45874.html). The codec is
-backed by [brotli4j](https://github.com/hyperxpro/Brotli4j) (a required
+backed by [brotli4j](https://github.com/hyperxpro/Brotli4j) (an optional
 dependency, with native binaries shipped for Linux / macOS / Windows on x86_64
-and aarch64).
+and aarch64) — see [Brotli4j](#brotli4j) above for the Maven coordinates.
 
 Enable Brotli for the page content streams produced by a writer:
 
@@ -244,16 +299,6 @@ opens Brotli-compressed PDFs (e.g. those produced by AutoCAD's
 
 Default compression remains `/FlateDecode` for compatibility with older
 PDF readers that do not yet implement ISO/TS 32001.
-
-### Optional
-
-- [BouncyCastle](https://www.bouncycastle.org/) (BouncyCastle is used to sign PDF files, so it's a recommended
-  dependency)
-  - Provider (`org.bouncycastle:bcprov-jdk18on` or `org.bouncycastle:bcprov-ext-jdk18on` depending
-    on which algorithm you are using)
-  - PKIX/CMS (`org.bouncycastle:bcpkix-jdk18on`)
-- Apache FOP (`org.apache.xmlgraphics:fop`)
-- Please refer to our [pom.xml](pom.xml) to see what version is needed.
 
 ## Credits
 

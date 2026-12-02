@@ -170,8 +170,8 @@ public class ITextFontResolver implements FontResolver {
 
         // Try each font source in order until one works
         for (FontSrc fontSrc : fontSources) {
-            String uri = fontSrc.uri;
-            String format = fontSrc.format;
+            String uri = fontSrc.uri();
+            String format = fontSrc.format();
 
             // Check if format is supported
             if (!fontSupported(uri, format)) {
@@ -225,14 +225,7 @@ public class ITextFontResolver implements FontResolver {
     /**
      * Represents a font source with URI and optional format.
      */
-    private static class FontSrc {
-        final String uri;
-        @Nullable final String format;
-
-        FontSrc(String uri, @Nullable String format) {
-            this.uri = uri;
-            this.format = format;
-        }
+    private record FontSrc(String uri, @Nullable String format) {
     }
 
     /**
@@ -243,17 +236,14 @@ public class ITextFontResolver implements FontResolver {
         List<FontSrc> result = new ArrayList<>();
 
         // Check if it's a list value (multiple sources)
-        if (src instanceof ListValue) {
-            ListValue listValue = (ListValue) src;
+        if (src instanceof ListValue listValue) {
             List<Object> values = listValue.getValues();
             if (values != null) {
                 String currentUri = null;
                 String currentFormat = null;
 
                 for (Object value : values) {
-                    if (value instanceof PropertyValue) {
-                        PropertyValue propValue = (PropertyValue) value;
-
+                    if (value instanceof PropertyValue propValue) {
                         if (propValue.getPrimitiveType() == CSSPrimitiveValue.CSS_URI) {
                             // If we have a pending URI, add it before starting a new one
                             if (currentUri != null) {
@@ -307,7 +297,7 @@ public class ITextFontResolver implements FontResolver {
     }
 
     private File[] filesWithExtensions(File f, String... extensions) {
-        return requireNonNull(f.listFiles((d, name) -> {
+        return requireNonNull(f.listFiles((_, name) -> {
             String lower = name.toLowerCase(ROOT);
             return Stream.of(extensions).anyMatch(extension -> lower.endsWith(extension));
         }));
@@ -397,7 +387,7 @@ public class ITextFontResolver implements FontResolver {
         if (fontFamilyName != null) {
             if (isEmbeddedBase64Font(uri)) {
                 return fontFamilyName + getExtension(uri);
-            } else if (format != null) {
+            } else if (format != null && uri != null) {
                 String lower = uri.toLowerCase();
                 if (!lower.endsWith(OTF) && !lower.endsWith(TTF)) {
                     String ext = "";

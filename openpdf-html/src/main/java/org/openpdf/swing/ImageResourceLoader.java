@@ -22,7 +22,7 @@ import java.util.logging.Level;
 import static org.openpdf.util.ImageUtil.isEmbeddedBase64Image;
 
 public class ImageResourceLoader {
-    public static final RepaintListener NO_OP_REPAINT_LISTENER = doLayout -> XRLog.general(Level.FINE, "No-op repaint requested");
+    public static final RepaintListener NO_OP_REPAINT_LISTENER = _ -> XRLog.general(Level.FINE, "No-op repaint requested");
     private final Map<CacheKey, ImageResource> _imageCache;
 
     @Nullable
@@ -74,7 +74,7 @@ public class ImageResourceLoader {
                     throw new IOException("ImageIO.read() returned null");
                 }
                 return createImageResource(uri, img);
-            } catch (FileNotFoundException e) {
+            } catch (FileNotFoundException _) {
                 XRLog.exception("Can't read image file; image at URI '" + uri + "' not found");
             } catch (IOException e) {
                 XRLog.exception("Can't read image file; unexpected problem for URI '" + uri + "'", e);

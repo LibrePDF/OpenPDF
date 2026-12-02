@@ -141,7 +141,7 @@ public class Meta implements Element {
     public boolean process(ElementListener listener) {
         try {
             return listener.add(this);
-        } catch (DocumentException de) {
+        } catch (DocumentException _) {
             return false;
         }
     }
@@ -210,22 +210,15 @@ public class Meta implements Element {
      */
 
     public String getName() {
-        switch (type) {
-            case Element.SUBJECT:
-                return ElementTags.SUBJECT;
-            case Element.KEYWORDS:
-                return ElementTags.KEYWORDS;
-            case Element.AUTHOR:
-                return ElementTags.AUTHOR;
-            case Element.TITLE:
-                return ElementTags.TITLE;
-            case Element.PRODUCER:
-                return ElementTags.PRODUCER;
-            case Element.CREATIONDATE:
-                return ElementTags.CREATIONDATE;
-            default:
-                return ElementTags.UNKNOWN;
-        }
+        return switch (type) {
+            case Element.SUBJECT -> ElementTags.SUBJECT;
+            case Element.KEYWORDS -> ElementTags.KEYWORDS;
+            case Element.AUTHOR -> ElementTags.AUTHOR;
+            case Element.TITLE -> ElementTags.TITLE;
+            case Element.PRODUCER -> ElementTags.PRODUCER;
+            case Element.CREATIONDATE -> ElementTags.CREATIONDATE;
+            default -> ElementTags.UNKNOWN;
+        };
     }
 
 }

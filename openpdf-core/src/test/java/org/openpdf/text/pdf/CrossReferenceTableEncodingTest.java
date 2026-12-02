@@ -8,7 +8,6 @@ import org.openpdf.text.Paragraph;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import org.apache.commons.io.IOUtils;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
@@ -38,7 +37,7 @@ public class CrossReferenceTableEncodingTest {
     private String readExpectedFile() throws IOException {
         try (final InputStream expected = getClass().getResourceAsStream(TEST_PDF)) {
             assertThat(expected).isNotNull();
-            return IOUtils.toString(expected, ISO_8859_1);
+            return new String(expected.readAllBytes(), ISO_8859_1);
         }
     }
 

@@ -188,7 +188,7 @@ public class PdfTable extends Rectangle {
                                 offsets[rowNumber + currentCell.rowspan()] =
                                         offsets[rowNumber] - currentCell.getHeight() - cellpadding();
                             }
-                        } catch (ArrayIndexOutOfBoundsException aioobe) {
+                        } catch (ArrayIndexOutOfBoundsException _) {
                             if (offsets[rowNumber] - currentCell.getHeight() < offsets[rows - 1]) {
                                 offsets[rows - 1] = offsets[rowNumber] - currentCell.getHeight();
                             }
@@ -210,7 +210,7 @@ public class PdfTable extends Rectangle {
             currentCell = (PdfCell) newCell;
             try {
                 currentCell.setBottom(offsets[currentCell.rownumber() - prevRows + currentCell.rowspan()]);
-            } catch (ArrayIndexOutOfBoundsException aioobe) {
+            } catch (ArrayIndexOutOfBoundsException _) {
                 currentCell.setBottom(offsets[rows - 1]);
             }
         }
@@ -223,7 +223,7 @@ public class PdfTable extends Rectangle {
      */
 
     int rows() {
-        return cells.isEmpty() ? 0 : cells.get(cells.size() - 1).rownumber() + 1;
+        return cells.isEmpty() ? 0 : cells.getLast().rownumber() + 1;
     }
 
     /**

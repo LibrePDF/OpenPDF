@@ -58,8 +58,8 @@ public class PdfGlyphArray {
     public void add(int glyphCode) {
         Object last = list.peekLast();
         GlyphSubList glyphSublist;
-        if (last instanceof GlyphSubList) {
-            glyphSublist = (GlyphSubList) last;
+        if (last instanceof GlyphSubList glyphSubList) {
+            glyphSublist = glyphSubList;
         } else {
             glyphSublist = new GlyphSubList();
             list.add(glyphSublist);

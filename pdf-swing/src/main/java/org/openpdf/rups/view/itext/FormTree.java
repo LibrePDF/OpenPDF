@@ -34,11 +34,13 @@ import java.io.IOException;
 import java.util.Enumeration;
 import java.util.Observable;
 import java.util.Observer;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 import javax.swing.JTree;
 import javax.swing.event.TreeSelectionEvent;
 import javax.swing.event.TreeSelectionListener;
 import javax.swing.tree.DefaultTreeModel;
-import org.dom4j.DocumentException;
+import org.xml.sax.SAXException;
 
 /**
  * A JTree visualizing information about the Interactive Form of the PDF file (if any). Normally shows a tree view of
@@ -50,6 +52,7 @@ public class FormTree extends JTree implements TreeSelectionListener, Observer {
      * A serial version UID.
      */
     private static final long serialVersionUID = -3584003547303700407L;
+    private static final Logger LOGGER = Logger.getLogger(FormTree.class.getName());
     /**
      * Nodes in the FormTree correspond with nodes in the main PdfTree.
      */
@@ -97,8 +100,7 @@ public class FormTree extends JTree implements TreeSelectionListener, Observer {
             repaint();
             return;
         }
-        if (obj instanceof ObjectLoader) {
-            ObjectLoader loader = (ObjectLoader) obj;
+        if (obj instanceof ObjectLoader loader) {
             TreeNodeFactory factory = loader.getNodes();
             PdfTrailerTreeNode trailer = controller.getPdfTree().getRoot();
             PdfObjectTreeNode catalog = factory.getChildNode(trailer, PdfName.ROOT);
@@ -124,8 +126,8 @@ public class FormTree extends JTree implements TreeSelectionListener, Observer {
                     xfaFile = new XfaFile(node);
                     xfaTree.load(xfaFile);
                     xfaTextArea.load(xfaFile);
-                } catch (IOException | DocumentException e) {
-                    e.printStackTrace();
+                } catch (IOException | SAXException e) {
+                    LOGGER.log(Level.WARNING, "Could not load the XFA form", e);
                 }
             }
             setModel(new DefaultTreeModel(root));

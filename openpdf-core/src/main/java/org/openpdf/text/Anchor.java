@@ -173,8 +173,7 @@ public class Anchor extends Phrase {
      */
     public Anchor(Phrase phrase) {
         super(phrase);
-        if (phrase instanceof Anchor) {
-            Anchor a = (Anchor) phrase;
+        if (phrase instanceof Anchor a) {
             setName(a.name);
             setReference(a.reference);
         }
@@ -207,7 +206,7 @@ public class Anchor extends Phrase {
                 listener.add(chunk);
             }
             return true;
-        } catch (DocumentException de) {
+        } catch (DocumentException _) {
             return false;
         }
     }
@@ -296,7 +295,7 @@ public class Anchor extends Phrase {
     public URL getUrl() {
         try {
             return new URL(reference);
-        } catch (MalformedURLException mue) {
+        } catch (MalformedURLException _) {
             return null;
         }
     }

@@ -114,6 +114,9 @@ public class Normalize
 
         if (kidsPR == null) {
             PdfArray arr = page.getAsArray(PdfName.MEDIABOX);
+            if (arr == null) {
+                throw new IOException("Page " + (pagecount + 1) + " has no MediaBox array");
+            }
             curwidth = Float.parseFloat(arr.getPdfObject(2).toString());
             curheight = Float.parseFloat(arr.getPdfObject(3).toString());
 
@@ -128,15 +131,14 @@ public class Normalize
                     new Rectangle(curwidth, curheight));
 
             switch (ausr.type) {
-                case Ausrichtung.A4Landscape:
-                case Ausrichtung.A3Portrait:
+                case Ausrichtung.A4Landscape, Ausrichtung.A3Portrait -> {
                     ausr.rotate();
                     page.put(PdfName.ROTATE, new PdfNumber(ausr.getRotation()));
                     System.out.println("rotate page:" + (pagecount + 1) + " targetformat: " +
                             ausr);
                     this.pagecountrotatedpages++;
 
-                    break;
+                }
             }
 
             curwidth = ausr.getM5();
@@ -177,7 +179,10 @@ public class Normalize
         System.out.print("change!");
 
         PdfDictionary parent = page.getAsDict(PdfName.PARENT);
-        PdfArray kids = parent.getAsArray(PdfName.KIDS);
+        PdfArray kids = parent == null ? null : parent.getAsArray(PdfName.KIDS);
+        if (kids == null) {
+            throw new IOException("Page " + (pagecount + 1) + " has no parent page tree node with a Kids array");
+        }
         PdfIndirectReference ref = writer.getPdfIndirectReference();
         kids.add(count_in_leaf, ref);
 
@@ -252,8 +257,11 @@ public class Normalize
         System.out.println("last page odd. add page!");
 
         PdfDictionary page = reader.getPageN(reader.getNumberOfPages());
-        PdfDictionary parent = page.getAsDict(PdfName.PARENT);
-        PdfArray kids = parent.getAsArray(PdfName.KIDS);
+        PdfDictionary parent = page == null ? null : page.getAsDict(PdfName.PARENT);
+        PdfArray kids = parent == null ? null : parent.getAsArray(PdfName.KIDS);
+        if (kids == null) {
+            throw new IOException("The last page has no parent page tree node with a Kids array");
+        }
         PdfIndirectReference ref = writer.getPdfIndirectReference();
         kids.add(ref);
 
@@ -368,25 +376,14 @@ public class Normalize
 
         public String toString() {
             String back;
-            switch (type) {
-                case UNKNOWN:
-                    back = rect.getWidth() + "*" + rect.getHeight();
-                    break;
-                case A3Landscape:
-                    back = "A3 Landscape";
-                    break;
-                case A3Portrait:
-                    back = "A3 Portrait";
-                    break;
-                case A4Landscape:
-                    back = "A4 Landscape";
-                    break;
-                case A4Portrait:
-                    back = "A4 Portrait";
-                    break;
-                default:
-                    back = "";
-            }
+            back = switch (type) {
+                case UNKNOWN -> rect.getWidth() + "*" + rect.getHeight();
+                case A3Landscape -> "A3 Landscape";
+                case A3Portrait -> "A3 Portrait";
+                case A4Landscape -> "A4 Landscape";
+                case A4Portrait -> "A4 Portrait";
+                default -> "";
+            };
             return back;
         }
 

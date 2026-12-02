@@ -25,11 +25,24 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
-import org.dom4j.Document;
-import org.dom4j.DocumentException;
-import org.dom4j.io.OutputFormat;
-import org.dom4j.io.SAXReader;
-import org.dom4j.io.XMLWriter;
+import java.nio.charset.StandardCharsets;
+import javax.xml.XMLConstants;
+import javax.xml.parsers.DocumentBuilder;
+import javax.xml.parsers.DocumentBuilderFactory;
+import javax.xml.parsers.ParserConfigurationException;
+import javax.xml.transform.OutputKeys;
+import javax.xml.transform.Transformer;
+import javax.xml.transform.TransformerException;
+import javax.xml.transform.TransformerFactory;
+import javax.xml.transform.dom.DOMSource;
+import javax.xml.transform.stream.StreamResult;
+import org.w3c.dom.Document;
+import org.w3c.dom.Element;
+import org.w3c.dom.Node;
+import org.w3c.dom.Text;
+import org.xml.sax.ErrorHandler;
+import org.xml.sax.SAXException;
+import org.xml.sax.SAXParseException;
 
 /**
  * Class that deals with the XFA file that can be inside a PDF file.
@@ -37,7 +50,14 @@ import org.dom4j.io.XMLWriter;
 public class XfaFile implements OutputStreamResource {
 
     /**
-     * The X4J Document object (XML).
+     * The spaces that a nested element is indented with when the XML is written.
+     */
+    private static final String INDENT = "   ";
+
+    private static final String XML_DECLARATION = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
+
+    /**
+     * The DOM Document object (XML).
      */
     protected Document xfaDocument;
 
@@ -46,23 +66,45 @@ public class XfaFile implements OutputStreamResource {
      * application.
      *
      * @param resource the XFA resource
-     * @throws IOException       thrown when an I/O operation goes wrong
-     * @throws DocumentException thrown when something goes wrong with a Document
+     * @throws IOException  thrown when an I/O operation goes wrong
+     * @throws SAXException thrown when the resource is not well-formed XML, or has a DOCTYPE declaration
      */
-    public XfaFile(OutputStreamResource resource) throws IOException, DocumentException {
+    public XfaFile(OutputStreamResource resource) throws IOException, SAXException {
         // Is there a way to avoid loading everything in memory?
         // Can we somehow get the XML from the PDF as an InputSource, Reader or InputStream?
         ByteArrayOutputStream baos = new ByteArrayOutputStream();
         resource.writeTo(baos);
         ByteArrayInputStream bais = new ByteArrayInputStream(baos.toByteArray());
-        SAXReader reader = new SAXReader();
-        xfaDocument = reader.read(bais);
+        xfaDocument = createBuilder().parse(bais);
+    }
+
+    /**
+     * Creates a parser that never resolves external entities and refuses DOCTYPE declarations, which XFA does not
+     * need.
+     *
+     * @return the parser
+     * @throws SAXException when the XML parser cannot be configured that way
+     */
+    private static DocumentBuilder createBuilder() throws SAXException {
+        try {
+            DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+            factory.setNamespaceAware(true);
+            factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
+            factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+            factory.setXIncludeAware(false);
+            factory.setExpandEntityReferences(false);
+            DocumentBuilder builder = factory.newDocumentBuilder();
+            builder.setErrorHandler(new ThrowingErrorHandler());
+            return builder;
+        } catch (ParserConfigurationException e) {
+            throw new SAXException("The XML parser cannot be configured to refuse DOCTYPE declarations", e);
+        }
     }
 
     /**
      * Getter for the XFA Document object.
      *
-     * @return a Document object (X4J)
+     * @return a Document object (DOM)
      */
     public Document getXfaDocument() {
         return xfaDocument;
@@ -77,8 +119,88 @@ public class XfaFile implements OutputStreamResource {
         if (xfaDocument == null) {
             return;
         }
-        OutputFormat format = new OutputFormat("   ", true);
-        XMLWriter writer = new XMLWriter(os, format);
-        writer.write(xfaDocument);
+        try {
+            TransformerFactory factory = TransformerFactory.newInstance();
+            factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
+            factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, "");
+            factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_STYLESHEET, "");
+            Transformer transformer = factory.newTransformer();
+            transformer.setOutputProperty(OutputKeys.ENCODING, "UTF-8");
+            transformer.setOutputProperty(OutputKeys.OMIT_XML_DECLARATION, "yes");
+            os.write(XML_DECLARATION.getBytes(StandardCharsets.UTF_8));
+            transformer.transform(new DOMSource(indented(xfaDocument)), new StreamResult(os));
+        } catch (TransformerException e) {
+            throw new IOException("The XFA document cannot be written as XML", e);
+        }
+    }
+
+    /**
+     * Copies a document and indents the copy. The white space between elements is replaced by a new line and the
+     * indentation of the element. An element that has text of its own is copied as it is, because white space
+     * is part of that text.
+     *
+     * @param document the document to copy
+     * @return the indented copy
+     */
+    private static Document indented(Document document) {
+        Document copy = (Document) document.cloneNode(true);
+        Element root = copy.getDocumentElement();
+        if (root != null) {
+            indent(root, 0);
+        }
+        return copy;
+    }
+
+    private static void indent(Element parent, int depth) {
+        boolean hasNodes = false;
+        for (Node child = parent.getFirstChild(); child != null; child = child.getNextSibling()) {
+            if (child instanceof Text text) {
+                if (!text.getData().isBlank()) {
+                    return;
+                }
+            } else {
+                hasNodes = true;
+            }
+        }
+        if (!hasNodes) {
+            return;
+        }
+        Document document = parent.getOwnerDocument();
+        String indentation = "\n" + INDENT.repeat(depth + 1);
+        Node child = parent.getFirstChild();
+        while (child != null) {
+            Node next = child.getNextSibling();
+            if (child instanceof Text) {
+                parent.removeChild(child);
+            } else {
+                parent.insertBefore(document.createTextNode(indentation), child);
+                if (child instanceof Element element) {
+                    indent(element, depth + 1);
+                }
+            }
+            child = next;
+        }
+        parent.appendChild(document.createTextNode("\n" + INDENT.repeat(depth)));
+    }
+
+    /**
+     * Reports every problem of the parser as an exception, and writes nothing to the console.
+     */
+    private static final class ThrowingErrorHandler implements ErrorHandler {
+
+        @Override
+        public void warning(SAXParseException exception) {
+            // a warning does not stop the parser
+        }
+
+        @Override
+        public void error(SAXParseException exception) throws SAXParseException {
+            throw exception;
+        }
+
+        @Override
+        public void fatalError(SAXParseException exception) throws SAXParseException {
+            throw exception;
+        }
     }
 }

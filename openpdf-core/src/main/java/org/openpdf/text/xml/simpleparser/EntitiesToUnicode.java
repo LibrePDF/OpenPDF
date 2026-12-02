@@ -380,14 +380,14 @@ public class EntitiesToUnicode {
         if (name.startsWith("#x")) {
             try {
                 return (char) Integer.parseInt(name.substring(2), 16);
-            } catch (NumberFormatException nfe) {
+            } catch (NumberFormatException _) {
                 return '\0';
             }
         }
         if (name.startsWith("#")) {
             try {
                 return (char) Integer.parseInt(name.substring(1));
-            } catch (NumberFormatException nfe) {
+            } catch (NumberFormatException _) {
                 return '\0';
             }
         }

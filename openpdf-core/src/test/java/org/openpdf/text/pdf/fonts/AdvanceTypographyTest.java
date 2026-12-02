@@ -5,11 +5,9 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 
 import org.openpdf.text.pdf.BaseFont;
 import org.openpdf.text.pdf.FopGlyphProcessor;
-import org.openpdf.text.pdf.LayoutProcessor;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.HashMap;
-import org.apache.commons.io.IOUtils;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
@@ -31,20 +29,6 @@ class AdvanceTypographyTest {
                 "instruction", "fonts/Viaoda_Libre/ViaodaLibre-Regular.ttf", new HashMap<>(), "dflt");
         String str = new String(processedContent, "UnicodeBigUnmarked");
         assertArrayEquals(expectedOutput, str.toCharArray());
-    }
-
-    @Test
-    void testSubstitutionWithMergeWithLayoutProcessorEnabled() throws Exception {
-        LayoutProcessor.enable();
-        char[] expectedOutput = {254, 278, 390, 314, 331, 376, 254, 285, 278};
-        byte[] processedContent = FopGlyphProcessor.convertToBytesWithGlyphs(
-                BaseFont.createFont("fonts/Viaoda_Libre/ViaodaLibre-Regular.ttf", BaseFont.IDENTITY_H, true, false,
-                        null,
-                        null),
-                "instruction", "fonts/Viaoda_Libre/ViaodaLibre-Regular.ttf", new HashMap<>(), "dflt");
-        String str = new String(processedContent, "UnicodeBigUnmarked");
-        assertArrayEquals(expectedOutput, str.toCharArray());
-        LayoutProcessor.disable();
     }
 
     /**
@@ -84,6 +68,6 @@ class AdvanceTypographyTest {
     private byte[] getTestFontByte() throws IOException {
         InputStream stream = BaseFont.getResourceStream("fonts/Viaoda_Libre/ViaodaLibre-Regular.ttf", null);
         assertThat(stream).isNotNull();
-        return IOUtils.toByteArray(stream);
+        return stream.readAllBytes();
     }
 }

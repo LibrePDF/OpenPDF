@@ -410,7 +410,7 @@ public class Font implements Comparable {
                 return 0;
             }
             return 4;
-        } catch (ClassCastException cce) {
+        } catch (ClassCastException _) {
             return -3;
         }
     }
@@ -444,17 +444,22 @@ public class Font implements Comparable {
     public String getFamilyname() {
         String tmp = "unknown";
         switch (getFamily()) {
-            case Font.COURIER:
+            case Font.COURIER -> {
                 return FontFactory.COURIER;
-            case Font.HELVETICA:
+            }
+            case Font.HELVETICA -> {
                 return FontFactory.HELVETICA;
-            case Font.TIMES_ROMAN:
+            }
+            case Font.TIMES_ROMAN -> {
                 return FontFactory.TIMES_ROMAN;
-            case Font.SYMBOL:
+            }
+            case Font.SYMBOL -> {
                 return FontFactory.SYMBOL;
-            case Font.ZAPFDINGBATS:
+            }
+            case Font.ZAPFDINGBATS -> {
                 return FontFactory.ZAPFDINGBATS;
-            default:
+            }
+            default -> {
                 if (baseFont != null) {
                     String[][] names = baseFont.getFamilyFontName();
                     for (String[] name : names) {
@@ -469,6 +474,7 @@ public class Font implements Comparable {
                         }
                     }
                 }
+            }
         }
         return tmp;
     }
@@ -706,19 +712,13 @@ public class Font implements Comparable {
         switch (family) {
             case COURIER:
                 switch (style & BOLDITALIC) {
-                    case BOLD:
-                        fontName = BaseFont.COURIER_BOLD;
-                        break;
-                    case ITALIC:
-                        fontName = BaseFont.COURIER_OBLIQUE;
-                        break;
-                    case BOLDITALIC:
-                        fontName = BaseFont.COURIER_BOLDOBLIQUE;
-                        break;
-                    default:
+                    case BOLD -> fontName = BaseFont.COURIER_BOLD;
+                    case ITALIC -> fontName = BaseFont.COURIER_OBLIQUE;
+                    case BOLDITALIC -> fontName = BaseFont.COURIER_BOLDOBLIQUE;
+                    default -> {
                         //case NORMAL:
                         fontName = BaseFont.COURIER;
-                        break;
+                    }
                 }
                 break;
             case TIMES_ROMAN:

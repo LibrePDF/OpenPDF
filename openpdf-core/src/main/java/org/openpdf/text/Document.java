@@ -364,8 +364,8 @@ public class Document implements DocListener {
                     "the.document.is.not.open.yet.you.can.only.add.meta.information"));
         }
         boolean success = false;
-        if (element instanceof ChapterAutoNumber) {
-            chapternumber = ((ChapterAutoNumber) element).setAutomaticNumber(chapternumber);
+        if (element instanceof ChapterAutoNumber chapterAutoNumber) {
+            chapternumber = chapterAutoNumber.setAutomaticNumber(chapternumber);
         }
         for (DocListener listener : listeners) {
             success |= listener.add(element);

@@ -118,20 +118,20 @@ public class XfaForm {
             PdfArray ar = (PdfArray) xfa;
             for (int k = 1; k < ar.size(); k += 2) {
                 PdfObject ob = ar.getDirectObject(k);
-                if (ob instanceof PRStream) {
-                    byte[] b = PdfReader.getStreamBytes((PRStream) ob);
+                if (ob instanceof PRStream prStream) {
+                    byte[] b = PdfReader.getStreamBytes(prStream);
                     bout.write(b);
                 }
             }
-        } else if (xfa instanceof PRStream) {
-            byte[] b = PdfReader.getStreamBytes((PRStream) xfa);
+        } else if (xfa instanceof PRStream prStream) {
+            byte[] b = PdfReader.getStreamBytes(prStream);
             bout.write(b);
         }
         bout.close();
         DocumentBuilderFactory fact = DocumentBuilderFactory.newInstance();
         fact.setNamespaceAware(true);
         DocumentBuilder db = fact.newDocumentBuilder();
-        db.setEntityResolver((publicId, systemId) -> new InputSource(new StringReader("")));
+        db.setEntityResolver((_, _) -> new InputSource(new StringReader("")));
         domDocument = db.parse(new ByteArrayInputStream(bout.toByteArray()));
         extractNodes();
     }
@@ -166,7 +166,7 @@ public class XfaForm {
             return;
         }
         PdfObject xfa = getXfaObject(reader);
-        if (xfa.isArray()) {
+        if (xfa != null && xfa.isArray()) {
             PdfArray ar = (PdfArray) xfa;
             int t = -1;
             int d = -1;
@@ -502,7 +502,7 @@ public class XfaForm {
     public void fillXfaForm(InputSource is) throws ParserConfigurationException, SAXException, IOException {
         DocumentBuilderFactory dbf = DocumentBuilderFactory.newInstance();
         DocumentBuilder db = dbf.newDocumentBuilder();
-        db.setEntityResolver((publicId, systemId) -> new InputSource(new StringReader("")));
+        db.setEntityResolver((_, _) -> new InputSource(new StringReader("")));
         Document newdoc = db.parse(is);
         fillXfaForm(newdoc.getDocumentElement());
     }
@@ -835,7 +835,7 @@ public class XfaForm {
             if (parts.isEmpty()) {
                 return null;
             }
-            InverseStore store = inverseSearch.get(parts.get(parts.size() - 1));
+            InverseStore store = inverseSearch.get(parts.getLast());
             if (store == null) {
                 return null;
             }

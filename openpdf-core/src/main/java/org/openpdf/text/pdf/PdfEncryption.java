@@ -82,6 +82,11 @@ public class PdfEncryption {
     public static final int AES_256_V3 = 6;
 
     /**
+     * The revision of the deprecated AES-256 variant of Adobe Supplement to ISO 32000, ExtensionLevel 3.
+     */
+    private static final int AES_256_R5 = 5;
+
+    /**
      * Cryptographically strong random source used for generating document IDs and IVs.
      */
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
@@ -121,10 +126,6 @@ public class PdfEncryption {
      */
     byte[] extra = new byte[5];
     /**
-     * The message digest algorithm MD5
-     */
-    MessageDigest md5;
-    /**
      * The encryption key for the owner
      */
     byte[] ownerKey = new byte[32];
@@ -160,12 +161,28 @@ public class PdfEncryption {
 
     private int cryptoMode;
 
-    public PdfEncryption() {
+    /**
+     * The revision that selects the password hash of a document that is read, see
+     * {@link #setPasswordHashRevision(int)}.
+     */
+    private int passwordHashRevision = AES_256_V3;
+
+    /**
+     * Creates a new MD5 message digest. A digest is stateful and not thread safe, so each computation uses its own
+     * instance. MD5 is mandated by the standard security handler of the PDF specification.
+     */
+    @SuppressWarnings("java:S4790")
+    private static MessageDigest newMd5() {
+        MessageDigest md5;
         try {
             md5 = MessageDigest.getInstance("MD5");
         } catch (Exception e) {
             throw new ExceptionConverter(e);
         }
+        return md5;
+    }
+
+    public PdfEncryption() {
         publicKeyHandler = new PdfPublicKeySecurityHandler();
     }
 
@@ -184,6 +201,7 @@ public class PdfEncryption {
         keyLength = enc.keyLength;
         encryptMetadata = enc.encryptMetadata;
         embeddedFilesOnly = enc.embeddedFilesOnly;
+        cryptoMode = enc.cryptoMode;
         publicKeyHandler = enc.publicKeyHandler;
         if (enc.ueKey != null) {
             ueKey = enc.ueKey.clone();
@@ -297,16 +315,16 @@ public class PdfEncryption {
     public void setCryptoMode(int mode, int kl) {
         cryptoMode = mode;
         encryptMetadata = (mode & PdfWriter.DO_NOT_ENCRYPT_METADATA) == 0;
-        embeddedFilesOnly = (mode & PdfWriter.EMBEDDED_FILES_ONLY) != 0;
+        embeddedFilesOnly = (mode & PdfWriter.EMBEDDED_FILES_ONLY) == PdfWriter.EMBEDDED_FILES_ONLY;
         mode &= PdfWriter.ENCRYPTION_MASK;
         switch (mode) {
-            case PdfWriter.STANDARD_ENCRYPTION_40:
+            case PdfWriter.STANDARD_ENCRYPTION_40 -> {
                 encryptMetadata = true;
                 embeddedFilesOnly = false;
                 keyLength = 40;
                 revision = STANDARD_ENCRYPTION_40;
-                break;
-            case PdfWriter.STANDARD_ENCRYPTION_128:
+            }
+            case PdfWriter.STANDARD_ENCRYPTION_128 -> {
                 embeddedFilesOnly = false;
                 if (kl > 0) {
                     keyLength = kl;
@@ -314,18 +332,19 @@ public class PdfEncryption {
                     keyLength = 128;
                 }
                 revision = STANDARD_ENCRYPTION_128;
-                break;
-            case PdfWriter.ENCRYPTION_AES_128:
+            }
+            case PdfWriter.ENCRYPTION_AES_128 -> {
                 keyLength = 128;
                 revision = AES_128;
-                break;
-            case PdfWriter.ENCRYPTION_AES_256_V3:
+            }
+            case PdfWriter.ENCRYPTION_AES_256_V3 -> {
                 keyLength = 256;
                 keySize = 32;
                 revision = AES_256_V3;
-                break;
-            default:
+            }
+            default -> {
                 throw new IllegalArgumentException(MessageLocalization.getComposedMessage("no.valid.encryption.mode"));
+            }
         }
     }
 
@@ -372,6 +391,7 @@ public class PdfEncryption {
     private byte[] computeOwnerKey(byte[] userPad, byte[] ownerPad) {
         byte[] ownerKey = new byte[32];
 
+        MessageDigest md5 = newMd5();
         byte[] digest = md5.digest(ownerPad);
         if (revision == STANDARD_ENCRYPTION_128 || revision == AES_128) {
             byte[] mkey = new byte[keyLength / 8];
@@ -407,7 +427,7 @@ public class PdfEncryption {
         mkey = new byte[keyLength / 8];
 
         // fixed by ujihara in order to follow PDF reference
-        md5.reset();
+        MessageDigest md5 = newMd5();
         md5.update(userPad);
         md5.update(ownerKey);
 
@@ -443,6 +463,7 @@ public class PdfEncryption {
     // use the revision to choose the setup method
     private void setupUserKey() {
         if (revision == STANDARD_ENCRYPTION_128 || revision == AES_128) {
+            MessageDigest md5 = newMd5();
             md5.update(pad);
             byte[] digest = md5.digest(documentID);
             System.arraycopy(digest, 0, userKey, 0, 16);
@@ -467,6 +488,7 @@ public class PdfEncryption {
     public void setupAllKeys(byte[] userPassword, byte[] ownerPassword,
             int permissions) {
         if (ownerPassword == null || ownerPassword.length == 0) {
+            MessageDigest md5 = newMd5();
             ownerPassword = md5.digest(createDocumentId());
         }
         permissions |=
@@ -550,7 +572,7 @@ public class PdfEncryption {
             return;
         }
 
-        md5.reset(); // added by ujihara
+        MessageDigest md5 = newMd5(); // added by ujihara
         extra[0] = (byte) number;
         extra[1] = (byte) (number >> 8);
         extra[2] = (byte) (number >> 16);
@@ -568,6 +590,8 @@ public class PdfEncryption {
         }
     }
 
+    // SHA-1 is required by the PDF public-key security handler
+    @SuppressWarnings("java:S4790")
     public PdfDictionary getEncryptionDictionary() {
         PdfDictionary dic = new PdfDictionary();
 
@@ -803,7 +827,7 @@ public class PdfEncryption {
             throws GeneralSecurityException {
         final Cipher cipher = Cipher.getInstance("AES/CBC/NoPadding");
 
-        byte[] hashAlg2B = hashAlg2B(ownerPassword, Arrays.copyOfRange(oValue, 40, 48), uValue);
+        byte[] hashAlg2B = passwordHash(ownerPassword, Arrays.copyOfRange(oValue, 40, 48), uValue);
         cipher.init(Cipher.DECRYPT_MODE,
                 new SecretKeySpec(hashAlg2B, "AES"),
                 new IvParameterSpec(new byte[16]));
@@ -824,7 +848,7 @@ public class PdfEncryption {
             throws GeneralSecurityException {
         final Cipher cipher = Cipher.getInstance("AES/CBC/NoPadding");
 
-        byte[] hashAlg2B = hashAlg2B(userPassword, Arrays.copyOfRange(uValue, 40, 48), null);
+        byte[] hashAlg2B = passwordHash(userPassword, Arrays.copyOfRange(uValue, 40, 48), null);
         cipher.init(Cipher.DECRYPT_MODE,
                 new SecretKeySpec(hashAlg2B, "AES"),
                 new IvParameterSpec(new byte[16]));
@@ -853,6 +877,41 @@ public class PdfEncryption {
         encryptMetadata = decPerms[8] == (byte) 'T';
 
         return decPerms[9] == (byte) 'a' && decPerms[10] == (byte) 'd' && decPerms[11] == (byte) 'b';
+    }
+
+    /**
+     * Sets the revision of the standard security handler of the document that is read. It selects the hash that is
+     * computed from the password: revision 5 uses a single SHA-256, revision 6 uses Algorithm 2.B.
+     *
+     * @param passwordHashRevision the value of <code>R</code> in the encryption dictionary, 5 or 6
+     */
+    void setPasswordHashRevision(int passwordHashRevision) {
+        this.passwordHashRevision = passwordHashRevision;
+    }
+
+    /**
+     * Computes the hash of a password for a document that is read, with the algorithm of its revision.
+     */
+    byte[] passwordHash(byte[] input, byte[] salt, byte[] userKey) throws GeneralSecurityException {
+        if (passwordHashRevision == AES_256_R5) {
+            return hashRevision5(input, salt, userKey);
+        }
+        return hashAlg2B(input, salt, userKey);
+    }
+
+    /**
+     * Computes the hash of revision 5: the SHA-256 of the password, the salt and, for the owner password, the
+     * <code>U</code> value - Adobe Supplement to ISO 32000, BaseVersion 1.7, ExtensionLevel 3, section 3.5.2.
+     * Revision 5 is deprecated by ISO 32000-2 and is only read, never written.
+     */
+    private static byte[] hashRevision5(byte[] input, byte[] salt, byte[] userKey) throws GeneralSecurityException {
+        final MessageDigest sha256 = MessageDigest.getInstance("SHA-256");
+        sha256.update(input);
+        sha256.update(salt);
+        if (userKey != null) {
+            sha256.update(userKey);
+        }
+        return sha256.digest();
     }
 
     /**
@@ -890,15 +949,9 @@ public class PdfEncryption {
             lastEByte = e[e.length - 1] & 0xFF;
 
             switch (new BigInteger(1, Arrays.copyOf(e, 16)).remainder(BigInteger.valueOf(3)).intValue()) {
-                case 0:
-                    k = sha256.digest(e);
-                    break;
-                case 1:
-                    k = sha384.digest(e);
-                    break;
-                case 2:
-                    k = sha512.digest(e);
-                    break;
+                case 0 -> k = sha256.digest(e);
+                case 1 -> k = sha384.digest(e);
+                case 2 -> k = sha512.digest(e);
             }
         }
 

@@ -350,7 +350,7 @@ public class PageSize {
             try {
                 Field field = PageSize.class.getDeclaredField(name.toUpperCase());
                 return (Rectangle) field.get(null);
-            } catch (Exception e) {
+            } catch (Exception _) {
                 throw new RuntimeException(MessageLocalization.getComposedMessage("can.t.find.page.size.1", name));
             }
         } else {

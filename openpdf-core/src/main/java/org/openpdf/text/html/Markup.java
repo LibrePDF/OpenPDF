@@ -59,12 +59,7 @@ import java.util.StringTokenizer;
 
 /**
  * A class that contains all the possible tagnames and their attributes.
- *
- * @deprecated
- *
  */
-
-@Deprecated(since = "2.1.0")
 public class Markup {
 
     // iText specific
@@ -580,7 +575,7 @@ public class Markup {
         String colorName = color.toLowerCase(Locale.ROOT).trim();
         try {
             return WebColors.getRGBColor(colorName);
-        } catch (IllegalArgumentException iae) {
+        } catch (IllegalArgumentException _) {
             return null;
         }
     }

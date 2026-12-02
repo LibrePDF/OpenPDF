@@ -94,7 +94,7 @@ public final class SimpleNamedDestination implements SimpleXMLDocHandler {
                     s.append(' ').append(arr.getPdfObject(k).toString());
                 }
                 entry.setValue(s.toString());
-            } catch (Exception e) {
+            } catch (Exception _) {
                 it.remove();
             }
         }
@@ -232,7 +232,7 @@ public final class SimpleNamedDestination implements SimpleXMLDocHandler {
                 String value = entry.getValue();
                 PdfArray ar = createDestinationArray(value, writer);
                 n2.put(entry.getKey(), writer.addToBody(ar).getIndirectReference());
-            } catch (Exception e) {
+            } catch (Exception _) {
                 it.remove();
             }
         }

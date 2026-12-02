@@ -80,8 +80,7 @@ public class PagesTable extends JTable implements JTableAutoModelInterface, Obse
             repaint();
             return;
         }
-        if (obj instanceof ObjectLoader) {
-            ObjectLoader loader = (ObjectLoader) obj;
+        if (obj instanceof ObjectLoader loader) {
             String[] pagelabels = PdfPageLabels.getPageLabels(loader.getReader());
             int i = 0;
             TreeNodeFactory factory = loader.getNodes();
@@ -96,7 +95,7 @@ public class PagesTable extends JTable implements JTableAutoModelInterface, Obse
             StringBuffer buf;
             while (p.hasMoreElements()) {
                 child = (PdfObjectTreeNode) p.nextElement();
-                if (child instanceof PdfPageTreeNode) {
+                if (child instanceof PdfPageTreeNode pdfPageTreeNode) {
                     buf = new StringBuffer("Page ");
                     buf.append(++i);
                     if (pagelabels != null) {
@@ -105,7 +104,7 @@ public class PagesTable extends JTable implements JTableAutoModelInterface, Obse
                         buf.append(" )");
                     }
                     child.setUserObject(buf.toString());
-                    list.add((PdfPageTreeNode) child);
+                    list.add(pdfPageTreeNode);
                 }
             }
         }
@@ -134,10 +133,12 @@ public class PagesTable extends JTable implements JTableAutoModelInterface, Obse
             return null;
         }
         switch (columnIndex) {
-            case 0:
+            case 0 -> {
                 return "Object " + list.get(rowIndex).getNumber();
-            case 1:
+            }
+            case 1 -> {
                 return list.get(rowIndex);
+            }
         }
         return null;
     }
@@ -146,14 +147,11 @@ public class PagesTable extends JTable implements JTableAutoModelInterface, Obse
      * @see javax.swing.JTable#getColumnName(int)
      */
     public String getColumnName(int columnIndex) {
-        switch (columnIndex) {
-            case 0:
-                return "Object";
-            case 1:
-                return "Page";
-            default:
-                return null;
-        }
+        return switch (columnIndex) {
+            case 0 -> "Object";
+            case 1 -> "Page";
+            default -> null;
+        };
     }
 
     /**

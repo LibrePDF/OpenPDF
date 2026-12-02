@@ -50,7 +50,7 @@ if [ $RC -eq 0 ]
 then
     cat << EOD
         Staging Release seems to be created. Please review it at https://central.sonatype.com/publishing
-        if everything seems fine, publish from there. Else break this script with Ctrl-C.
+        if everything seems fine, publish it there and hit ENTER. Else break this script with Ctrl-C.
 EOD
     read pause
 else
@@ -59,9 +59,7 @@ else
     exit
 fi
 
-echo "#5. Deploy release. is deprecated. Should be rewritten"
-
-echo "#6. Finishing."
+echo "#5. Finishing."
 echo " - set next SNAPSHOT to $NEW_VERSION"
 mvn versions:set -DnewVersion="$NEW_VERSION"
 echo " - commit changes"

@@ -106,7 +106,7 @@ public class ITextReplacedElementFactory implements ReplacedElementFactory {
         _radioButtonsByElem.put(e, result);
 
         String fieldName = result.getFieldName(_outputDevice, e);
-        List<RadioButtonFormField> fields = _radioButtonsByName.computeIfAbsent(fieldName, k -> new ArrayList<>());
+        List<RadioButtonFormField> fields = _radioButtonsByName.computeIfAbsent(fieldName, _ -> new ArrayList<>());
         fields.add(result);
     }
 

@@ -88,6 +88,16 @@ import static org.openpdf.css.style.Length.LengthType.PERCENT;
  */
 public class CalculatedStyle {
     /**
+     * The largest number of columns a table cell can span, as in HTML. Larger values are reduced to it.
+     */
+    public static final int MAX_COL_SPAN = 1000;
+
+    /**
+     * The largest number of rows a table cell can span, as in HTML. Larger values are reduced to it.
+     */
+    public static final int MAX_ROW_SPAN = 65534;
+
+    /**
      * The parent-style we inherit from
      */
     @Nullable
@@ -136,6 +146,16 @@ public class CalculatedStyle {
     private CalculatedStyle(@Nullable CalculatedStyle parent) {
         _derivedValuesById = new FSDerivedValue[CSSName.countCSSNames()];
         _parent = parent;
+        // Lazily computed per-style values are never taken over from the parent style
+        _border = null;
+        _margin = null;
+        _padding = null;
+        _lineHeight = 0;
+        _lineHeightResolved = false;
+        _FSFont = null;
+        _FSFontMetrics = null;
+        _backgroundSize = null;
+        _font = null;
     }
 
     /**
@@ -191,7 +211,7 @@ public class CalculatedStyle {
     @CheckReturnValue
     public CalculatedStyle deriveStyle(CascadedStyle matched) {
         String fingerprint = matched.getFingerprint();
-        return _childCache.computeIfAbsent(fingerprint, (key) -> new CalculatedStyle(this, matched));
+        return _childCache.computeIfAbsent(fingerprint, (_) -> new CalculatedStyle(this, matched));
     }
 
     @Nullable
@@ -380,13 +400,13 @@ public class CalculatedStyle {
             _font.families = valueByName(CSSName.FONT_FAMILY).asStringArray();
 
             FSDerivedValue fontSize = valueByName(CSSName.FONT_SIZE);
-            if (fontSize instanceof IdentValue) {
+            if (fontSize instanceof IdentValue identValue) {
                 PropertyValue replacement;
                 IdentValue resolved = resolveAbsoluteFontSize();
                 if (resolved != null) {
                     replacement = FontSizeHelper.resolveAbsoluteFontSize(resolved, _font.families);
                 } else {
-                    replacement = FontSizeHelper.getDefaultRelativeFontSize((IdentValue) fontSize);
+                    replacement = FontSizeHelper.getDefaultRelativeFontSize(identValue);
                 }
                 _font.size = LengthValue.calcFloatProportionalValue(
                         this, CSSName.FONT_SIZE, replacement.getCssText(),
@@ -1037,14 +1057,22 @@ public class CalculatedStyle {
         return isCollapseBorders() ? 0 : (int) getFloatPropertyProportionalTo(CSSName.FS_BORDER_SPACING_VERTICAL, 0, c);
     }
 
+    /**
+     * @return the number of rows a table cell spans, between 1 and {@value #MAX_ROW_SPAN}
+     */
     public int getRowSpan() {
-        int result = (int) asFloat(CSSName.FS_ROWSPAN);
-        return result > 0 ? result : 1;
+        return limitSpan(asFloat(CSSName.FS_ROWSPAN), MAX_ROW_SPAN);
     }
 
+    /**
+     * @return the number of columns a table cell or column spans, between 1 and {@value #MAX_COL_SPAN}
+     */
     public int getColSpan() {
-        int result = (int) asFloat(CSSName.FS_COLSPAN);
-        return result > 0 ? result : 1;
+        return limitSpan(asFloat(CSSName.FS_COLSPAN), MAX_COL_SPAN);
+    }
+
+    private static int limitSpan(float span, int max) {
+        return Math.max(1, Math.min((int) span, max));
     }
 
     public Length asLength(CssContext c, CSSName cssName) {

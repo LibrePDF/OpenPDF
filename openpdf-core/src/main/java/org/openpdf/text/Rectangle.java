@@ -262,7 +262,15 @@ public class Rectangle implements Element {
      * @param rect another <CODE>Rectangle</CODE>
      */
     public Rectangle(Rectangle rect) {
-        this(rect.llx, rect.lly, rect.urx, rect.ury);
+        if (rect == null) {
+            throw new IllegalArgumentException("The rectangle to copy must not be null.");
+        }
+        this.llx = rect.llx;
+        this.lly = rect.lly;
+        this.urx = rect.urx;
+        this.ury = rect.ury;
+        // the offset relative to a top is deliberately not copied
+        this.offsetToTop = 0;
         cloneNonPositionParameters(rect);
     }
 
@@ -279,7 +287,7 @@ public class Rectangle implements Element {
     public boolean process(ElementListener listener) {
         try {
             return listener.add(this);
-        } catch (DocumentException de) {
+        } catch (DocumentException _) {
             return false;
         }
     }
@@ -601,12 +609,13 @@ public class Rectangle implements Element {
      */
     public boolean hasBorders() {
         switch (border) {
-            case UNDEFINED:
-            case NO_BORDER:
+            case UNDEFINED, NO_BORDER -> {
                 return false;
-            default:
+            }
+            default -> {
                 return borderWidth > 0 || borderWidthLeft > 0 || borderWidthRight > 0
                         || borderWidthTop > 0 || borderWidthBottom > 0;
+            }
         }
     }
 

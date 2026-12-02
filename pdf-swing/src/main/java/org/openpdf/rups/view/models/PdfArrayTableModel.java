@@ -64,24 +64,20 @@ public class PdfArrayTableModel extends AbstractTableModel {
      * @see javax.swing.table.TableModel#getValueAt(int, int)
      */
     public Object getValueAt(int rowIndex, int columnIndex) {
-        switch (columnIndex) {
-            case 0:
-                return array.getPdfObject(rowIndex);
-            default:
-                return null;
-        }
+        return switch (columnIndex) {
+            case 0 -> array.getPdfObject(rowIndex);
+            default -> null;
+        };
     }
 
     /**
      * @see javax.swing.table.AbstractTableModel#getColumnName(int)
      */
     public String getColumnName(int columnIndex) {
-        switch (columnIndex) {
-            case 0:
-                return "Array";
-            default:
-                return null;
-        }
+        return switch (columnIndex) {
+            case 0 -> "Array";
+            default -> null;
+        };
     }
 
 }

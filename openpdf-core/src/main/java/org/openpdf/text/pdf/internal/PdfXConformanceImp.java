@@ -117,63 +117,64 @@ public class PdfXConformanceImp implements PdfXConformance {
         }
         int conf = writer.getPDFXConformance();
         switch (key) {
-            case PDFXKEY_COLOR:
+            case PDFXKEY_COLOR -> {
                 switch (conf) {
-                    case PdfWriter.PDFX1A2001:
-                        if (obj1 instanceof ExtendedColor) {
-                            ExtendedColor ec = (ExtendedColor) obj1;
+                    case PdfWriter.PDFX1A2001 -> {
+                        if (obj1 instanceof ExtendedColor ec) {
                             switch (ec.getType()) {
-                                case ExtendedColor.TYPE_CMYK:
-                                case ExtendedColor.TYPE_GRAY:
+                                case ExtendedColor.TYPE_CMYK, ExtendedColor.TYPE_GRAY -> {
                                     return;
-                                case ExtendedColor.TYPE_RGB:
+                                }
+                                case ExtendedColor.TYPE_RGB -> {
                                     throw new PdfXConformanceException(
                                             MessageLocalization.getComposedMessage("colorspace.rgb.is.not.allowed"));
-                                case ExtendedColor.TYPE_SEPARATION:
+                                }
+                                case ExtendedColor.TYPE_SEPARATION -> {
                                     SpotColor sc = (SpotColor) ec;
                                     checkPDFXConformance(writer, PDFXKEY_COLOR,
                                             sc.getPdfSpotColor().getAlternativeCS());
-                                    break;
-                                case ExtendedColor.TYPE_SHADING:
+                                }
+                                case ExtendedColor.TYPE_SHADING -> {
                                     ShadingColor xc = (ShadingColor) ec;
                                     checkPDFXConformance(writer, PDFXKEY_COLOR,
                                             xc.getPdfShadingPattern().getShading().getColorSpace());
-                                    break;
-                                case ExtendedColor.TYPE_PATTERN:
+                                }
+                                case ExtendedColor.TYPE_PATTERN -> {
                                     PatternColor pc = (PatternColor) ec;
                                     checkPDFXConformance(writer, PDFXKEY_COLOR, pc.getPainter().getDefaultColor());
-                                    break;
+                                }
                             }
                         } else if (obj1 instanceof Color) {
                             throw new PdfXConformanceException(
                                     MessageLocalization.getComposedMessage("colorspace.rgb.is.not.allowed"));
                         }
-                        break;
+                    }
                 }
-                break;
-            case PDFXKEY_CMYK:
-                break;
-            case PDFXKEY_RGB:
+            }
+            case PDFXKEY_CMYK -> {
+                // nothing to do
+            }
+            case PDFXKEY_RGB -> {
                 if (conf == PdfWriter.PDFX1A2001) {
                     throw new PdfXConformanceException(
                             MessageLocalization.getComposedMessage("colorspace.rgb.is.not.allowed"));
                 }
-                break;
-            case PDFXKEY_FONT:
+            }
+            case PDFXKEY_FONT -> {
                 if (!((BaseFont) obj1).isEmbedded()) {
                     throw new PdfXConformanceException(
                             MessageLocalization.getComposedMessage("all.the.fonts.must.be.embedded.this.one.isn.t.1",
                                     ((BaseFont) obj1).getPostscriptFontName()));
                 }
-                break;
-            case PDFXKEY_IMAGE:
+            }
+            case PDFXKEY_IMAGE -> {
                 PdfImage image = (PdfImage) obj1;
                 if (image.get(PdfName.SMASK) != null) {
                     throw new PdfXConformanceException(
                             MessageLocalization.getComposedMessage("the.smask.key.is.not.allowed.in.images"));
                 }
                 switch (conf) {
-                    case PdfWriter.PDFX1A2001:
+                    case PdfWriter.PDFX1A2001 -> {
                         PdfObject cs = image.get(PdfName.COLORSPACE);
                         if (cs == null) {
                             return;
@@ -189,10 +190,10 @@ public class PdfXConformanceImp implements PdfXConformance {
                                         MessageLocalization.getComposedMessage("colorspace.calrgb.is.not.allowed"));
                             }
                         }
-                        break;
+                    }
                 }
-                break;
-            case PDFXKEY_GSTATE:
+            }
+            case PDFXKEY_GSTATE -> {
                 PdfDictionary gs = (PdfDictionary) obj1;
                 PdfObject obj = gs.get(PdfName.BM);
                 if (obj != null && !PdfGState.BM_NORMAL.equals(obj) && !PdfGState.BM_COMPATIBLE.equals(obj)) {
@@ -213,9 +214,10 @@ public class PdfXConformanceImp implements PdfXConformance {
                             MessageLocalization.getComposedMessage("transparency.is.not.allowed.ca.eq.1",
                                     String.valueOf(v)));
                 }
-                break;
-            case PDFXKEY_LAYER:
+            }
+            case PDFXKEY_LAYER -> {
                 throw new PdfXConformanceException(MessageLocalization.getComposedMessage("layers.are.not.allowed"));
+            }
         }
     }
 

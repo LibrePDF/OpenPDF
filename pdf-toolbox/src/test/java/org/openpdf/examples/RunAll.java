@@ -23,7 +23,6 @@ import org.openpdf.examples.directcontent.graphics.Shapes;
 import org.openpdf.examples.directcontent.graphics.State;
 import org.openpdf.examples.directcontent.graphics2d.ArabicText;
 import org.openpdf.examples.directcontent.graphics2d.G2D;
-import org.openpdf.examples.directcontent.graphics2d.JFreeChartExample;
 import org.openpdf.examples.directcontent.optionalcontent.Automatic;
 import org.openpdf.examples.directcontent.optionalcontent.ContentGroups;
 import org.openpdf.examples.directcontent.optionalcontent.NestedLayers;
@@ -67,7 +66,6 @@ public class RunAll {
         // graphics2D
         ArabicText.main(args);
         G2D.main(args);
-        JFreeChartExample.main(args);
         // optionalcontent
         Automatic.main(args);
         ContentGroups.main(args);

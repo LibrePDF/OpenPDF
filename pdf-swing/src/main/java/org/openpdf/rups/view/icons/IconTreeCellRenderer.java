@@ -43,8 +43,7 @@ public class IconTreeCellRenderer extends DefaultTreeCellRenderer {
             boolean selected, boolean expanded, boolean leaf, int row,
             boolean hasFocus) {
         super.getTreeCellRendererComponent(tree, value, selected, expanded, leaf, row, hasFocus);
-        if (value instanceof IconTreeNode) {
-            IconTreeNode node = (IconTreeNode) value;
+        if (value instanceof IconTreeNode node) {
             setIcon(node.getIcon());
         }
         return this;

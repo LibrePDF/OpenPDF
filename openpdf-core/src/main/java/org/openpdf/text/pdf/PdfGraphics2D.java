@@ -958,6 +958,8 @@ public class PdfGraphics2D extends Graphics2D {
     /**
      * @see Graphics2D#getStroke()
      */
+    // the stroke set by the caller is returned, the field "stroke" holds the transformed stroke
+    @SuppressWarnings("java:S4275")
     public Stroke getStroke() {
         return originalStroke;
     }
@@ -1129,7 +1131,7 @@ public class PdfGraphics2D extends Graphics2D {
     public Shape getClip() {
         try {
             return transform.createInverse().createTransformedShape(clip);
-        } catch (NoninvertibleTransformException e) {
+        } catch (NoninvertibleTransformException _) {
             return null;
         }
     }
@@ -1572,7 +1574,7 @@ public class PdfGraphics2D extends Graphics2D {
                 PdfAction action = new PdfAction(url.toString());
                 cb.setAction(action, (float) mx[4], (float) mx[5], (float) (mx[0] + mx[4]), (float) (mx[3] + mx[5]));
             }
-        } catch (Exception ex) {
+        } catch (Exception _) {
             throw new IllegalArgumentException();
         }
         if (currentFillGState != 255 && currentFillGState != -1) {
@@ -1667,7 +1669,7 @@ public class PdfGraphics2D extends Graphics2D {
                 } else {
                     cb.setPatternStroke(pattern);
                 }
-            } catch (Exception ex) {
+            } catch (Exception _) {
                 if (fill) {
                     cb.setColorFill(Color.gray);
                 } else {
@@ -1717,7 +1719,7 @@ public class PdfGraphics2D extends Graphics2D {
                 } else {
                     cb.setPatternStroke(pattern);
                 }
-            } catch (Exception ex) {
+            } catch (Exception _) {
                 if (fill) {
                     cb.setColorFill(Color.gray);
                 } else {
@@ -1734,8 +1736,9 @@ public class PdfGraphics2D extends Graphics2D {
         mediaTracker.addImage(image, 0);
         try {
             mediaTracker.waitForID(0);
-        } catch (InterruptedException e) {
-            // empty on purpose
+        } catch (InterruptedException _) {
+            // keep the interrupted status for the caller
+            Thread.currentThread().interrupt();
         }
         mediaTracker.removeImage(image);
     }
@@ -1809,9 +1812,6 @@ public class PdfGraphics2D extends Graphics2D {
      */
     private static class CompositeFontDrawer {
 
-        private static final String GET_MODULE_METHOD_NAME = "getModule";
-        private static final String IS_OPEN_METHOD_NAME = "isOpen";
-        private static final String ADD_OPENS_METHOD_NAME = "addOpens";
         private static final String COMPOSITE_FONT_CLASS_NAME = "sun.font.CompositeFont";
         private static final Class<?> COMPOSITE_FONT_CLASS;
         private static final String GET_NUM_SLOTS_METHOD_NAME = "getNumSlots";
@@ -1835,7 +1835,6 @@ public class PdfGraphics2D extends Graphics2D {
             boolean macOS = osName.startsWith("Mac");
             if (!macOS) {
                 FONT_UTILITIES_CLASS = getClassForName(FONT_UTILITIES_CLASS_NAME);
-                updateModuleToOpenPackage(FONT_UTILITIES_CLASS, "sun.font");
                 GET_FONT2D_METHOD = getMethod(FONT_UTILITIES_CLASS, GET_FONT2D_METHOD_NAME, Font.class);
                 COMPOSITE_FONT_CLASS = getClassForName(COMPOSITE_FONT_CLASS_NAME);
                 GET_NUM_SLOTS_METHOD = getMethod(COMPOSITE_FONT_CLASS, GET_NUM_SLOTS_METHOD_NAME);
@@ -1874,69 +1873,31 @@ public class PdfGraphics2D extends Graphics2D {
             return SUPPORTED;
         }
 
-        /**
-         * Update module of the given class to open the given package to the target module if the target module is
-         * opened for the current module.
-         *
-         * <p>
-         * This helps to avoid warnings for the
-         * <code>--illegal-access=permit</code>. Actually (java 9-13) "permit" is default mode, but in the future java
-         * releases the default mode will be "deny". It's also important to add <code>--add-opens</code> for the given
-         * package if it's need.
-         */
-        private static void updateModuleToOpenPackage(Class<?> classInModule, String packageName) {
-            if (classInModule == null || packageName == null) {
-                return;
-            }
-            Method getModuleMethod = getMethod(Class.class, GET_MODULE_METHOD_NAME);
-            if (getModuleMethod == null) {
-                return;
-            }
-            try {
-                Object targetModule = getModuleMethod.invoke(classInModule);
-                if (targetModule == null) {
-                    return;
-                }
-                Class<?> moduleClass = targetModule.getClass();
-                Object callerModule = getModuleMethod.invoke(CompositeFontDrawer.class);
-                Method isOpenMethod = getMethod(moduleClass, IS_OPEN_METHOD_NAME, String.class, moduleClass);
-                if (isOpenMethod == null) {
-                    return;
-                }
-                Object isOpened = isOpenMethod.invoke(targetModule, packageName, callerModule);
-                if (isOpened instanceof Boolean && ((Boolean) isOpened)) {
-                    Method addOpensMethod = getMethod(moduleClass, ADD_OPENS_METHOD_NAME, String.class, moduleClass);
-                    if (callerModule != null) {
-                        addOpensMethod.invoke(targetModule, packageName, callerModule);
-                    }
-                }
-            } catch (Exception e) {
-                e.printStackTrace();
-            }
-        }
-
         private static Class<?> getClassForName(String className) {
             try {
                 return Class.forName(className);
-            } catch (Exception e) {
+            } catch (Exception _) {
                 return null;
             }
         }
 
+        /**
+         * Looks up a method of a class of the package <code>sun.font</code>.
+         *
+         * @return the method, or <code>null</code> if it does not exist or if the package is not open to OpenPDF. The
+         *         package is only open when the application is started with
+         *         <code>--add-opens java.desktop/sun.font=ALL-UNNAMED</code>
+         */
         private static Method getMethod(Class<?> clazz, String methodName, Class<?>... parameterTypes) {
             if (clazz == null) {
                 return null;
             }
-            Method method;
             try {
-                method = clazz.getDeclaredMethod(methodName, parameterTypes);
-                if (!method.isAccessible()) {
-                    method.setAccessible(true);
-                }
-            } catch (Exception e) {
-                method = null;
+                Method method = clazz.getDeclaredMethod(methodName, parameterTypes);
+                return method.trySetAccessible() ? method : null;
+            } catch (Exception _) {
+                return null;
             }
-            return method;
         }
 
         /**
@@ -1963,7 +1924,7 @@ public class PdfGraphics2D extends Graphics2D {
                     fontFamilyComposite.put(fontFamily, composite);
                 }
                 return composite;
-            } catch (Exception e) {
+            } catch (Exception _) {
                 return false;
             }
         }
@@ -2007,7 +1968,7 @@ public class PdfGraphics2D extends Graphics2D {
                     width += defaultDrawingFunction.drawString(strPart, baseFont, x + width, y);
                 }
                 return width;
-            } catch (Exception e) {
+            } catch (Exception _) {
                 BaseFont baseFont = fontConverter.apply(compositeFont);
                 return defaultDrawingFunction.drawString(s, baseFont, x, y);
             }

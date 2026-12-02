@@ -120,7 +120,7 @@ public class MarkedSection extends MarkedObject {
                 listener.add(element);
             }
             return true;
-        } catch (DocumentException de) {
+        } catch (DocumentException _) {
             return false;
         }
     }

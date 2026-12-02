@@ -211,7 +211,7 @@ public class FSLinearGradient {
                 try {
                     Double.parseDouble(numberPart);
                     return true;
-                } catch (NumberFormatException e) {
+                } catch (NumberFormatException _) {
                     return false;
                 }
             }

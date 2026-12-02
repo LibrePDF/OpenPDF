@@ -293,6 +293,9 @@ public class Chunk implements Element {
     public Chunk(Image image, float offsetX, float offsetY) {
         this(OBJECT_REPLACEMENT_CHARACTER, new Font());
         Image copyImage = Image.getInstance(image);
+        if (copyImage == null) {
+            throw new IllegalArgumentException("The image of a Chunk must not be null.");
+        }
         copyImage.setAbsolutePosition(Float.NaN, Float.NaN);
         setAttribute(IMAGE, new Object[]{copyImage, offsetX,
                 offsetY, Boolean.FALSE});
@@ -342,12 +345,12 @@ public class Chunk implements Element {
      * @since 2.1.2
      */
     public Chunk(DrawInterface separator, float tabPosition, boolean newline) {
-        this(OBJECT_REPLACEMENT_CHARACTER, new Font());
         if (tabPosition < 0) {
             throw new IllegalArgumentException(
                     MessageLocalization.getComposedMessage("a.tab.position.may.not.be.lower.than.0.yours.is.1",
                             String.valueOf(tabPosition)));
         }
+        this(OBJECT_REPLACEMENT_CHARACTER, new Font());
         setAttribute(TAB, new Object[]{separator, tabPosition, newline, (float) 0});
     }
 
@@ -375,7 +378,7 @@ public class Chunk implements Element {
     public boolean process(ElementListener listener) {
         try {
             return listener.add(this);
-        } catch (DocumentException de) {
+        } catch (DocumentException _) {
             return false;
         }
     }

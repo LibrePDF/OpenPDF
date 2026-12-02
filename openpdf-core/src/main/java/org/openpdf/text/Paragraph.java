@@ -208,8 +208,7 @@ public class Paragraph extends Phrase {
      */
     public Paragraph(Phrase phrase) {
         super(phrase);
-        if (phrase instanceof Paragraph) {
-            Paragraph p = (Paragraph) phrase;
+        if (phrase instanceof Paragraph p) {
             setAlignment(p.alignment);
             setLeading(phrase.getLeading(), p.multipliedLeading);
             setIndentationLeft(p.getIndentationLeft());
@@ -242,26 +241,31 @@ public class Paragraph extends Phrase {
      * @return true is adding the object succeeded
      */
     public boolean add(Element o) {
-        if (o instanceof List) {
-            List list = (List) o;
-            list.setIndentationLeft(list.getIndentationLeft() + indentationLeft);
-            list.setIndentationRight(indentationRight);
-            return super.add(list);
-        } else if (o instanceof Image) {
-            super.addSpecial(o);
-            return true;
-        } else if (o instanceof Paragraph) {
-            super.add(o);
-            java.util.List chunks = getChunks();
-            if (!chunks.isEmpty()) {
-                Chunk tmp = ((Chunk) chunks.get(chunks.size() - 1));
-                super.add(new Chunk("\n", tmp.getFont()));
-            } else {
-                super.add(Chunk.NEWLINE);
+        switch (o) {
+            case List list -> {
+                list.setIndentationLeft(list.getIndentationLeft() + indentationLeft);
+                list.setIndentationRight(indentationRight);
+                return super.add(list);
             }
-            return true;
+            case Image image -> {
+                super.addSpecial(image);
+                return true;
+            }
+            case Paragraph paragraph -> {
+                super.add(paragraph);
+                java.util.List chunks = getChunks();
+                if (!chunks.isEmpty()) {
+                    Chunk tmp = ((Chunk) chunks.getLast());
+                    super.add(new Chunk("\n", tmp.getFont()));
+                } else {
+                    super.add(Chunk.NEWLINE);
+                }
+                return true;
+            }
+            case null, default -> {
+                return super.add(o);
+            }
         }
-        return super.add(o);
     }
 
     // setting the membervariables

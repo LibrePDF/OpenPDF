@@ -535,7 +535,7 @@ public class TernaryTree implements Cloneable, Serializable {
                 i = ns.pop();
                 i.child++;
                 switch (i.child) {
-                    case 1:
+                    case 1 -> {
                         if (sc[i.parent] != 0) {
                             res = eq[i.parent];
                             ns.push((Item) i.clone());
@@ -546,23 +546,23 @@ public class TernaryTree implements Cloneable, Serializable {
                             res = hi[i.parent];
                         }
                         climb = false;
-                        break;
+                    }
 
-                    case 2:
+                    case 2 -> {
                         res = hi[i.parent];
                         ns.push((Item) i.clone());
                         if (ks.length() > 0) {
                             ks.setLength(ks.length() - 1);    // pop
                         }
                         climb = false;
-                        break;
+                    }
 
-                    default:
+                    default -> {
                         if (ns.empty()) {
                             return -1;
                         }
                         climb = true;
-                        break;
+                    }
                 }
             }
             return res;

@@ -147,7 +147,7 @@ public class ChainedProperties {
                 } else {
                     try {
                         s = Integer.parseInt(value) - 1;
-                    } catch (NumberFormatException nfe) {
+                    } catch (NumberFormatException _) {
                         s = 0;
                     }
                 }

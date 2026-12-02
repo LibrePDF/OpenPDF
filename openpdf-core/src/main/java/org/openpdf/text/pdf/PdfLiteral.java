@@ -83,8 +83,8 @@ public class PdfLiteral extends PdfObject {
     }
 
     public void toPdf(PdfWriter writer, java.io.OutputStream os) throws java.io.IOException {
-        if (os instanceof OutputStreamCounter) {
-            position = ((OutputStreamCounter) os).getCounter();
+        if (os instanceof OutputStreamCounter outputStreamCounter) {
+            position = outputStreamCounter.getCounter();
         }
         super.toPdf(writer, os);
     }

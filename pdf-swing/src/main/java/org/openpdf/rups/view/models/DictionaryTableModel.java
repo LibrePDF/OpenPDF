@@ -71,28 +71,22 @@ public class DictionaryTableModel extends AbstractTableModel {
      * @see javax.swing.table.TableModel#getValueAt(int, int)
      */
     public Object getValueAt(int rowIndex, int columnIndex) {
-        switch (columnIndex) {
-            case 0:
-                return keys.get(rowIndex);
-            case 1:
-                return dictionary.get(keys.get(rowIndex));
-            default:
-                return null;
-        }
+        return switch (columnIndex) {
+            case 0 -> keys.get(rowIndex);
+            case 1 -> dictionary.get(keys.get(rowIndex));
+            default -> null;
+        };
     }
 
     /**
      * @see javax.swing.table.AbstractTableModel#getColumnName(int)
      */
     public String getColumnName(int columnIndex) {
-        switch (columnIndex) {
-            case 0:
-                return "Key";
-            case 1:
-                return "Value";
-            default:
-                return null;
-        }
+        return switch (columnIndex) {
+            case 0 -> "Key";
+            case 1 -> "Value";
+            default -> null;
+        };
     }
 
 }

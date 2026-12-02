@@ -64,7 +64,9 @@ import org.openpdf.text.pdf.RandomAccessFileOrArray;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Extracts text from a PDF file.
@@ -138,30 +140,41 @@ public class PdfTextExtractor {
      * @throws IOException
      */
     private byte[] getContentBytesFromContentObject(PdfObject contentObject) throws IOException {
+        return getContentBytesFromContentObject(contentObject, new HashSet<>());
+    }
+
+    private byte[] getContentBytesFromContentObject(PdfObject contentObject, Set<Integer> visited)
+            throws IOException {
         final byte[] result;
         switch (contentObject.type()) {
-            case PdfObject.INDIRECT:
+            case PdfObject.INDIRECT -> {
                 PRIndirectReference ref = (PRIndirectReference) contentObject;
                 PdfObject directObject = PdfReader.getPdfObject(ref);
-                result = getContentBytesFromContentObject(directObject);
-                break;
-            case PdfObject.STREAM:
+                if (PdfContentStreamHandler.isRepeatedContentContainer(ref, directObject, visited)) {
+                    // a content array that contains itself
+                    result = new byte[0];
+                    break;
+                }
+                result = getContentBytesFromContentObject(directObject, visited);
+            }
+            case PdfObject.STREAM -> {
                 PRStream stream = (PRStream) PdfReader.getPdfObject(contentObject);
                 result = PdfReader.getStreamBytes(stream);
-                break;
-            case PdfObject.ARRAY:
+            }
+            case PdfObject.ARRAY -> {
                 // Stitch together all content before calling processContent(),
                 // because
                 // processContent() resets state.
                 ByteArrayOutputStream allBytes = new ByteArrayOutputStream();
                 PdfArray contentArray = (PdfArray) contentObject;
                 for (PdfObject pdfObject : contentArray.getElements()) {
-                    allBytes.write(getContentBytesFromContentObject(pdfObject));
+                    allBytes.write(getContentBytesFromContentObject(pdfObject, visited));
+                    // The streams of a page may be split between any two tokens, so keep those tokens apart.
+                    allBytes.write('\n');
                 }
                 result = allBytes.toByteArray();
-                break;
-            default:
-                throw new IllegalStateException("Unable to handle Content of type " + contentObject.getClass());
+            }
+            default -> throw new IllegalStateException("Unable to handle Content of type " + contentObject.getClass());
         }
         return result;
     }
@@ -214,7 +227,7 @@ public class PdfTextExtractor {
             PdfContentParser ps = new PdfContentParser(new PRTokeniser(contentBytes));
             List<PdfObject> operands = new ArrayList<>();
             while (ps.parse(operands).size() > 0) {
-                PdfLiteral operator = (PdfLiteral) operands.get(operands.size() - 1);
+                PdfLiteral operator = (PdfLiteral) operands.getLast();
                 handler.invokeOperator(operator, operands, resources);
             }
         } catch (Exception e) {

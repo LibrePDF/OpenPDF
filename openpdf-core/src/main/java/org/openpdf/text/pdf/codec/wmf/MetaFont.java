@@ -125,7 +125,7 @@ public class MetaFont extends MetaObject {
         }
         try {
             faceName = new String(name, 0, k, "Cp1252");
-        } catch (UnsupportedEncodingException e) {
+        } catch (UnsupportedEncodingException _) {
             faceName = new String(name, 0, k);
         }
         faceName = faceName.toLowerCase(Locale.ROOT);
@@ -135,8 +135,9 @@ public class MetaFont extends MetaObject {
         if (font != null) {
             return font;
         }
-        Font ff2 = FontFactory.getFont(faceName, BaseFont.CP1252, true, 10,
-                ((italic != 0) ? Font.ITALIC : 0) | ((bold != 0) ? Font.BOLD : 0));
+        // the face name comes from the image, so it is only looked up as a font name, never as a file or URL
+        Font ff2 = FontFactory.getFontImp().getRegisteredFont(faceName, BaseFont.CP1252, true, 10,
+                ((italic != 0) ? Font.ITALIC : 0) | ((bold != 0) ? Font.BOLD : 0), null);
         font = ff2.getBaseFont();
         if (font != null) {
             return font;
@@ -159,26 +160,14 @@ public class MetaFont extends MetaObject {
             int pitch = pitchAndFamily & 3;
             int family = (pitchAndFamily >> 4) & 7;
             switch (family) {
-                case FF_MODERN:
-                    fontName = fontNames[MARKER_COURIER + italic + bold];
-                    break;
-                case FF_ROMAN:
-                    fontName = fontNames[MARKER_TIMES + italic + bold];
-                    break;
-                case FF_SWISS:
-                case FF_SCRIPT:
-                case FF_DECORATIVE:
-                    fontName = fontNames[MARKER_HELVETICA + italic + bold];
-                    break;
-                default: {
-                    switch (pitch) {
-                        case FIXED_PITCH:
-                            fontName = fontNames[MARKER_COURIER + italic + bold];
-                            break;
-                        default:
-                            fontName = fontNames[MARKER_HELVETICA + italic + bold];
-                            break;
-                    }
+                case FF_MODERN -> fontName = fontNames[MARKER_COURIER + italic + bold];
+                case FF_ROMAN -> fontName = fontNames[MARKER_TIMES + italic + bold];
+                case FF_SWISS, FF_SCRIPT, FF_DECORATIVE -> fontName = fontNames[MARKER_HELVETICA + italic + bold];
+                default -> {
+                    fontName = switch (pitch) {
+                        case FIXED_PITCH -> fontNames[MARKER_COURIER + italic + bold];
+                        default -> fontNames[MARKER_HELVETICA + italic + bold];
+                    };
                 }
             }
         }

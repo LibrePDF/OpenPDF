@@ -50,6 +50,7 @@ package org.openpdf.text.pdf;
 
 import org.openpdf.text.BadElementException;
 import org.openpdf.text.Image;
+import org.openpdf.text.error_messages.MessageLocalization;
 import org.openpdf.text.pdf.codec.CCITTG4Encoder;
 import java.awt.Canvas;
 import java.awt.Color;
@@ -534,24 +535,31 @@ public class BarcodeDatamatrix {
             return e;
         }
         switch (options) {
-            case DM_ASCII:
+            case DM_ASCII -> {
                 return asciiEncodation(text, textOffset, textSize, data, dataOffset, dataSize);
-            case DM_C40:
+            }
+            case DM_C40 -> {
                 return C40OrTextEncodation(text, textOffset, textSize, data, dataOffset, dataSize, true);
-            case DM_TEXT:
+            }
+            case DM_TEXT -> {
                 return C40OrTextEncodation(text, textOffset, textSize, data, dataOffset, dataSize, false);
-            case DM_B256:
+            }
+            case DM_B256 -> {
                 return b256Encodation(text, textOffset, textSize, data, dataOffset, dataSize);
-            case DM_X21:
+            }
+            case DM_X21 -> {
                 return X12Encodation(text, textOffset, textSize, data, dataOffset, dataSize);
-            case DM_EDIFACT:
+            }
+            case DM_EDIFACT -> {
                 return EdifactEncodation(text, textOffset, textSize, data, dataOffset, dataSize);
-            case DM_RAW:
+            }
+            case DM_RAW -> {
                 if (textSize > dataSize) {
                     return -1;
                 }
                 System.arraycopy(text, textOffset, data, dataOffset, textSize);
                 return textSize;
+            }
         }
         return -1;
     }
@@ -574,39 +582,39 @@ public class BarcodeDatamatrix {
 
     private void draw(byte[] data, int dataSize, DmParams dm) {
         int ws = dimensions.getBorder();
-        int xByte = (dm.width + ws * 2 + 7) / 8;
+        int xByte = (dm.width() + ws * 2 + 7) / 8;
         Arrays.fill(image, (byte) 0);
 
         //alignment patterns
         //dotted horizontal line
-        for (int i = ws; i < dm.height + ws; i += dm.heightSection) {
-            for (int j = ws; j < dm.width + ws; j += 2) {
+        for (int i = ws; i < dm.height() + ws; i += dm.heightSection()) {
+            for (int j = ws; j < dm.width() + ws; j += 2) {
                 setBit(j, i, xByte);
             }
         }
         //solid horizontal line
-        for (int i = dm.heightSection - 1 + ws; i < dm.height + ws; i += dm.heightSection) {
-            for (int j = ws; j < dm.width + ws; ++j) {
+        for (int i = dm.heightSection() - 1 + ws; i < dm.height() + ws; i += dm.heightSection()) {
+            for (int j = ws; j < dm.width() + ws; ++j) {
                 setBit(j, i, xByte);
             }
         }
         //solid vertical line
-        for (int i = ws; i < dm.width + ws; i += dm.widthSection) {
-            for (int j = ws; j < dm.height + ws; ++j) {
+        for (int i = ws; i < dm.width() + ws; i += dm.widthSection()) {
+            for (int j = ws; j < dm.height() + ws; ++j) {
                 setBit(i, j, xByte);
             }
         }
         //dotted vertical line
-        for (int i = dm.widthSection - 1 + ws; i < dm.width + ws; i += dm.widthSection) {
-            for (int j = 1 + ws; j < dm.height + ws; j += 2) {
+        for (int i = dm.widthSection() - 1 + ws; i < dm.width() + ws; i += dm.widthSection()) {
+            for (int j = 1 + ws; j < dm.height() + ws; j += 2) {
                 setBit(i, j, xByte);
             }
         }
         int p = 0;
-        for (int ys = 0; ys < dm.height; ys += dm.heightSection) {
-            for (int y = 1; y < dm.heightSection - 1; ++y) {
-                for (int xs = 0; xs < dm.width; xs += dm.widthSection) {
-                    for (int x = 1; x < dm.widthSection - 1; ++x) {
+        for (int ys = 0; ys < dm.height(); ys += dm.heightSection()) {
+            for (int y = 1; y < dm.heightSection() - 1; ++y) {
+                for (int xs = 0; xs < dm.width(); xs += dm.widthSection()) {
+                    for (int x = 1; x < dm.widthSection() - 1; ++x) {
                         int z = place[p++];
                         if (z == 1 || (z > 1 && ((data[z / 8 - 1] & 0xff) & (128 >> (z % 8))) != 0)) {
                             setBit(x + xs + ws, y + ys + ws, xByte);
@@ -631,10 +639,11 @@ public class BarcodeDatamatrix {
             int c = text[textOffset + ptrIn++] & 0xff;
             ++order;
             switch (c) {
-                case '.':
+                case '.' -> {
                     extOut = ptrIn;
                     return ptrOut;
-                case 'e':
+                }
+                case 'e' -> {
                     if (ptrIn + 6 > textSize) {
                         return -1;
                     }
@@ -654,8 +663,8 @@ public class BarcodeDatamatrix {
                         data[ptrOut++] = (byte) ((((eci - 16383) / 254) % 254) + 1);
                         data[ptrOut++] = (byte) (((eci - 16383) % 254) + 1);
                     }
-                    break;
-                case 's':
+                }
+                case 's' -> {
                     if (order != 1) {
                         return -1;
                     }
@@ -681,14 +690,14 @@ public class BarcodeDatamatrix {
                     data[ptrOut++] = (byte) (((fn - 1) << 4) | (17 - ft));
                     data[ptrOut++] = (byte) (fi / 254 + 1);
                     data[ptrOut++] = (byte) ((fi % 254) + 1);
-                    break;
-                case 'p':
+                }
+                case 'p' -> {
                     if (order != 1) {
                         return -1;
                     }
                     data[ptrOut++] = (byte) (234);
-                    break;
-                case 'm':
+                }
+                case 'm' -> {
                     if (order != 1) {
                         return -1;
                     }
@@ -701,12 +710,13 @@ public class BarcodeDatamatrix {
                     }
                     data[ptrOut++] = (byte) (234);
                     data[ptrOut++] = (byte) (c == '5' ? 236 : 237);
-                    break;
-                case 'f':
+                }
+                case 'f' -> {
                     if (order != 1 && (order != 2 || (text[textOffset] != 's' && text[textOffset] != 'm'))) {
                         return -1;
                     }
                     data[ptrOut++] = (byte) (232);
+                }
             }
         }
         return -1;
@@ -722,9 +732,13 @@ public class BarcodeDatamatrix {
      * <CODE>DM_ERROR_TEXT_TOO_BIG</CODE> - the text is too big for the symbology capabilities.<br>
      * <CODE>DM_ERROR_INVALID_SQUARE</CODE> - the dimensions given for the symbol are illegal.<br>
      * <CODE>DM_ERROR_EXTENSION</CODE> - an error was while parsing an extension.
-     * @throws java.io.UnsupportedEncodingException on error
+     * @throws java.io.UnsupportedEncodingException if the text contains characters that cannot be encoded with ISO-8859-1
      */
     public int generate(String text) throws UnsupportedEncodingException {
+        if (!StandardCharsets.ISO_8859_1.newEncoder().canEncode(text)) {
+            throw new UnsupportedEncodingException(
+                    MessageLocalization.getComposedMessage("the.text.1.cannot.be.encoded.with.iso-8859-1", text));
+        }
         byte[] t = text.getBytes(StandardCharsets.ISO_8859_1);
         return generate(t, 0, t.length);
     }
@@ -755,23 +769,23 @@ public class BarcodeDatamatrix {
         if (dimensions.getHeight() == 0 || dimensions.getWidth() == 0) {
             DmParams last = dmSizes[dmSizes.length - 1];
             e = getEncodation(text, textOffset + extOut, textSize - extOut, data, extCount,
-                    last.dataSize - extCount,
+                    last.dataSize() - extCount,
                     this.options, false);
             if (e < 0) {
                 return DM_ERROR_TEXT_TOO_BIG;
             }
             e += extCount;
             for (k = 0; k < dmSizes.length; ++k) {
-                if (dmSizes[k].dataSize >= e) {
+                if (dmSizes[k].dataSize() >= e) {
                     break;
                 }
             }
             dm = dmSizes[k];
-            dimensions.setHeight(dm.height);
-            dimensions.setWidth(dm.width);
+            dimensions.setHeight(dm.height());
+            dimensions.setWidth(dm.width());
         } else {
             for (k = 0; k < dmSizes.length; ++k) {
-                if (dimensions.getHeight() == dmSizes[k].height && dimensions.getWidth() == dmSizes[k].width) {
+                if (dimensions.getHeight() == dmSizes[k].height() && dimensions.getWidth() == dmSizes[k].width()) {
                     break;
                 }
             }
@@ -779,7 +793,7 @@ public class BarcodeDatamatrix {
                 return DM_ERROR_INVALID_SQUARE;
             }
             dm = dmSizes[k];
-            e = getEncodation(text, textOffset + extOut, textSize - extOut, data, extCount, dm.dataSize - extCount,
+            e = getEncodation(text, textOffset + extOut, textSize - extOut, data, extCount, dm.dataSize() - extCount,
                     this.options, true);
             if (e < 0) {
                 return DM_ERROR_TEXT_TOO_BIG;
@@ -789,13 +803,13 @@ public class BarcodeDatamatrix {
         if ((this.options & DM_TEST) != 0) {
             return DM_NO_ERROR;
         }
-        image = new byte[(((dm.width + 2 * dimensions.getBorder()) + 7) / 8) * (dm.height
+        image = new byte[(((dm.width() + 2 * dimensions.getBorder()) + 7) / 8) * (dm.height()
                 + 2 * dimensions.getBorder())];
-        makePadding(data, e, dm.dataSize - e);
-        place = Placement.doPlacement(dm.height - (dm.height / dm.heightSection * 2),
-                dm.width - (dm.width / dm.widthSection * 2));
-        int full = dm.dataSize + ((dm.dataSize + 2) / dm.dataBlock) * dm.errorBlock;
-        ReedSolomon.generateECC(data, dm.dataSize, dm.dataBlock, dm.errorBlock);
+        makePadding(data, e, dm.dataSize() - e);
+        place = Placement.doPlacement(dm.height() - (dm.height() / dm.heightSection() * 2),
+                dm.width() - (dm.width() / dm.widthSection() * 2));
+        int full = dm.dataSize() + ((dm.dataSize() + 2) / dm.dataBlock()) * dm.errorBlock();
+        ReedSolomon.generateECC(data, dm.dataSize(), dm.dataBlock(), dm.errorBlock());
         draw(data, full, dm);
         return DM_NO_ERROR;
     }
@@ -911,22 +925,6 @@ public class BarcodeDatamatrix {
     }
 
     /**
-     * @deprecated use {@link #getBorder()}
-     */
-    @Deprecated(since = "OpenPDF 2.0.3", forRemoval = true)
-    public int getWs() {
-        return getBorder();
-    }
-
-    /**
-     * @deprecated use {@link #setBorder(int)}
-     */
-    @Deprecated(since = "OpenPDF 2.0.3", forRemoval = true)
-    public void setWs(int border) {
-        setBorder(border);
-    }
-
-    /**
      * Gets the whitespace border around the barcode.
      *
      * @return the whitespace border around the barcode
@@ -981,26 +979,8 @@ public class BarcodeDatamatrix {
         this.options = options;
     }
 
-    private static class DmParams {
-
-        int height;
-        int width;
-        int heightSection;
-        int widthSection;
-        int dataSize;
-        int dataBlock;
-        int errorBlock;
-
-        DmParams(int height, int width, int heightSection, int widthSection, int dataSize, int dataBlock,
-                int errorBlock) {
-            this.height = height;
-            this.width = width;
-            this.heightSection = heightSection;
-            this.widthSection = widthSection;
-            this.dataSize = dataSize;
-            this.dataBlock = dataBlock;
-            this.errorBlock = errorBlock;
-        }
+    private record DmParams(int height, int width, int heightSection, int widthSection, int dataSize,
+            int dataBlock, int errorBlock) {
     }
 
     static class Placement {
@@ -1276,38 +1256,54 @@ public class BarcodeDatamatrix {
 
         private static int[] getPoly(int nc) {
             switch (nc) {
-                case 5:
+                case 5 -> {
                     return poly5;
-                case 7:
+                }
+                case 7 -> {
                     return poly7;
-                case 10:
+                }
+                case 10 -> {
                     return poly10;
-                case 11:
+                }
+                case 11 -> {
                     return poly11;
-                case 12:
+                }
+                case 12 -> {
                     return poly12;
-                case 14:
+                }
+                case 14 -> {
                     return poly14;
-                case 18:
+                }
+                case 18 -> {
                     return poly18;
-                case 20:
+                }
+                case 20 -> {
                     return poly20;
-                case 24:
+                }
+                case 24 -> {
                     return poly24;
-                case 28:
+                }
+                case 28 -> {
                     return poly28;
-                case 36:
+                }
+                case 36 -> {
                     return poly36;
-                case 42:
+                }
+                case 42 -> {
                     return poly42;
-                case 48:
+                }
+                case 48 -> {
                     return poly48;
-                case 56:
+                }
+                case 56 -> {
                     return poly56;
-                case 62:
+                }
+                case 62 -> {
                     return poly62;
-                case 68:
+                }
+                case 68 -> {
                     return poly68;
+                }
             }
             return null;
         }

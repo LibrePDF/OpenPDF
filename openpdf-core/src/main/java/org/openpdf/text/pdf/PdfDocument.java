@@ -50,7 +50,6 @@
 package org.openpdf.text.pdf;
 
 import static org.openpdf.text.pdf.PdfAnnotation.FLAGS_PRINT;
-import static java.awt.Font.LAYOUT_RIGHT_TO_LEFT;
 
 import org.openpdf.text.Anchor;
 import org.openpdf.text.Annotation;
@@ -298,10 +297,20 @@ public class PdfDocument extends Document {
      * This checks if the page is empty.
      */
     private boolean pageEmpty = true;
+
+    /**
+     * True while {@link #initPage()} runs. A page with no room inside its margins makes initPage() call newPage()
+     * again, and newPage() must not start that page a second time.
+     */
+    private boolean initializingPage = false;
     /**
      * This is the flag meaning whether document is creating footer.
      */
     private boolean isDoFooter = false;
+    /**
+     * Whether annotations placed on a later page were still waiting for it when the current page was started.
+     */
+    private boolean delayedAnnotationsPending;
 
     /**
      * Constructs a new PDF document.
@@ -327,19 +336,20 @@ public class PdfDocument extends Document {
         cell.setBorder(Table.NO_BORDER);
         cell.setPadding(0);
         for (int i = 0; i < paragraph.size(); i++) {
-            if (paragraph.get(i) instanceof Chunk) {
+            if (isInlineElement(paragraph.get(i))) {
                 Paragraph subParagraph = new Paragraph();
                 boolean hasNewLine = false;
                 do {
-                    Chunk chunk = (Chunk) paragraph.get(i);
+                    Element inline = paragraph.get(i);
                     i++;
-                    if (chunk.getContent().equals("\n")) {
+                    if (inline instanceof Chunk && ((Chunk) inline).getContent().equals("\n")) {
                         hasNewLine = true;
                         break;
                     } else {
-                        subParagraph.add(chunk);
+                        // anchors are kept as they are, so that their links are preserved
+                        subParagraph.add(inline);
                     }
-                } while (i < paragraph.size() && paragraph.get(i) instanceof Chunk);
+                } while (i < paragraph.size() && isInlineElement(paragraph.get(i)));
                 i--;
                 // It's important to set the leading here.
                 subParagraph.setLeading(paragraph.getLeading());
@@ -353,6 +363,10 @@ public class PdfDocument extends Document {
         }
         table.addCell(cell);
         return table;
+    }
+
+    private static boolean isInlineElement(Element element) {
+        return element instanceof Chunk || element instanceof Anchor;
     }
 
     /**
@@ -406,38 +420,24 @@ public class PdfDocument extends Document {
         try {
             switch (element.type()) {
                 // Information (headers)
-                case Element.HEADER:
-                    info.addkey(((Meta) element).getName(), ((Meta) element).getContent());
-                    break;
-                case Element.TITLE:
-                    info.addTitle(((Meta) element).getContent());
-                    break;
-                case Element.SUBJECT:
-                    info.addSubject(((Meta) element).getContent());
-                    break;
-                case Element.KEYWORDS:
-                    info.addKeywords(((Meta) element).getContent());
-                    break;
-                case Element.AUTHOR:
-                    info.addAuthor(((Meta) element).getContent());
-                    break;
-                case Element.CREATOR:
-                    info.addCreator(((Meta) element).getContent());
-                    break;
-                case Element.PRODUCER:
-                    info.addProducer(((Meta) element).getContent());
-                    break;
-                case Element.CREATIONDATE:
+                case Element.HEADER -> info.addkey(((Meta) element).getName(), ((Meta) element).getContent());
+                case Element.TITLE -> info.addTitle(((Meta) element).getContent());
+                case Element.SUBJECT -> info.addSubject(((Meta) element).getContent());
+                case Element.KEYWORDS -> info.addKeywords(((Meta) element).getContent());
+                case Element.AUTHOR -> info.addAuthor(((Meta) element).getContent());
+                case Element.CREATOR -> info.addCreator(((Meta) element).getContent());
+                case Element.PRODUCER -> info.addProducer(((Meta) element).getContent());
+                case Element.CREATIONDATE -> {
                     // you can not set the creation date, only reset it
                     info.addCreationDate();
-                    break;
-                case Element.MODIFICATIONDATE:
+                }
+                case Element.MODIFICATIONDATE -> {
                     PdfDate date = new PdfDate(((Meta) element).getContent());
                     info.addModificationDate(date);
-                    break;
+                }
 
                 // content (text)
-                case Element.CHUNK: {
+                case Element.CHUNK -> {
                     // if there isn't a current line available, we make one
                     if (line == null) {
                         carriageReturn();
@@ -460,9 +460,8 @@ public class PdfDocument extends Document {
                     if (chunk.isAttribute(Chunk.NEWPAGE)) {
                         newPage();
                     }
-                    break;
                 }
-                case Element.ANCHOR: {
+                case Element.ANCHOR -> {
                     leadingCount++;
                     Anchor anchor = (Anchor) element;
                     String url = anchor.getReference();
@@ -474,9 +473,8 @@ public class PdfDocument extends Document {
                     element.process(this);
                     anchorAction = null;
                     leadingCount--;
-                    break;
                 }
-                case Element.ANNOTATION: {
+                case Element.ANNOTATION -> {
                     if (line == null) {
                         carriageReturn();
                     }
@@ -491,18 +489,16 @@ public class PdfDocument extends Document {
                     PdfAnnotation an = PdfAnnotationsImp.convertAnnotation(writer, annot, rect);
                     annotationsImp.addPlainAnnotation(an);
                     pageEmpty = false;
-                    break;
                 }
-                case Element.PHRASE: {
+                case Element.PHRASE -> {
                     leadingCount++;
                     // we cast the element to a phrase and set the leading of the document
                     leading = ((Phrase) element).getLeading();
                     // we process the element
                     element.process(this);
                     leadingCount--;
-                    break;
                 }
-                case Element.PARAGRAPH: {
+                case Element.PARAGRAPH -> {
                     leadingCount++;
                     // we cast the element to a paragraph
                     Paragraph paragraph = (Paragraph) element;
@@ -553,10 +549,8 @@ public class PdfDocument extends Document {
                     indentation.indentRight -= paragraph.getIndentationRight();
                     carriageReturn();
                     leadingCount--;
-                    break;
                 }
-                case Element.SECTION:
-                case Element.CHAPTER: {
+                case Element.SECTION, Element.CHAPTER -> {
                     // Chapters and Sections only differ in their constructor
                     // so we cast both to a Section
                     Section section = (Section) element;
@@ -621,9 +615,8 @@ public class PdfDocument extends Document {
                         }
                     }
 
-                    break;
                 }
-                case Element.LIST: {
+                case Element.LIST -> {
                     // we cast the element to a List
                     List list = (List) element;
                     if (list.isAlignindent()) {
@@ -638,9 +631,8 @@ public class PdfDocument extends Document {
                     indentation.listIndentLeft -= list.getIndentationLeft();
                     indentation.indentRight -= list.getIndentationRight();
                     carriageReturn();
-                    break;
                 }
-                case Element.LISTITEM: {
+                case Element.LISTITEM -> {
                     leadingCount++;
                     // we cast the element to a ListItem
                     ListItem listItem = (ListItem) element;
@@ -653,6 +645,15 @@ public class PdfDocument extends Document {
                     indentation.indentRight += listItem.getIndentationRight();
                     leading = listItem.getTotalLeading();
                     carriageReturn();
+
+                    // Keep the ListItem together on a single page when possible.
+                    if (listItem.getKeepTogether() && currentHeight > 0) {
+                        PdfPTable table = createInOneCell(listItem);
+
+                        if (!fitsPage(table, 0f)) {
+                            newPage();
+                        }
+                    }
 
                     // we prepare the current line to be able to show us the listsymbol
                     line.setListItem(listItem);
@@ -670,15 +671,13 @@ public class PdfDocument extends Document {
                     indentation.listIndentLeft -= listItem.getIndentationLeft();
                     indentation.indentRight -= listItem.getIndentationRight();
                     leadingCount--;
-                    break;
                 }
-                case Element.RECTANGLE: {
+                case Element.RECTANGLE -> {
                     Rectangle rectangle = (Rectangle) element;
                     graphics.rectangle(rectangle);
                     pageEmpty = false;
-                    break;
                 }
-                case Element.PTABLE: {
+                case Element.PTABLE -> {
                     PdfPTable ptable = (PdfPTable) element;
                     if (ptable.size() <= ptable.getHeaderRows()) {
                         break; //nothing to do
@@ -696,9 +695,8 @@ public class PdfDocument extends Document {
                         newLine();
                     }
 
-                    break;
                 }
-                case Element.MULTI_COLUMN_TEXT: {
+                case Element.MULTI_COLUMN_TEXT -> {
                     ensureNewLine();
                     flushLines();
                     MultiColumnText multiText = (MultiColumnText) element;
@@ -706,11 +704,10 @@ public class PdfDocument extends Document {
                     currentHeight += height;
                     text.moveText(0, -1f * height);
                     pageEmpty = false;
-                    break;
                 }
-                case Element.TABLE: {
-                    if (element instanceof SimpleTable) {
-                        PdfPTable ptable = ((SimpleTable) element).createPdfPTable();
+                case Element.TABLE -> {
+                    if (element instanceof SimpleTable simpleTable) {
+                        PdfPTable ptable = simpleTable.createPdfPTable();
                         if (ptable.size() <= ptable.getHeaderRows()) {
                             break; //nothing to do
                         }
@@ -733,7 +730,7 @@ public class PdfDocument extends Document {
                             addPTable(ptable);
                             pageEmpty = false;
                             break;
-                        } catch (BadElementException bee) {
+                        } catch (BadElementException _) {
                             // constructing the PdfTable
                             // Before the table, add a blank line using offset or default leading
                             float offset = ((Table) element).getOffset();
@@ -748,13 +745,8 @@ public class PdfDocument extends Document {
                     } else {
                         return false;
                     }
-                    break;
                 }
-                case Element.JPEG:
-                case Element.JPEG2000:
-                case Element.JBIG2:
-                case Element.IMGRAW:
-                case Element.IMGTEMPLATE: {
+                case Element.JPEG, Element.JPEG2000, Element.JBIG2, Element.IMGRAW, Element.IMGTEMPLATE -> {
                     //carriageReturn(); suggestion by Marc Campforts
                     if (isDoFooter) {
                         addDelay((Image) element);
@@ -762,29 +754,27 @@ public class PdfDocument extends Document {
                         add((Image) element);
                     }
 
-                    break;
                 }
-                case Element.YMARK: {
+                case Element.YMARK -> {
                     DrawInterface zh = (DrawInterface) element;
                     zh.draw(graphics, indentLeft(), indentBottom(), indentRight(), indentTop(),
                             indentTop() - currentHeight - (leadingCount > 0 ? leading : 0));
                     pageEmpty = false;
-                    break;
                 }
-                case Element.MARKED: {
+                case Element.MARKED -> {
                     MarkedObject mo;
-                    if (element instanceof MarkedSection) {
-                        mo = ((MarkedSection) element).getTitle();
+                    if (element instanceof MarkedSection markedSection) {
+                        mo = markedSection.getTitle();
                         if (mo != null) {
                             mo.process(this);
                         }
                     }
                     mo = (MarkedObject) element;
                     mo.process(this);
-                    break;
                 }
-                default:
+                default -> {
                     return false;
+                }
             }
             lastElementType = element.type();
             return true;
@@ -831,7 +821,7 @@ public class PdfDocument extends Document {
             if (imageWait != null || wasImage) {
                 newPage();
             }
-            if (annotationsImp.hasUnusedAnnotations()) {
+            if (delayedAnnotationsPending) {
                 throw new RuntimeException(MessageLocalization.getComposedMessage(
                         "not.all.annotations.could.be.added.to.the.document.the.document.doesn.t.have.enough.pages"));
             }
@@ -872,7 +862,9 @@ public class PdfDocument extends Document {
         if (isPageEmpty()) {
             setNewPageSizeAndMargins();
             resetText(true);
-            initPage();
+            if (!initializingPage) {
+                initPage();
+            }
             return false;
         }
         if (!open || close) {
@@ -1144,11 +1136,23 @@ public class PdfDocument extends Document {
      * @throws DocumentException on error
      */
     protected void initPage() throws DocumentException {
+        initializingPage = true;
+        try {
+            initPageContent();
+        } finally {
+            initializingPage = false;
+        }
+    }
+
+    private void initPageContent() throws DocumentException {
         // the pagenumber is incremented
         pageN++;
 
         // initialization of some page objects
         annotationsImp.resetAnnotations();
+        // Only annotations waiting for a later page are held at this point. The header and footer drawn below may
+        // add annotations of their own, which are no sign of a missing page if this page is never written.
+        delayedAnnotationsPending = annotationsImp.hasUnusedAnnotations();
         pageResources = new PageResources();
 
         writer.resetContent();
@@ -1394,7 +1398,7 @@ public class PdfDocument extends Document {
         } else if (isJustified) {
             if (line.isNewlineSplit() && line.widthLeft() >= (lastBaseFactor * (ratio * numberOfSpaces + lineLen
                     - 1))) {
-                if (line.isRTL() || (LayoutProcessor.isEnabled() && LayoutProcessor.isSet(LAYOUT_RIGHT_TO_LEFT))) {
+                if (line.isRTL()) {
                     text.moveText(line.widthLeft() - lastBaseFactor * (ratio * numberOfSpaces + lineLen - 1), 0);
                 }
                 baseWordSpacing = ratio * lastBaseFactor;
@@ -1721,9 +1725,6 @@ public class PdfDocument extends Document {
                 } else {
                     float spaceCorrection = -baseWordSpacing * 1000f / chunk.font.size() / hScale;
                     PdfTextArray textArray = new PdfTextArray();
-                    if (LayoutProcessor.isEnabled() && LayoutProcessor.isSet(LAYOUT_RIGHT_TO_LEFT)) {
-                        textArray.setRTL(true);
-                    }
                     textArray.add(s.substring(0, idx));
                     int lastIdx = idx;
                     while ((idx = indexOfSpace(s, lastIdx + 1)) >= 0) {
@@ -2493,11 +2494,7 @@ public class PdfDocument extends Document {
         }
         for (Element element : footer.getSpecialContent()) {
             switch (element.type()) {
-                case Element.JPEG:
-                case Element.JPEG2000:
-                case Element.JBIG2:
-                case Element.IMGRAW:
-                case Element.IMGTEMPLATE: {
+                case Element.JPEG, Element.JPEG2000, Element.JBIG2, Element.IMGRAW, Element.IMGTEMPLATE -> {
                     Image image = (Image) element;
                     boolean textwrap = (image.getAlignment() & Image.TEXTWRAP) == Image.TEXTWRAP
                             && !((image.getAlignment() & Image.MIDDLE) == Image.MIDDLE);
@@ -2530,9 +2527,8 @@ public class PdfDocument extends Document {
                         }
                     }
                     graphics.addImage(image, mt[0], mt[1], mt[2], mt[3], startPosition, lowerleft - mt[5]);
-                    break;
                 }
-                case Element.PTABLE:
+                case Element.PTABLE -> {
                     PdfPTable ptable = (PdfPTable) element;
 
                     ColumnText ct = new ColumnText(writer.getDirectContent());
@@ -2541,7 +2537,7 @@ public class PdfDocument extends Document {
                     ct.setSimpleColumn(indentLeft(), footer.getBottom(), indentRight(), footer.getTop());
                     ct.go();
 
-                    break;
+                }
             }
         }
         footer.setPadding(0);
@@ -2641,8 +2637,7 @@ public class PdfDocument extends Document {
                 loop = 0;
             }
             if (loop == 3) {
-                add(new Paragraph("ERROR: Infinite table loop"));
-                break;
+                throw new DocumentException(MessageLocalization.getComposedMessage("infinite.table.loop"));
             }
             newPage();
         }
@@ -3552,7 +3547,7 @@ public class PdfDocument extends Document {
             pageMap.put(cell, i);
 
             Integer pageInteger = pageNumber;
-            Set<PdfCell> set = pageCellSetMap.computeIfAbsent(pageInteger, k -> new HashSet<>());
+            Set<PdfCell> set = pageCellSetMap.computeIfAbsent(pageInteger, _ -> new HashSet<>());
             set.add(cell);
 
             return i;

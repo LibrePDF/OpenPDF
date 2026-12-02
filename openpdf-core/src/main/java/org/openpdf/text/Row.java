@@ -139,7 +139,7 @@ public class Row implements Element, WithHorizontalAlignment {
     public boolean process(ElementListener listener) {
         try {
             return listener.add(this);
-        } catch (DocumentException de) {
+        } catch (DocumentException _) {
             return false;
         }
     }
@@ -334,15 +334,7 @@ public class Row implements Element, WithHorizontalAlignment {
      * @return the type-id of the element in the row
      */
     int getElementID(int column) {
-        if (cells[column] == null) {
-            return NULL;
-        } else if (cells[column] instanceof Cell) {
-            return CELL;
-        } else if (cells[column] instanceof Table) {
-            return TABLE;
-        }
-
-        return -1;
+        return getObjectID(cells[column]);
     }
 
     /**
@@ -352,14 +344,12 @@ public class Row implements Element, WithHorizontalAlignment {
      * @return the type-id of an object
      */
     int getObjectID(Object element) {
-        if (element == null) {
-            return NULL;
-        } else if (element instanceof Cell) {
-            return CELL;
-        } else if (element instanceof Table) {
-            return TABLE;
-        }
-        return -1;
+        return switch (element) {
+            case null -> NULL;
+            case Cell _ -> CELL;
+            case Table _ -> TABLE;
+            default -> -1;
+        };
     }
 
     /**

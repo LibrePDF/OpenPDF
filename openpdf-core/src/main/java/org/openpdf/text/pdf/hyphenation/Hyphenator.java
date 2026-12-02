@@ -104,7 +104,7 @@ public class Hyphenator {
             HyphenationTree hTree = new HyphenationTree();
             hTree.loadSimplePatterns(stream);
             return hTree;
-        } catch (Exception e) {
+        } catch (Exception _) {
             return null;
         }
     }
@@ -135,7 +135,7 @@ public class Hyphenator {
             HyphenationTree hTree = new HyphenationTree();
             hTree.loadSimplePatterns(stream);
             return hTree;
-        } catch (Exception e) {
+        } catch (Exception _) {
             return null;
         }
     }

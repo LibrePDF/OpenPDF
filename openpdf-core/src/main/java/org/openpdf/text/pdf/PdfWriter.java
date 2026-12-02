@@ -92,7 +92,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
-import java.util.stream.Collectors;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 /**
  * A <CODE>DocWriter</CODE> class for PDF.
@@ -110,6 +111,8 @@ public class PdfWriter extends DocWriter implements
         PdfXConformance,
         PdfRunDirection,
         PdfAnnotations {
+
+    private static final Logger LOGGER = Logger.getLogger(PdfWriter.class.getName());
 
     /**
      * The highest generation number possible.
@@ -588,7 +591,7 @@ public class PdfWriter extends DocWriter implements
     /**
      * A number referring to the previous Cross-Reference Table.
      */
-    protected int prevxref = 0;
+    protected long prevxref = 0;
     protected List newBookmarks;
     /**
      * Stores the version information for the header and the catalog.
@@ -756,6 +759,22 @@ public class PdfWriter extends DocWriter implements
     }
 
     /**
+     * Creates and configures a PdfDocument using the settings.
+     *
+     * @param document The <CODE>Document</CODE> that will be used
+     * @return a configured <CODE>PdfDocument</CODE>
+     */
+    
+    public static PdfDocument createPdfDocument(Document document) {
+        PdfDocument pdf = new PdfDocument();
+
+        pdf.setTextRenderingOptions(document.getTextRenderingOptions());
+        pdf.setGlyphLayoutManager(document.getGlyphLayoutManager());
+
+        return pdf;
+    }
+
+    /**
      * Use this method to get an instance of the <CODE>PdfWriter</CODE>.
      *
      * @param document The <CODE>Document</CODE> that has to be written
@@ -766,12 +785,13 @@ public class PdfWriter extends DocWriter implements
 
     public static PdfWriter getInstance(Document document, OutputStream os)
             throws DocumentException {
-        PdfDocument pdf = new PdfDocument();
-        pdf.setTextRenderingOptions(document.getTextRenderingOptions());
-        pdf.setGlyphLayoutManager(document.getGlyphLayoutManager());
+        PdfDocument pdf = createPdfDocument(document);
+
         document.addDocListener(pdf);
+
         PdfWriter writer = new PdfWriter(pdf, os);
         pdf.addWriter(writer);
+
         return writer;
     }
 
@@ -787,13 +807,14 @@ public class PdfWriter extends DocWriter implements
 
     public static PdfWriter getInstance(Document document, OutputStream os, DocListener listener)
             throws DocumentException {
-        PdfDocument pdf = new PdfDocument();
-        pdf.setTextRenderingOptions(document.getTextRenderingOptions());
-        pdf.setGlyphLayoutManager(document.getGlyphLayoutManager());
+        PdfDocument pdf = createPdfDocument(document);
+
         pdf.addDocListener(listener);
         document.addDocListener(pdf);
+
         PdfWriter writer = new PdfWriter(pdf, os);
         pdf.addWriter(writer);
+        
         return writer;
     }
 
@@ -1424,8 +1445,8 @@ public class PdfWriter extends DocWriter implements
             PdfObject[] obj = entry.getValue();
             if (prop instanceof PdfLayerMembership layer) {
                 addToBody(layer.getPdfObject(), layer.getRef());
-            } else if ((prop instanceof PdfDictionary) && !(prop instanceof PdfLayer)) {
-                addToBody((PdfDictionary) prop, (PdfIndirectReference) obj[1]);
+            } else if ((prop instanceof PdfDictionary pdfDictionary) && !(prop instanceof PdfLayer)) {
+                addToBody(pdfDictionary, (PdfIndirectReference) obj[1]);
             }
         }
         // [F13] add the OCG layers
@@ -1791,7 +1812,7 @@ public class PdfWriter extends DocWriter implements
             XmpWriter xmp = new XmpWriter(baos, pdf.getInfo(), pdfxConformance.getPDFXConformance());
             xmp.close();
         } catch (IOException ioe) {
-            ioe.printStackTrace();
+            LOGGER.log(Level.WARNING, "Could not create the XMP metadata", ioe);
         }
         return baos.toByteArray();
     }
@@ -2459,7 +2480,7 @@ public class PdfWriter extends DocWriter implements
 
         List<PdfOCG> docOrder = documentOCGorder.stream()
                 .filter(pdfOCG -> ((PdfLayer) pdfOCG).getParent() == null)
-                .collect(Collectors.toList());
+                .toList();
 
         PdfArray order = new PdfArray();
         for (PdfOCG o1 : docOrder) {
@@ -2742,7 +2763,7 @@ public class PdfWriter extends DocWriter implements
         }
         try {
             switch (type) {
-                case ExtendedColor.TYPE_RGB:
+                case ExtendedColor.TYPE_RGB -> {
                     if (patternColorspaceRGB == null) {
                         patternColorspaceRGB = new ColorDetails(getColorspaceName(), body.getPdfIndirectReference(),
                                 null);
@@ -2751,7 +2772,8 @@ public class PdfWriter extends DocWriter implements
                         addToBody(array, patternColorspaceRGB.getIndirectReference());
                     }
                     return patternColorspaceRGB;
-                case ExtendedColor.TYPE_CMYK:
+                }
+                case ExtendedColor.TYPE_CMYK -> {
                     if (patternColorspaceCMYK == null) {
                         patternColorspaceCMYK = new ColorDetails(getColorspaceName(), body.getPdfIndirectReference(),
                                 null);
@@ -2760,7 +2782,8 @@ public class PdfWriter extends DocWriter implements
                         addToBody(array, patternColorspaceCMYK.getIndirectReference());
                     }
                     return patternColorspaceCMYK;
-                case ExtendedColor.TYPE_GRAY:
+                }
+                case ExtendedColor.TYPE_GRAY -> {
                     if (patternColorspaceGRAY == null) {
                         patternColorspaceGRAY = new ColorDetails(getColorspaceName(), body.getPdfIndirectReference(),
                                 null);
@@ -2769,7 +2792,8 @@ public class PdfWriter extends DocWriter implements
                         addToBody(array, patternColorspaceGRAY.getIndirectReference());
                     }
                     return patternColorspaceGRAY;
-                case ExtendedColor.TYPE_SEPARATION: {
+                }
+                case ExtendedColor.TYPE_SEPARATION -> {
                     ColorDetails details = addSimple(((SpotColor) color).getPdfSpotColor());
                     ColorDetails patternDetails = documentSpotPatterns.get(details);
                     if (patternDetails == null) {
@@ -2781,8 +2805,9 @@ public class PdfWriter extends DocWriter implements
                     }
                     return patternDetails;
                 }
-                default:
+                default -> {
                     throw new RuntimeException(MessageLocalization.getComposedMessage("invalid.color.type"));
+                }
             }
         } catch (Exception e) {
             throw new RuntimeException(e.getMessage());
@@ -2849,9 +2874,9 @@ public class PdfWriter extends DocWriter implements
             // if it's a new image, add it to the document
             if (image.isImgTemplate()) {
                 name = new PdfName("img" + images.size());
-                if (image instanceof ImgWMF) {
+                if (image instanceof ImgWMF imgWMF) {
                     try {
-                        ImgWMF wmf = (ImgWMF) image;
+                        ImgWMF wmf = imgWMF;
                         wmf.readWMF(PdfTemplate.createTemplate(this, 0, 0));
                     } catch (Exception e) {
                         throw new DocumentException(e);
@@ -2872,8 +2897,8 @@ public class PdfWriter extends DocWriter implements
                     maskRef = getImageReference(mname);
                 }
                 PdfImage i = new PdfImage(image, "img" + images.size(), maskRef);
-                if (image instanceof ImgJBIG2) {
-                    byte[] globals = ((ImgJBIG2) image).getGlobalBytes();
+                if (image instanceof ImgJBIG2 imgJBIG2) {
+                    byte[] globals = imgJBIG2.getGlobalBytes();
                     if (globals != null) {
                         PdfDictionary decodeparms = new PdfDictionary();
                         decodeparms.put(PdfName.JBIG2GLOBALS, getReferenceJBIG2Globals(globals));
@@ -2979,7 +3004,7 @@ public class PdfWriter extends DocWriter implements
         PdfIndirectObject ref;
         try {
             ref = addToBody(stream);
-        } catch (IOException e) {
+        } catch (IOException _) {
             return null;
         }
         JBIG2Globals.put(stream, ref.getIndirectReference());
@@ -3263,7 +3288,7 @@ public class PdfWriter extends DocWriter implements
          */
 
         void writeCrossReferenceTable(OutputStream os, PdfIndirectReference root, PdfIndirectReference info,
-                PdfIndirectReference encryption, PdfObject fileID, int prevxref) throws IOException {
+                PdfIndirectReference encryption, PdfObject fileID, long prevxref) throws IOException {
             int refNumber = 0;
             // Old-style xref tables limit object offsets to 10 digits
             boolean useNewXrefFormat = writer.isFullCompression() || position > 9_999_999_999L;
@@ -3484,7 +3509,7 @@ public class PdfWriter extends DocWriter implements
          */
 
         PdfTrailer(int size, PdfIndirectReference root, PdfIndirectReference info, PdfIndirectReference encryption,
-                PdfObject fileID, int prevxref) {
+                PdfObject fileID, long prevxref) {
             put(PdfName.SIZE, new PdfNumber(size));
             put(PdfName.ROOT, root);
             if (info != null) {

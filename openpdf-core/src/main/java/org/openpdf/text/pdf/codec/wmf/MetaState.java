@@ -141,13 +141,13 @@ public class MetaState {
     }
 
     public void selectMetaObject(int index, PdfContentByte cb) {
-        MetaObject obj = (MetaObject) MetaObjects.get(index);
+        MetaObject obj = isMetaObjectIndex(index) ? (MetaObject) MetaObjects.get(index) : null;
         if (obj == null) {
             return;
         }
         int style;
         switch (obj.getType()) {
-            case MetaObject.META_BRUSH:
+            case MetaObject.META_BRUSH -> {
                 currentBrush = (MetaBrush) obj;
                 style = currentBrush.getStyle();
                 if (style == MetaBrush.BS_SOLID) {
@@ -157,8 +157,8 @@ public class MetaState {
                     Color color = currentBackgroundColor;
                     cb.setColorFill(color);
                 }
-                break;
-            case MetaObject.META_PEN: {
+            }
+            case MetaObject.META_PEN -> {
                 currentPen = (MetaPen) obj;
                 style = currentPen.getStyle();
                 if (style != MetaPen.PS_NULL) {
@@ -166,34 +166,32 @@ public class MetaState {
                     cb.setColorStroke(color);
                     cb.setLineWidth(Math.abs(currentPen.getPenWidth() * scalingX / extentWx));
                     switch (style) {
-                        case MetaPen.PS_DASH:
-                            cb.setLineDash(18, 6, 0);
-                            break;
-                        case MetaPen.PS_DASHDOT:
-                            cb.setLiteral("[9 6 3 6]0 d\n");
-                            break;
-                        case MetaPen.PS_DASHDOTDOT:
-                            cb.setLiteral("[9 3 3 3 3 3]0 d\n");
-                            break;
-                        case MetaPen.PS_DOT:
-                            cb.setLineDash(3, 0);
-                            break;
-                        default:
-                            cb.setLineDash(0);
-                            break;
+                        case MetaPen.PS_DASH -> cb.setLineDash(18, 6, 0);
+                        case MetaPen.PS_DASHDOT -> cb.setLiteral("[9 6 3 6]0 d\n");
+                        case MetaPen.PS_DASHDOTDOT -> cb.setLiteral("[9 3 3 3 3 3]0 d\n");
+                        case MetaPen.PS_DOT -> cb.setLineDash(3, 0);
+                        default -> cb.setLineDash(0);
                     }
                 }
-                break;
             }
-            case MetaObject.META_FONT: {
+            case MetaObject.META_FONT -> {
                 currentFont = (MetaFont) obj;
-                break;
             }
         }
     }
 
     public void deleteMetaObject(int index) {
-        MetaObjects.set(index, null);
+        if (isMetaObjectIndex(index)) {
+            MetaObjects.set(index, null);
+        }
+    }
+
+    /**
+     * Checks an object index that was read from the image. Like an index of a deleted object, an index outside the
+     * object table selects or deletes nothing.
+     */
+    private boolean isMetaObjectIndex(int index) {
+        return index >= 0 && index < MetaObjects.size();
     }
 
     public void saveState(PdfContentByte cb) {

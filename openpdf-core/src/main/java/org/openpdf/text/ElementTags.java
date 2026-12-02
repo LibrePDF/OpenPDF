@@ -709,27 +709,17 @@ public class ElementTags {
      * @return the translated value
      */
     public static String getAlignment(int alignment) {
-        switch (alignment) {
-            case Element.ALIGN_LEFT:
-                return ALIGN_LEFT;
-            case Element.ALIGN_CENTER:
-                return ALIGN_CENTER;
-            case Element.ALIGN_RIGHT:
-                return ALIGN_RIGHT;
-            case Element.ALIGN_JUSTIFIED:
-            case Element.ALIGN_JUSTIFIED_ALL:
-                return ALIGN_JUSTIFIED;
-            case Element.ALIGN_TOP:
-                return ALIGN_TOP;
-            case Element.ALIGN_MIDDLE:
-                return ALIGN_MIDDLE;
-            case Element.ALIGN_BOTTOM:
-                return ALIGN_BOTTOM;
-            case Element.ALIGN_BASELINE:
-                return ALIGN_BASELINE;
-            default:
-                return DEFAULT;
-        }
+        return switch (alignment) {
+            case Element.ALIGN_LEFT -> ALIGN_LEFT;
+            case Element.ALIGN_CENTER -> ALIGN_CENTER;
+            case Element.ALIGN_RIGHT -> ALIGN_RIGHT;
+            case Element.ALIGN_JUSTIFIED, Element.ALIGN_JUSTIFIED_ALL -> ALIGN_JUSTIFIED;
+            case Element.ALIGN_TOP -> ALIGN_TOP;
+            case Element.ALIGN_MIDDLE -> ALIGN_MIDDLE;
+            case Element.ALIGN_BOTTOM -> ALIGN_BOTTOM;
+            case Element.ALIGN_BASELINE -> ALIGN_BASELINE;
+            default -> DEFAULT;
+        };
     }
 
     /**

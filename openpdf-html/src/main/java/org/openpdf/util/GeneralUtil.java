@@ -165,7 +165,7 @@ public class GeneralUtil {
 
         try {
             return Integer.parseInt(buffer.toString());
-        } catch (NumberFormatException ignored) {
+        } catch (NumberFormatException _) {
             // The only way we get here now is if s > Integer.MAX_VALUE
             return Integer.MAX_VALUE;
         }
@@ -190,26 +190,14 @@ public class GeneralUtil {
         for (int i = 0; i < n; i++) {
             char c = s.charAt(i);
             switch (c) {
-                case '<':
-                    sb.append("&lt;");
-                    break;
-                case '>':
-                    sb.append("&gt;");
-                    break;
-                case '&':
-                    sb.append("&amp;");
-                    break;
-                case '"':
-                    sb.append("&quot;");
-                    break;
+                case '<' -> sb.append("&lt;");
+                case '>' -> sb.append("&gt;");
+                case '&' -> sb.append("&amp;");
+                case '"' -> sb.append("&quot;");
                 // be careful with this one (non-breaking white space)
-                case ' ':
-                    sb.append("&nbsp;");
-                    break;
+                case ' ' -> sb.append("&nbsp;");
 
-                default:
-                    sb.append(c);
-                    break;
+                default -> sb.append(c);
             }
         }
         return sb.toString();

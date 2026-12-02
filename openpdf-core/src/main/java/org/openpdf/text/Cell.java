@@ -209,8 +209,8 @@ public class Cell extends TableRectangle implements TextElementArray, WithHorizo
      */
     public Cell(Element element) throws BadElementException {
         this();
-        if (element instanceof Phrase) {
-            setLeading(((Phrase) element).getLeading());
+        if (element instanceof Phrase phrase) {
+            setLeading(phrase.getLeading());
         }
         addElement(element);
     }
@@ -239,7 +239,7 @@ public class Cell extends TableRectangle implements TextElementArray, WithHorizo
     public boolean process(ElementListener listener) {
         try {
             return listener.add(this);
-        } catch (DocumentException de) {
+        } catch (DocumentException _) {
             return false;
         }
     }
@@ -566,23 +566,27 @@ public class Cell extends TableRectangle implements TextElementArray, WithHorizo
      */
     public boolean isEmpty() {
         switch (size()) {
-            case 0:
+            case 0 -> {
                 return true;
-            case 1:
+            }
+            case 1 -> {
                 Element element = arrayList.get(0);
                 switch (element.type()) {
-                    case Element.CHUNK:
+                    case Element.CHUNK -> {
                         return ((Chunk) element).isEmpty();
-                    case Element.ANCHOR:
-                    case Element.PHRASE:
-                    case Element.PARAGRAPH:
+                    }
+                    case Element.ANCHOR, Element.PHRASE, Element.PARAGRAPH -> {
                         return ((Phrase) element).isEmpty();
-                    case Element.LIST:
+                    }
+                    case Element.LIST -> {
                         return ((List) element).isEmpty();
+                    }
                 }
                 return false;
-            default:
+            }
+            default -> {
                 return false;
+            }
         }
     }
 
@@ -629,12 +633,11 @@ public class Cell extends TableRectangle implements TextElementArray, WithHorizo
             return;
         }
         switch (element.type()) {
-            case Element.LISTITEM:
-            case Element.ROW:
-            case Element.CELL:
+            case Element.LISTITEM, Element.ROW, Element.CELL -> {
                 throw new BadElementException(
                         MessageLocalization.getComposedMessage("you.can.t.add.listitems.rows.or.cells.to.a.cell"));
-            case Element.LIST:
+            }
+            case Element.LIST -> {
                 List list = (List) element;
                 if (Float.isNaN(leading)) {
                     setLeading(list.getTotalLeading());
@@ -644,9 +647,8 @@ public class Cell extends TableRectangle implements TextElementArray, WithHorizo
                 }
                 arrayList.add(element);
                 return;
-            case Element.ANCHOR:
-            case Element.PARAGRAPH:
-            case Element.PHRASE:
+            }
+            case Element.ANCHOR, Element.PARAGRAPH, Element.PHRASE -> {
                 Phrase p = (Phrase) element;
                 if (Float.isNaN(leading)) {
                     setLeading(p.getLeading());
@@ -656,28 +658,31 @@ public class Cell extends TableRectangle implements TextElementArray, WithHorizo
                 }
                 arrayList.add(element);
                 return;
-            case Element.CHUNK:
+            }
+            case Element.CHUNK -> {
                 if (((Chunk) element).isEmpty()) {
                     return;
                 }
                 arrayList.add(element);
                 return;
-            case Element.TABLE:
+            }
+            case Element.TABLE -> {
                 Table table = new Table(3);
                 float[] widths = new float[3];
                 widths[1] = ((Table) element).getWidth();
                 switch (((Table) element).getAlignment()) {
-                    case Element.ALIGN_LEFT:
+                    case Element.ALIGN_LEFT -> {
                         widths[0] = 0f;
                         widths[2] = 100f - widths[1];
-                        break;
-                    case Element.ALIGN_CENTER:
+                    }
+                    case Element.ALIGN_CENTER -> {
                         widths[0] = (100f - widths[1]) / 2f;
                         widths[2] = widths[0];
-                        break;
-                    case Element.ALIGN_RIGHT:
+                    }
+                    case Element.ALIGN_RIGHT -> {
                         widths[0] = 100f - widths[1];
                         widths[2] = 0f;
+                    }
                 }
                 table.setWidths(widths);
                 Cell tmp;
@@ -703,8 +708,8 @@ public class Cell extends TableRectangle implements TextElementArray, WithHorizo
                 clear();
                 arrayList.add(table);
                 return;
-            default:
-                arrayList.add(element);
+            }
+            default -> arrayList.add(element);
         }
     }
 
@@ -720,7 +725,7 @@ public class Cell extends TableRectangle implements TextElementArray, WithHorizo
         try {
             this.addElement(o);
             return true;
-        } catch (ClassCastException cce) {
+        } catch (ClassCastException _) {
             throw new ClassCastException(MessageLocalization.getComposedMessage(
                     "you.can.only.add.objects.that.implement.the.element.interface"));
         } catch (BadElementException bee) {

@@ -80,7 +80,7 @@ public final class DOMInspector extends JPanel {
         this.styleReference = sr;
         this.initForCurrentDocument();
 
-        close.addActionListener(evt -> getFrame(this).setVisible(false));
+        close.addActionListener(_ -> getFrame(this).setVisible(false));
     }
 
     @Override

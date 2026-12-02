@@ -241,24 +241,17 @@ public class PdfAction extends PdfDictionary {
     public PdfAction(int named) {
         put(PdfName.S, PdfName.NAMED);
         switch (named) {
-            case FIRSTPAGE:
-                put(PdfName.N, PdfName.FIRSTPAGE);
-                break;
-            case LASTPAGE:
-                put(PdfName.N, PdfName.LASTPAGE);
-                break;
-            case NEXTPAGE:
-                put(PdfName.N, PdfName.NEXTPAGE);
-                break;
-            case PREVPAGE:
-                put(PdfName.N, PdfName.PREVPAGE);
-                break;
-            case PRINTDIALOG:
+            case FIRSTPAGE -> put(PdfName.N, PdfName.FIRSTPAGE);
+            case LASTPAGE -> put(PdfName.N, PdfName.LASTPAGE);
+            case NEXTPAGE -> put(PdfName.N, PdfName.NEXTPAGE);
+            case PREVPAGE -> put(PdfName.N, PdfName.PREVPAGE);
+            case PRINTDIALOG -> {
                 put(PdfName.S, PdfName.JAVASCRIPT);
                 put(PdfName.JS, new PdfString("this.print(true);\r"));
-                break;
-            default:
+            }
+            default -> {
                 throw new RuntimeException(MessageLocalization.getComposedMessage("invalid.named.action"));
+            }
         }
     }
 
@@ -338,6 +331,9 @@ public class PdfAction extends PdfDictionary {
      * @return the JavaScript action
      */
     public static PdfAction javaScript(String code, PdfWriter writer, boolean unicode) {
+        if (code == null) {
+            throw new IllegalArgumentException("The JavaScript code must not be null.");
+        }
         PdfAction js = new PdfAction();
         js.put(PdfName.S, PdfName.JAVASCRIPT);
         if (unicode && code.length() < 50) {
@@ -351,7 +347,7 @@ public class PdfAction extends PdfDictionary {
                 PdfStream stream = new PdfStream(b);
                 stream.flateCompress(writer.getCompressionLevel());
                 js.put(PdfName.JS, writer.addToBody(stream).getIndirectReference());
-            } catch (Exception e) {
+            } catch (Exception _) {
                 js.put(PdfName.JS, new PdfString(code));
             }
         }
@@ -414,8 +410,8 @@ public class PdfAction extends PdfDictionary {
         for (Object obj : names) {
             if (obj instanceof String) {
                 array.add(new PdfString((String) obj));
-            } else if (obj instanceof PdfAnnotation) {
-                array.add(((PdfAnnotation) obj).getIndirectReference());
+            } else if (obj instanceof PdfAnnotation pdfAnnotation) {
+                array.add(pdfAnnotation.getIndirectReference());
             } else {
                 throw new RuntimeException(
                         MessageLocalization.getComposedMessage("the.array.must.contain.string.or.pdfannotation"));
@@ -621,28 +617,25 @@ public class PdfAction extends PdfDictionary {
             if (o == null) {
                 continue;
             }
-            if (o instanceof PdfIndirectReference) {
-                a.add((PdfIndirectReference) o);
-            } else if (o instanceof PdfLayer) {
-                a.add(((PdfLayer) o).getRef());
-            } else if (o instanceof PdfName) {
-                a.add((PdfName) o);
-            } else if (o instanceof String) {
-                PdfName name = null;
-                String s = (String) o;
-                if (s.equalsIgnoreCase("on")) {
-                    name = PdfName.ON;
-                } else if (s.equalsIgnoreCase("off")) {
-                    name = PdfName.OFF;
-                } else if (s.equalsIgnoreCase("toggle")) {
-                    name = PdfName.TOGGLE;
-                } else {
-                    throw new IllegalArgumentException(MessageLocalization.getComposedMessage(
-                            "a.string.1.was.passed.in.state.only.on.off.and.toggle.are.allowed", s));
+            switch (o) {
+                case PdfIndirectReference pdfIndirectReference -> a.add(pdfIndirectReference);
+                case PdfLayer pdfLayer -> a.add(pdfLayer.getRef());
+                case PdfName pdfName -> a.add(pdfName);
+                case String s -> {
+                    PdfName name;
+                    if (s.equalsIgnoreCase("on")) {
+                        name = PdfName.ON;
+                    } else if (s.equalsIgnoreCase("off")) {
+                        name = PdfName.OFF;
+                    } else if (s.equalsIgnoreCase("toggle")) {
+                        name = PdfName.TOGGLE;
+                    } else {
+                        throw new IllegalArgumentException(MessageLocalization.getComposedMessage(
+                                "a.string.1.was.passed.in.state.only.on.off.and.toggle.are.allowed", s));
+                    }
+                    a.add(name);
                 }
-                a.add(name);
-            } else {
-                throw new IllegalArgumentException(
+                default -> throw new IllegalArgumentException(
                         MessageLocalization.getComposedMessage("invalid.type.was.passed.in.state.1",
                                 o.getClass().getName()));
             }

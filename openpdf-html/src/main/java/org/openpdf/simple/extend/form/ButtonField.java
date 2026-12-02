@@ -45,7 +45,7 @@ class ButtonField extends AbstractButtonField {
 
         button.setText(value);
 
-        button.addActionListener(e -> JOptionPane.showMessageDialog(
+        button.addActionListener(_ -> JOptionPane.showMessageDialog(
                 null,
                 "<input type=\"button\" .../> doesn't make much " +
                 "sense without <script>! (Volunteers wanted)",

@@ -76,7 +76,7 @@ public abstract class BasicPanel extends RootPanel implements FormSubmissionList
     protected BasicPanel(UserAgentCallback uac) {
         super(new SharedContext(uac));
         mouseTracker = new MouseTracker(this);
-        formSubmissionListener = query -> {
+        formSubmissionListener = _ -> {
 
             JOptionPane.showMessageDialog(
                     null,
@@ -469,7 +469,7 @@ public abstract class BasicPanel extends RootPanel implements FormSubmissionList
     }
 
     private boolean isAnchorInCurrentDocument(String str) {
-        return str.charAt(0) == '#';
+        return str != null && str.charAt(0) == '#';
     }
 
     private String getAnchorId(String url) {

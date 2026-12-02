@@ -56,6 +56,7 @@ import java.io.FileNotFoundException;
 import java.io.InputStream;
 import java.util.HashMap;
 import java.util.Map;
+import javax.xml.XMLConstants;
 import javax.xml.parsers.SAXParser;
 import javax.xml.parsers.SAXParserFactory;
 import org.xml.sax.Attributes;
@@ -78,7 +79,7 @@ public class TagMap extends HashMap<String, XmlPeer> {
     public TagMap(String tagfile) {
         try {
             init(TagMap.class.getClassLoader().getResourceAsStream(tagfile));
-        } catch (Exception e) {
+        } catch (Exception _) {
             try {
                 init(new FileInputStream(tagfile));
             } catch (FileNotFoundException fnfe) {
@@ -101,6 +102,8 @@ public class TagMap extends HashMap<String, XmlPeer> {
             SAXParserFactory factory = SAXParserFactory.newInstance();
             factory.setFeature("http://xml.org/sax/features/external-general-entities", false);
             factory.setFeature("http://xml.org/sax/features/external-parameter-entities", false);
+            factory.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false);
+            factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
             SAXParser parser = factory.newSAXParser();
             parser.parse(new InputSource(in), new AttributeHandler((Map<String, XmlPeer>) this));
         } catch (Exception e) {

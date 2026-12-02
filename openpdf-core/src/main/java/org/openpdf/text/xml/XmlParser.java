@@ -55,6 +55,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.Reader;
 import java.util.Map;
+import javax.xml.XMLConstants;
 import javax.xml.parsers.ParserConfigurationException;
 import javax.xml.parsers.SAXParser;
 import javax.xml.parsers.SAXParserFactory;
@@ -81,9 +82,25 @@ public class XmlParser {
             SAXParserFactory factory = SAXParserFactory.newInstance();
             factory.setFeature("http://xml.org/sax/features/external-general-entities", false);
             factory.setFeature("http://xml.org/sax/features/external-parameter-entities", false);
+            // limits the number and the size of the entities that a document type declaration can define
+            factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
+            disableExternalDtd(factory);
             parser = factory.newSAXParser();
         } catch (ParserConfigurationException | SAXException pce) {
             throw new ExceptionConverter(pce);
+        }
+    }
+
+    /**
+     * Stops the parser from loading the DTD that a document type declaration names. The declaration itself stays
+     * allowed, because XHTML documents start with one. The feature belongs to the parser of the JDK and to Xerces;
+     * another parser that does not know it is left as it is.
+     */
+    private static void disableExternalDtd(SAXParserFactory factory) {
+        try {
+            factory.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false);
+        } catch (ParserConfigurationException | SAXException e) {
+            // not a parser that has this feature
         }
     }
 
