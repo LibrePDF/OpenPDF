@@ -54,6 +54,7 @@ import org.openpdf.text.pdf.BaseFont;
 import org.openpdf.text.pdf.ExtendedColor;
 import org.openpdf.text.pdf.PatternColor;
 import org.openpdf.text.pdf.PdfArray;
+import org.openpdf.text.pdf.PdfDate;
 import org.openpdf.text.pdf.PdfDictionary;
 import org.openpdf.text.pdf.PdfGState;
 import org.openpdf.text.pdf.PdfImage;
@@ -229,24 +230,24 @@ public class PdfXConformanceImp implements PdfXConformance {
 
     /**
      * Tells if the conformance level of the writer allows transparency: soft masks, constant alpha and blend modes.
-     * PDF/A-2 and PDF/A-3 allow it, PDF/A-1, PDF/X-1a and PDF/X-3 do not.
+     * PDF/A-2, PDF/A-3 and PDF/X-4 allow it, PDF/A-1, PDF/X-1a and PDF/X-3 do not.
      *
      * @param writer the writer
      * @return {@code true} if transparency is allowed
      */
     private static boolean allowsTransparency(PdfWriter writer) {
-        return writer.isPdfA2() || writer.isPdfA3();
+        return writer.isPdfA2() || writer.isPdfA3() || writer.isPdfX4();
     }
 
     /**
-     * Tells if the conformance level of the writer allows optional content (layers). PDF/A-2 and PDF/A-3 allow it,
-     * PDF/A-1, PDF/X-1a and PDF/X-3 do not.
+     * Tells if the conformance level of the writer allows optional content (layers). PDF/A-2, PDF/A-3 and PDF/X-4
+     * allow it, PDF/A-1, PDF/X-1a and PDF/X-3 do not.
      *
      * @param writer the writer
      * @return {@code true} if optional content is allowed
      */
     private static boolean allowsOptionalContent(PdfWriter writer) {
-        return writer.isPdfA2() || writer.isPdfA3();
+        return writer.isPdfA2() || writer.isPdfA3() || writer.isPdfX4();
     }
 
     /**
@@ -286,6 +287,15 @@ public class PdfXConformanceImp implements PdfXConformance {
      *
      * @return true of the PDF has to be in conformance with PDF/X-3:2002
      */
+    /**
+     * Checks if the PDF has to be in conformance with PDF/X-4.
+     *
+     * @return true if the PDF has to be in conformance with PDF/X-4
+     */
+    public boolean isPdfX4() {
+        return pdfxConformance == PdfWriter.PDFX4;
+    }
+
     public boolean isPdfX32002() {
         return pdfxConformance == PdfWriter.PDFX32002;
     }
@@ -347,6 +357,8 @@ public class PdfXConformanceImp implements PdfXConformance {
                     info.put(new PdfName("GTS_PDFXConformance"), new PdfString("PDF/X-1a:2001"));
                 } else if (isPdfX32002()) {
                     info.put(PdfName.GTS_PDFXVERSION, new PdfString("PDF/X-3:2002"));
+                } else if (isPdfX4()) {
+                    info.put(PdfName.GTS_PDFXVERSION, new PdfString("PDF/X-4"));
                 }
             }
             if (info.get(PdfName.TITLE) == null) {
@@ -358,10 +370,19 @@ public class PdfXConformanceImp implements PdfXConformance {
             if (info.get(PdfName.TRAPPED) == null) {
                 info.put(PdfName.TRAPPED, new PdfName("False"));
             }
+            // PDF/X requires the modification date as well as the creation date
+            if (info.get(PdfName.MODDATE) == null) {
+                PdfObject creationDate = info.get(PdfName.CREATIONDATE);
+                info.put(PdfName.MODDATE, creationDate != null ? creationDate : new PdfDate());
+            }
         }
     }
 
     public void completeExtraCatalog(PdfDictionary extraCatalog) {
+        if (isPdfX4()) {
+            checkPdfX4OutputIntent(extraCatalog);
+            return;
+        }
         if (isPdfX() && !isPdfA()) {
             if (extraCatalog.get(PdfName.OUTPUTINTENTS) == null) {
                 PdfDictionary out = new PdfDictionary(PdfName.OUTPUTINTENT);
@@ -373,5 +394,27 @@ public class PdfXConformanceImp implements PdfXConformance {
                 extraCatalog.put(PdfName.OUTPUTINTENTS, new PdfArray(out));
             }
         }
+    }
+
+    /**
+     * Checks that a PDF/X-4 document has a PDF/X output intent with an embedded ICC profile (ISO 15930-7, 6.2.4). Unlike
+     * PDF/X-1a and PDF/X-3, PDF/X-4 does not allow an output intent that only names a registered characterization.
+     *
+     * @param extraCatalog the extra keys of the catalog, with the output intents
+     * @throws PdfXConformanceException if the output intent or its ICC profile is missing
+     */
+    private static void checkPdfX4OutputIntent(PdfDictionary extraCatalog) {
+        PdfArray outputIntents = extraCatalog.getAsArray(PdfName.OUTPUTINTENTS);
+        if (outputIntents != null) {
+            for (int i = 0; i < outputIntents.size(); i++) {
+                PdfDictionary outputIntent = outputIntents.getAsDict(i);
+                if (outputIntent != null && PdfName.GTS_PDFX.equals(outputIntent.getAsName(PdfName.S))
+                        && outputIntent.get(PdfName.DESTOUTPUTPROFILE) != null) {
+                    return;
+                }
+            }
+        }
+        throw new PdfXConformanceException("PDF/X-4 requires an output intent with an ICC profile. "
+                + "Use PdfWriter.setOutputIntents(String, String, String, String, ICC_Profile).");
     }
 }

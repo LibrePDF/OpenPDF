@@ -76,6 +76,10 @@ public class PdfSchema extends XmpSchema {
      * The Producer.
      */
     public static final String PRODUCER = "pdf:Producer";
+    /**
+     * Tells if the document has been trapped: True, False or Unknown.
+     */
+    public static final String TRAPPED = "pdf:Trapped";
     private static final long serialVersionUID = -1541148669123992185L;
 
 
