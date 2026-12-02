@@ -3446,7 +3446,7 @@ public class PdfContentByte {
                 struc.put(PdfName.K, ar);
             } else if (obj.isArray()) {
                 ar = (PdfArray) obj;
-                if (!(ar.getPdfObject(0)).isNumber()) {
+                if (ar.getPdfObject(0) instanceof PdfStructureElement) {
                     throw new IllegalArgumentException(
                             MessageLocalization.getComposedMessage("the.structure.has.kids"));
                 }
