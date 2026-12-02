@@ -17,6 +17,8 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.openpdf.text.Document;
 import org.openpdf.text.DocumentException;
 import org.openpdf.text.Font;
@@ -109,6 +111,21 @@ class UnicodeCidFontEmbeddingTest {
         for (boolean subset : new boolean[]{false, true}) {
             byte[] pdf = fillForm(form, HEI_IVS_TTF, Map.of("f1", value), false, subset);
             assertUnicodeCidFieldText(pdf, "f1", value, hei);
+        }
+    }
+
+    @Test
+    void astralGlyphAndBmpCodePointWithTheSameNumberRemainDistinct() throws Exception {
+        TrueTypeTableReader hei = TrueTypeTableReader.fromFile(HEI_IVS_TTF);
+        String astral = Character.toString(0x21124);
+        assertThat(hei.glyphOf(0x21124)).isEqualTo((int) 'ñ');
+        byte[] form = createFormPdf("f1");
+
+        for (String value : List.of("ñ" + astral + "ñ", astral + "ñ" + astral)) {
+            for (boolean subset : new boolean[]{false, true}) {
+                byte[] pdf = fillForm(form, HEI_IVS_TTF, Map.of("f1", value), false, subset);
+                assertUnicodeCidFieldText(pdf, "f1", value, hei);
+            }
         }
     }
 
@@ -342,18 +359,16 @@ class UnicodeCidFontEmbeddingTest {
     }
 
     /**
-     * Issue #1647 scenario 7 with an astral character: the GlyphVector of a character outside
-     * the BMP keeps the glyph index as CID, because the code point does not fit. The identity
-     * entry of the CIDToGIDMap must render it, and the ToUnicode map must map the CID back to
-     * the astral character, also when a BMP character was already shown with a Unicode CID.
+     * The glyph vector of an astral character must select the original outline and extract back
+     * to its code point, including when its glyph index equals a previously shown BMP character.
      */
-    @Test
-    void showTextStringAndGlyphVectorWithAstralCharacterBothExtractBack() throws Exception {
+    @ParameterizedTest
+    @CsvSource({"𠕆,㛇", "𡄤,ñ"})
+    void showTextStringAndGlyphVectorWithAstralCharacterBothExtractBack(String astralText, String plain)
+            throws Exception {
         TrueTypeTableReader hei = TrueTypeTableReader.fromFile(HEI_IVS_TTF);
-        int astral = 0x20546;
-        int glyph = hei.glyphOf(astral);
+        int glyph = hei.glyphOf(astralText.codePointAt(0));
         assertThat(glyph).as("the font maps the astral code point").isPositive();
-        String astralText = new String(Character.toChars(astral));
         GlyphVector glyphs = glyphVectorOf(HEI_IVS_TTF, astralText);
         // AWT lays out one glyph per char of the surrogate pair: the mapped glyph and the
         // non-glyph marker 0xFFFF, which the show path skips
@@ -361,7 +376,6 @@ class UnicodeCidFontEmbeddingTest {
         assertThat(glyphs.getGlyphCode(0)).as("AWT maps the astral character to the font's glyph")
                 .isEqualTo(glyph);
         assertThat(glyphs.getGlyphCode(1)).isEqualTo(0xFFFF);
-        String plain = new String(Character.toChars(0x36C7));
 
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         Document document = new Document();
@@ -386,7 +400,7 @@ class UnicodeCidFontEmbeddingTest {
             assertThat(shown).hasSize(2);
             assertShownItems(type0, shown.get(0), plainItems(plain, hei), hei);
             assertThat(type0.decode(shown.get(0))).as("the showText(String) part").isEqualTo(plain);
-            List<ShownItem> astralItems = List.of(new ShownItem(glyph, glyph, astralText,
+            List<ShownItem> astralItems = List.of(new ShownItem(-1, glyph, astralText,
                     hei.advanceWidthPerMille(glyph)));
             assertShownItems(type0, shown.get(1), astralItems, hei);
             assertThat(type0.decode(shown.get(1))).as("the showText(GlyphVector) part")

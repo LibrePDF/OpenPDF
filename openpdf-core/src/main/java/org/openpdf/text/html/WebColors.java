@@ -294,6 +294,9 @@ public class WebColors extends HashMap<String, int[]> {
         StringTokenizer tok = new StringTokenizer(rgb, "()/, \t\r\n\f");
 
         for (int k = 0; k < 3; k++) {
+            if (!tok.hasMoreTokens()) {
+                throw new IllegalArgumentException("Not a valid rgb color:" + colorName);
+            }
             String v = tok.nextToken();
             if (v.endsWith("%")) {
                 c[k] = getFromPercent(v, 255);
