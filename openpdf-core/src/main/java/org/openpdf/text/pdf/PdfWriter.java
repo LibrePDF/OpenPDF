@@ -73,6 +73,8 @@ import org.openpdf.text.pdf.interfaces.PdfViewerPreferences;
 import org.openpdf.text.pdf.interfaces.PdfXConformance;
 import org.openpdf.text.pdf.internal.PdfVersionImp;
 import org.openpdf.text.pdf.internal.PdfXConformanceImp;
+import org.openpdf.text.xml.xmp.PdfAExtensionSchema;
+import org.openpdf.text.xml.xmp.XmpSchema;
 import org.openpdf.text.xml.xmp.XmpWriter;
 import java.awt.Color;
 import java.awt.color.ICC_Profile;
@@ -89,6 +91,7 @@ import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
@@ -573,6 +576,16 @@ public class PdfWriter extends DocWriter implements
      * The files associated with the whole document, written as the {@code /AF} array of the catalog.
      */
     private PdfArray documentAssociatedFiles;
+
+    /**
+     * Additional XMP schemas that {@link #createXmpMetadata()} writes.
+     */
+    private final List<XmpSchema> additionalXmpSchemas = new ArrayList<>();
+
+    /**
+     * The PDF/A extension schemas that describe {@link #additionalXmpSchemas}.
+     */
+    private final PdfAExtensionSchema pdfAExtensionSchema = new PdfAExtensionSchema();
     /**
      * The root of the page tree.
      */
@@ -1847,12 +1860,42 @@ public class PdfWriter extends DocWriter implements
     }
 
     /**
+     * Adds an XMP schema with properties of a standard namespace, for example Dublin Core, to the metadata that
+     * {@link #createXmpMetadata()} creates. Add the schemas before calling {@link #createXmpMetadata()}.
+     *
+     * @param schema the schema with its properties
+     */
+    public void addXmpSchema(XmpSchema schema) {
+        additionalXmpSchemas.add(Objects.requireNonNull(schema, "schema"));
+    }
+
+    /**
+     * Adds an XMP schema with properties of a custom namespace to the metadata that {@link #createXmpMetadata()}
+     * creates, together with the PDF/A extension schema that describes the namespace. PDF/A requires this description
+     * for every namespace that is not predefined. An example is the {@link org.openpdf.text.xml.xmp.FacturXSchema} of
+     * a ZUGFeRD or Factur-X invoice in a PDF/A-3 document. Add the schemas before calling {@link #createXmpMetadata()}.
+     *
+     * @param schema      the schema with its properties
+     * @param description the description of the namespace and its properties
+     */
+    public void addXmpSchema(XmpSchema schema, PdfAExtensionSchema.Schema description) {
+        addXmpSchema(schema);
+        pdfAExtensionSchema.addSchema(Objects.requireNonNull(description, "description"));
+    }
+
+    /**
      * @return an XmpMetadata byte array
      */
     private byte[] createXmpMetadataBytes() {
         ByteArrayOutputStream baos = new ByteArrayOutputStream();
         try {
             XmpWriter xmp = new XmpWriter(baos, pdf.getInfo(), pdfxConformance.getPDFXConformance());
+            for (XmpSchema schema : additionalXmpSchemas) {
+                xmp.addRdfDescription(schema);
+            }
+            if (!pdfAExtensionSchema.isEmpty()) {
+                xmp.addRdfDescription(pdfAExtensionSchema);
+            }
             xmp.close();
         } catch (IOException ioe) {
             LOGGER.log(Level.WARNING, "Could not create the XMP metadata", ioe);
