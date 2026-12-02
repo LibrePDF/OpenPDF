@@ -150,6 +150,11 @@ public class PdfContentByte {
      */
     public static final int TEXT_RENDER_MODE_CLIP = 7;
     static final float MIN_FONT_SIZE = 0.0001f;
+    /**
+     * The difference, in user space units, between the X position of a glyph in a glyph vector and the position from
+     * the advance of the previous glyph, above which {@link #showText(GlyphVector, int, int)} adjusts the position.
+     */
+    private static final double GLYPH_POSITION_TOLERANCE = 0.1;
     private static final float[] unitRect = {0, 0, 0, 1, 1, 0, 1, 1};
     private static final Map<PdfName, String> abrev = new HashMap<>();
     // membervariables
@@ -1721,9 +1726,62 @@ public class PdfContentByte {
             throw new NullPointerException(
                     MessageLocalization.getComposedMessage("font.and.size.must.be.set.before.writing.any.text"));
         }
-        byte[] b = state.fontDetails.convertToBytes(glyphVector, beginIndex, endIndex);
-        escapeAndAppendString(b, content);
-        content.append("Tj").append_i(separator);
+        List<GlyphPositionAdjustment> adjustments = findGlyphPositionAdjustments(glyphVector, beginIndex, endIndex);
+        if (adjustments.isEmpty()) {
+            byte[] b = state.fontDetails.convertToBytes(glyphVector, beginIndex, endIndex);
+            escapeAndAppendString(b, content);
+            content.append("Tj").append_i(separator);
+            return;
+        }
+        content.append("[");
+        int segmentStart = beginIndex;
+        for (GlyphPositionAdjustment adjustment : adjustments) {
+            byte[] segment = state.fontDetails.convertToBytes(glyphVector, segmentStart, adjustment.glyphIndex());
+            escapeAndAppendString(segment, content);
+            content.append(adjustment.displacement());
+            segmentStart = adjustment.glyphIndex();
+        }
+        byte[] remaining = state.fontDetails.convertToBytes(glyphVector, segmentStart, endIndex);
+        escapeAndAppendString(remaining, content);
+        content.append("]TJ").append_i(separator);
+    }
+
+    /**
+     * A displacement, in thousandths of a text space unit as used by the {@code TJ} operator, that is applied before
+     * the glyph at {@code glyphIndex}.
+     */
+    private record GlyphPositionAdjustment(int glyphIndex, float displacement) {
+    }
+
+    /**
+     * Compares the X position of each glyph in the glyph vector with the position the glyph would get from the
+     * advance of the previous glyph, as a PDF viewer places it. Complex scripts (for example the Devanagari matras)
+     * can have glyphs whose X positions differ from these advances.
+     *
+     * @param glyphVector the glyph vector
+     * @param beginIndex  the index of the first glyph
+     * @param endIndex    the index after the last glyph
+     * @return the displacements needed to put the glyphs at the X positions of the glyph vector, empty if none are
+     * needed
+     */
+    private List<GlyphPositionAdjustment> findGlyphPositionAdjustments(GlyphVector glyphVector, int beginIndex,
+            int endIndex) {
+        List<GlyphPositionAdjustment> adjustments = new ArrayList<>();
+        double expectedX = glyphVector.getGlyphPosition(beginIndex).getX();
+        boolean segmentHasGlyph = false;
+        for (int i = beginIndex; i < endIndex; i++) {
+            if (FontDetails.isAwtNonGlyph(glyphVector.getGlyphCode(i))) {
+                continue;
+            }
+            double actualX = glyphVector.getGlyphPosition(i).getX();
+            double delta = actualX - expectedX;
+            if (segmentHasGlyph && Math.abs(delta) > GLYPH_POSITION_TOLERANCE) {
+                adjustments.add(new GlyphPositionAdjustment(i, (float) (-delta * 1000 / state.size)));
+            }
+            segmentHasGlyph = true;
+            expectedX = actualX + glyphVector.getGlyphMetrics(i).getAdvanceX();
+        }
+        return adjustments;
     }
 
     /**
