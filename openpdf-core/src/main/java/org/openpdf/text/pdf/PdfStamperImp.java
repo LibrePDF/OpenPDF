@@ -1733,6 +1733,61 @@ class PdfStamperImp extends PdfWriter {
     }
 
     /**
+     * Associates a file with the whole document, see {@link PdfWriter#addAssociatedFile(String,
+     * PdfFileSpecification)}. Files that were associated with the document before are kept.
+     */
+    @Override
+    public void addAssociatedFile(String description, PdfFileSpecification fs) throws IOException {
+        addFileAttachment(description, fs);
+        addAssociatedFile(reader.getCatalog(), fs);
+    }
+
+    /**
+     * Always throws an {@code UnsupportedOperationException}.
+     *
+     * @param fs ignore
+     * @see PdfStamper#addAssociatedFile(PdfFileSpecification, int)
+     */
+    @Override
+    public void addPageAssociatedFile(PdfFileSpecification fs) {
+        throw new UnsupportedOperationException("Use PdfStamper.addAssociatedFile(PdfFileSpecification, int).");
+    }
+
+    /**
+     * Associates a file with a page of the document that is changed.
+     *
+     * @param fs   the file specification
+     * @param page the page number, starting at 1
+     * @throws IOException if the file specification cannot be written
+     */
+    void addPageAssociatedFile(PdfFileSpecification fs, int page) throws IOException {
+        PdfDictionary pageDictionary = reader.getPageN(page);
+        if (pageDictionary == null) {
+            throw new IllegalArgumentException(MessageLocalization.getComposedMessage("invalid.page.number.1", page));
+        }
+        addAssociatedFile(pageDictionary, fs);
+    }
+
+    /**
+     * Adds a file specification to the {@code /AF} array of a dictionary of the document that is changed. The array
+     * is created if the dictionary does not have one, and an existing array is kept, also if it is an indirect
+     * object.
+     */
+    private void addAssociatedFile(PdfDictionary dictionary, PdfFileSpecification fs) throws IOException {
+        PdfObject current = dictionary.get(PdfName.AF);
+        PdfObject resolved = PdfReader.getPdfObject(current);
+        if (resolved instanceof PdfArray associatedFiles) {
+            associatedFiles.add(fs.getReference());
+            markUsed(current);
+        } else {
+            PdfArray associatedFiles = new PdfArray();
+            associatedFiles.add(fs.getReference());
+            dictionary.put(PdfName.AF, associatedFiles);
+        }
+        markUsed(dictionary);
+    }
+
+    /**
      * Sets the open and close page additional action.
      *
      * @param actionType the action type. It can be <CODE>PdfWriter.PAGE_OPEN</CODE> or

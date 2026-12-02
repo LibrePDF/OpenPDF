@@ -176,6 +176,10 @@ public class PdfName extends PdfObject implements Comparable<PdfName> {
      */
     public static final PdfName AF = new PdfName("AF");
     /**
+     * (PDF 2.0) The relationship between an associated file and the PDF component that refers to it.
+     */
+    public static final PdfName AFRELATIONSHIP = new PdfName("AFRelationship");
+    /**
      * A name
      */
     public static final PdfName AIS = new PdfName("AIS");
@@ -190,6 +194,10 @@ public class PdfName extends PdfObject implements Comparable<PdfName> {
      * A name
      */
     public static final PdfName ALLPAGES = new PdfName("AllPages");
+    /**
+     * (PDF 2.0) AFRelationship value: the associated file is an alternative representation of the content.
+     */
+    public static final PdfName ALTERNATIVE = new PdfName("Alternative");
     /**
      * A name
      */
@@ -964,6 +972,10 @@ public class PdfName extends PdfObject implements Comparable<PdfName> {
      */
     public static final PdfName ENCRYPTMETADATA = new PdfName("EncryptMetadata");
     /**
+     * (PDF 2.0) AFRelationship value: the associated file is an encrypted payload document.
+     */
+    public static final PdfName ENCRYPTEDPAYLOAD = new PdfName("EncryptedPayload");
+    /**
      * A name
      */
     public static final PdfName ENDOFBLOCK = new PdfName("EndOfBlock");
@@ -1208,6 +1220,10 @@ public class PdfName extends PdfObject implements Comparable<PdfName> {
      * A name
      */
     public static final PdfName FORM = new PdfName("Form");
+    /**
+     * (PDF 2.0) AFRelationship value: the associated file contains the data of the form of this PDF.
+     */
+    public static final PdfName FORMDATA = new PdfName("FormData");
     /**
      * A name
      */
@@ -2541,6 +2557,10 @@ public class PdfName extends PdfObject implements Comparable<PdfName> {
      */
     public static final PdfName SOUND = new PdfName("Sound");
     /**
+     * (PDF 2.0) AFRelationship value: the associated file is the original source material of the content.
+     */
+    public static final PdfName SOURCE = new PdfName("Source");
+    /**
      * A name
      */
     public static final PdfName SPAN = new PdfName("Span");
@@ -2942,6 +2962,10 @@ public class PdfName extends PdfObject implements Comparable<PdfName> {
      * A name of an attribute.
      */
     public static final PdfName UF = new PdfName("UF");
+    /**
+     * (PDF 2.0) AFRelationship value: the relationship of the associated file is not known or cannot be described with the other values.
+     */
+    public static final PdfName UNSPECIFIED = new PdfName("Unspecified");
     /**
      * A name of an attribute.
      */

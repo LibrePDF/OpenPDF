@@ -271,6 +271,10 @@ public class PdfDocument extends Document {
      */
     protected PdfTransition transition = null;
     protected PdfDictionary pageAA = null;
+    /**
+     * The files associated with the current page, written as the {@code /AF} array of the page.
+     */
+    private PdfArray pageAssociatedFiles = null;
     protected PdfIndirectReference thumb;
     /**
      * This are the page resources of the current Page.
@@ -948,6 +952,10 @@ public class PdfDocument extends Document {
             if (pageAA != null) {
                 page.put(PdfName.AA, writer.addToBody(pageAA).getIndirectReference());
                 pageAA = null;
+            }
+            if (pageAssociatedFiles != null) {
+                page.put(PdfName.AF, pageAssociatedFiles);
+                pageAssociatedFiles = null;
             }
 
             // [U4] we add the thumbs
@@ -2353,6 +2361,13 @@ public class PdfDocument extends Document {
     }
 
 //    [M0] Page resources contain references to fonts, extgstate, images,...
+
+    void addPageAssociatedFile(PdfIndirectReference fileSpecification) {
+        if (pageAssociatedFiles == null) {
+            pageAssociatedFiles = new PdfArray();
+        }
+        pageAssociatedFiles.add(fileSpecification);
+    }
 
     void setPageAction(PdfName actionType, PdfAction action) {
         if (pageAA == null) {
