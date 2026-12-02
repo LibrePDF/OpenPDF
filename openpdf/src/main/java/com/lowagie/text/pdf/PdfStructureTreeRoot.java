@@ -158,18 +158,17 @@ public class PdfStructureTreeRoot extends PdfDictionary {
     private void nodeProcess(PdfDictionary dictionary, PdfIndirectReference reference)
             throws IOException {
         PdfObject obj = dictionary.get(PdfName.K);
-        if (obj != null && obj.isArray() && !((PdfArray) obj).getElements().isEmpty() && !((PdfArray) obj).getElements()
-                .get(0).isNumber()) {
+        if (obj instanceof PdfArray) {
             PdfArray ar = (PdfArray) obj;
+            // Only structure elements are written and replaced by their reference. Other kids (marked-content
+            // identifiers, MCR dictionaries and OBJR dictionaries of annotations) stay as they are, so that mixed
+            // kids, for example a Link element with both the link text and an OBJR, are handled.
             for (int k = 0; k < ar.size(); ++k) {
                 PdfObject pdfObj = ar.getDirectObject(k);
-
                 if (pdfObj instanceof PdfStructureElement) {
                     PdfStructureElement e = (PdfStructureElement) pdfObj;
                     ar.set(k, e.getReference());
                     nodeProcess(e, e.getReference());
-                } else if (pdfObj instanceof PdfIndirectReference) {
-                    ar.set(k, pdfObj);
                 }
             }
         }
@@ -193,6 +192,7 @@ public class PdfStructureTreeRoot extends PdfDictionary {
         PdfDictionary dicTree = PdfNumberTree.writeTree(numTree, writer);
         if (dicTree != null) {
             put(PdfName.PARENTTREE, writer.addToBody(dicTree).getIndirectReference());
+            put(PdfName.PARENTTREENEXTKEY, new PdfNumber(parentTreeNextKey));
         }
 
         nodeProcess(this, reference);

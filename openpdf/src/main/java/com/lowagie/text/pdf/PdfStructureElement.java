@@ -139,4 +139,42 @@ public class PdfStructureElement extends PdfDictionary {
     public PdfIndirectReference getReference() {
         return this.reference;
     }
+
+    /**
+     * References a whole annotation, typically a link, from this structure element, as tagged PDF and PDF/UA require.
+     * This
+     * <ul>
+     *   <li>adds an OBJR dictionary that points to the annotation to the kids of this element,</li>
+     *   <li>stores a unique {@code StructParent} key in the annotation, and</li>
+     *   <li>maps that key to this element in the structure parent tree.</li>
+     * </ul>
+     * The annotation must be on the current page, for example added with {@link PdfWriter#addAnnotation(PdfAnnotation)}
+     * before the page ends. Mark the visible content of the annotation, such as the link text, with this element too.
+     *
+     * @param annotation the annotation to reference
+     */
+    public void addAnnotation(PdfAnnotation annotation) {
+        int structParent = top.addExistingObject(reference);
+        annotation.put(PdfName.STRUCTPARENT, new PdfNumber(structParent));
+
+        PdfDictionary objr = new PdfDictionary(PdfName.OBJR);
+        objr.put(PdfName.OBJ, annotation.getIndirectReference());
+        objr.put(PdfName.PG, top.getWriter().getCurrentPage());
+        addKid(objr);
+    }
+
+    private void addKid(PdfObject kid) {
+        PdfObject k = get(PdfName.K);
+        PdfArray kids;
+        if (k instanceof PdfArray) {
+            kids = (PdfArray) k;
+        } else {
+            kids = new PdfArray();
+            if (k != null) {
+                kids.add(k);
+            }
+            put(PdfName.K, kids);
+        }
+        kids.add(kid);
+    }
 }
