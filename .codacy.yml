@@ -1,0 +1,4 @@
+---
+# Codacy configuration: https://docs.codacy.com/repositories-configure/codacy-configuration-file/
+exclude_paths:
+  - "changelogs/**"
