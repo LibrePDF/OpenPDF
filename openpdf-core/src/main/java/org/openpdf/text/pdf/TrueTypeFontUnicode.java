@@ -558,6 +558,11 @@ class TrueTypeFontUnicode extends TrueTypeFont implements Comparator<int[]> {
                 && writer.getPDFXConformance() != PdfWriter.PDFA1B) {
             return null;
         }
+        // PDF/A-2 and PDF/A-3 (rule 6.2.11.4.2) require a CIDSet to identify all CIDs of the font program, also of a
+        // subset. The CIDSet is optional there, so it is left out.
+        if (writer.isPdfA2() || writer.isPdfA3()) {
+            return null;
+        }
         PdfStream stream;
         if (metrics.length == 0) {
             stream = new PdfStream(new byte[]{(byte) 0x80});

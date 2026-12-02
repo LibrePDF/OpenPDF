@@ -169,7 +169,7 @@ public class PdfXConformanceImp implements PdfXConformance {
             }
             case PDFXKEY_IMAGE -> {
                 PdfImage image = (PdfImage) obj1;
-                if (image.get(PdfName.SMASK) != null) {
+                if (image.get(PdfName.SMASK) != null && !allowsTransparency(writer)) {
                     throw new PdfXConformanceException(
                             MessageLocalization.getComposedMessage("the.smask.key.is.not.allowed.in.images"));
                 }
@@ -194,6 +194,9 @@ public class PdfXConformanceImp implements PdfXConformance {
                 }
             }
             case PDFXKEY_GSTATE -> {
+                if (allowsTransparency(writer)) {
+                    return;
+                }
                 PdfDictionary gs = (PdfDictionary) obj1;
                 PdfObject obj = gs.get(PdfName.BM);
                 if (obj != null && !PdfGState.BM_NORMAL.equals(obj) && !PdfGState.BM_COMPATIBLE.equals(obj)) {
@@ -216,9 +219,34 @@ public class PdfXConformanceImp implements PdfXConformance {
                 }
             }
             case PDFXKEY_LAYER -> {
-                throw new PdfXConformanceException(MessageLocalization.getComposedMessage("layers.are.not.allowed"));
+                if (!allowsOptionalContent(writer)) {
+                    throw new PdfXConformanceException(
+                            MessageLocalization.getComposedMessage("layers.are.not.allowed"));
+                }
             }
         }
+    }
+
+    /**
+     * Tells if the conformance level of the writer allows transparency: soft masks, constant alpha and blend modes.
+     * PDF/A-2 and PDF/A-3 allow it, PDF/A-1, PDF/X-1a and PDF/X-3 do not.
+     *
+     * @param writer the writer
+     * @return {@code true} if transparency is allowed
+     */
+    private static boolean allowsTransparency(PdfWriter writer) {
+        return writer.isPdfA2() || writer.isPdfA3();
+    }
+
+    /**
+     * Tells if the conformance level of the writer allows optional content (layers). PDF/A-2 and PDF/A-3 allow it,
+     * PDF/A-1, PDF/X-1a and PDF/X-3 do not.
+     *
+     * @param writer the writer
+     * @return {@code true} if optional content is allowed
+     */
+    private static boolean allowsOptionalContent(PdfWriter writer) {
+        return writer.isPdfA2() || writer.isPdfA3();
     }
 
     /**

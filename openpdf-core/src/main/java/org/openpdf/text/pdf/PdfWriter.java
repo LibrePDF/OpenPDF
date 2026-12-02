@@ -2532,6 +2532,8 @@ public class PdfWriter extends DocWriter implements
         }
         PdfDictionary d = new PdfDictionary();
         OCProperties.put(PdfName.D, d);
+        // PDF/A-2 and PDF/A-3 (rule 6.9) require a name for the optional content configuration
+        d.put(PdfName.NAME, new PdfString("Default"));
         d.put(PdfName.ORDER, order);
         PdfArray gr = new PdfArray();
         for (PdfOCG o : documentOCG) {
@@ -2549,10 +2551,13 @@ public class PdfWriter extends DocWriter implements
         if (OCGLocked != null && !OCGLocked.isEmpty()) {
             d.put(PdfName.LOCKED, OCGLocked);
         }
-        addASEvent(PdfName.VIEW, PdfName.ZOOM);
-        addASEvent(PdfName.VIEW, PdfName.VIEW);
-        addASEvent(PdfName.PRINT, PdfName.PRINT);
-        addASEvent(PdfName.EXPORT, PdfName.EXPORT);
+        // PDF/A-2 and PDF/A-3 (rule 6.9) do not allow the AS key in the optional content configuration
+        if (!isPdfA()) {
+            addASEvent(PdfName.VIEW, PdfName.ZOOM);
+            addASEvent(PdfName.VIEW, PdfName.VIEW);
+            addASEvent(PdfName.PRINT, PdfName.PRINT);
+            addASEvent(PdfName.EXPORT, PdfName.EXPORT);
+        }
         d.put(PdfName.LISTMODE, PdfName.VISIBLEPAGES);
     }
 

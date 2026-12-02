@@ -1,0 +1,279 @@
+package org.openpdf.text.validation;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.awt.color.ColorSpace;
+import java.awt.color.ICC_Profile;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import org.openpdf.text.Chunk;
+import org.openpdf.text.Document;
+import org.openpdf.text.Font;
+import org.openpdf.text.Image;
+import org.openpdf.text.PageSize;
+import org.openpdf.text.Paragraph;
+import org.openpdf.text.Phrase;
+import org.openpdf.text.pdf.BaseFont;
+import org.openpdf.text.pdf.PdfBoolean;
+import org.openpdf.text.pdf.PdfContentByte;
+import org.openpdf.text.pdf.PdfGState;
+import org.openpdf.text.pdf.PdfLayer;
+import org.openpdf.text.pdf.PdfName;
+import org.openpdf.text.pdf.PdfPCell;
+import org.openpdf.text.pdf.PdfPTable;
+import org.openpdf.text.pdf.PdfString;
+import org.openpdf.text.pdf.PdfStructureElement;
+import org.openpdf.text.pdf.PdfWriter;
+import org.openpdf.text.pdf.PdfXConformanceException;
+import org.openpdf.text.xml.xmp.DublinCoreSchema;
+import org.openpdf.text.xml.xmp.XmpWriter;
+import org.verapdf.gf.model.GFModelParser;
+import org.verapdf.pdfa.PDFAValidator;
+import org.verapdf.pdfa.flavours.PDFAFlavour;
+import org.verapdf.pdfa.results.TestAssertion;
+import org.verapdf.pdfa.results.ValidationResult;
+import org.verapdf.pdfa.validation.validators.ValidatorFactory;
+
+/**
+ * Validates PDF documents created by OpenPDF with veraPDF, for several parts and levels of PDF/A and for PDF/UA-1.
+ */
+class VeraPdfConformanceTest {
+
+    private static final String FONT = "/fonts/liberation/LiberationSerif-Regular.ttf";
+
+    @Test
+    void pdfA1bWithTextImageTableAndLink() throws Exception {
+        byte[] pdf = createPdfA(PdfWriter.PDFA1B, false);
+
+        assertCompliant(pdf, PDFAFlavour.PDFA_1_B);
+    }
+
+    @Test
+    void pdfA2bWithTextImageTableLinkAndTransparency() throws Exception {
+        byte[] pdf = createPdfA(PdfWriter.PDFA2B, true);
+
+        assertCompliant(pdf, PDFAFlavour.PDFA_2_B);
+    }
+
+    @Test
+    void pdfA2uWithTextImageTableLinkAndTransparency() throws Exception {
+        byte[] pdf = createPdfA(PdfWriter.PDFA2U, true);
+
+        assertCompliant(pdf, PDFAFlavour.PDFA_2_U);
+    }
+
+    @Test
+    void pdfA3bWithTextImageTableLinkAndTransparency() throws Exception {
+        byte[] pdf = createPdfA(PdfWriter.PDFA3B, true);
+
+        assertCompliant(pdf, PDFAFlavour.PDFA_3_B);
+    }
+
+    @Test
+    void pdfA3uWithTextImageTableLinkAndTransparency() throws Exception {
+        byte[] pdf = createPdfA(PdfWriter.PDFA3U, true);
+
+        assertCompliant(pdf, PDFAFlavour.PDFA_3_U);
+    }
+
+    @Test
+    void pdfA2bWithImageWithAlphaChannelAndLayer() throws Exception {
+        byte[] pdf = createPdfAWithAlphaImageAndLayer(PdfWriter.PDFA2B);
+
+        assertCompliant(pdf, PDFAFlavour.PDFA_2_B);
+    }
+
+    @Test
+    void pdfA3bWithImageWithAlphaChannelAndLayer() throws Exception {
+        byte[] pdf = createPdfAWithAlphaImageAndLayer(PdfWriter.PDFA3B);
+
+        assertCompliant(pdf, PDFAFlavour.PDFA_3_B);
+    }
+
+    @Test
+    void pdfA1bStillRejectsTransparency() {
+        assertThatThrownBy(() -> createPdfA(PdfWriter.PDFA1B, true))
+                .isInstanceOf(PdfXConformanceException.class)
+                .hasMessageContaining("Transparency");
+    }
+
+    @Test
+    void pdfA1bStillRejectsImageWithAlphaChannel() {
+        assertThatThrownBy(() -> createPdfAWithAlphaImageAndLayer(PdfWriter.PDFA1B))
+                .hasRootCauseInstanceOf(PdfXConformanceException.class);
+    }
+
+    @Test
+    void pdfUa1WithTaggedHeadingAndParagraph() throws Exception {
+        byte[] pdf = createPdfUa();
+
+        assertCompliant(pdf, PDFAFlavour.PDFUA_1);
+    }
+
+    private static byte[] createPdfA(int conformance, boolean transparency) throws Exception {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        Document document = new Document(PageSize.A4);
+        try {
+            PdfWriter writer = PdfWriter.getInstance(document, out);
+            writer.setPDFXConformance(conformance);
+            document.addTitle("OpenPDF PDF/A test");
+            document.addAuthor("OpenPDF");
+            document.addSubject("veraPDF validation");
+            document.addKeywords("PDF/A, veraPDF");
+            document.addCreator("OpenPDF tests");
+            document.open();
+            writer.setOutputIntents("sRGB IEC61966-2.1", null, "http://www.color.org", "sRGB IEC61966-2.1",
+                    ICC_Profile.getInstance(ColorSpace.CS_sRGB));
+
+            Font font = new Font(BaseFont.createFont("LiberationSerif-Regular.ttf", BaseFont.IDENTITY_H,
+                    BaseFont.EMBEDDED, true, readResource(FONT), null), 12);
+            document.add(new Paragraph("PDF/A document created by OpenPDF: Grüße, Ærø, Ελληνικά.", font));
+
+            Image image = Image.getInstance(readResource("/imageTest/ImageTest.jpg"));
+            image.scaleToFit(200, 200);
+            document.add(image);
+
+            PdfPTable table = new PdfPTable(2);
+            for (String text : new String[]{"Name", "Value", "Conformance", String.valueOf(conformance)}) {
+                table.addCell(new PdfPCell(new Phrase(text, font)));
+            }
+            document.add(table);
+
+            Chunk link = new Chunk("https://github.com/LibrePDF/OpenPDF", font);
+            link.setAnchor("https://github.com/LibrePDF/OpenPDF");
+            document.add(new Paragraph(link));
+
+            if (transparency) {
+                PdfContentByte cb = writer.getDirectContent();
+                cb.saveState();
+                PdfGState gState = new PdfGState();
+                gState.setFillOpacity(0.5f);
+                cb.setGState(gState);
+                cb.setRGBColorFill(200, 30, 30);
+                cb.rectangle(300, 100, 200, 100);
+                cb.fill();
+                cb.restoreState();
+            }
+            writer.createXmpMetadata();
+        } finally {
+            closeQuietly(document);
+        }
+        return out.toByteArray();
+    }
+
+    private static byte[] createPdfAWithAlphaImageAndLayer(int conformance) throws Exception {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        Document document = new Document(PageSize.A4);
+        try {
+            PdfWriter writer = PdfWriter.getInstance(document, out);
+            writer.setPDFXConformance(conformance);
+            document.addTitle("OpenPDF PDF/A test with an alpha channel and a layer");
+            document.open();
+            writer.setOutputIntents("sRGB IEC61966-2.1", null, "http://www.color.org", "sRGB IEC61966-2.1",
+                    ICC_Profile.getInstance(ColorSpace.CS_sRGB));
+
+            // a PNG image with an alpha channel is written with an /SMask
+            Image image = Image.getInstance(readResource("/GitHub-Mark-32px.png"));
+            image.setAbsolutePosition(100, 600);
+            PdfContentByte cb = writer.getDirectContent();
+            cb.addImage(image);
+
+            PdfLayer layer = new PdfLayer("Background", writer);
+            layer.setPrint("Print", true);
+            cb.beginLayer(layer);
+            cb.setRGBColorFill(30, 120, 200);
+            cb.rectangle(100, 400, 200, 100);
+            cb.fill();
+            cb.endLayer();
+            writer.createXmpMetadata();
+        } finally {
+            closeQuietly(document);
+        }
+        return out.toByteArray();
+    }
+
+    private static byte[] createPdfUa() throws Exception {
+        String title = "OpenPDF PDF/UA test";
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        try (Document document = new Document(PageSize.A4)) {
+            PdfWriter writer = PdfWriter.getInstance(document, out);
+            writer.setPdfVersion(PdfWriter.VERSION_1_7);
+            writer.setTagged();
+            writer.getExtraCatalog().put(PdfName.LANG, new PdfString("en-US"));
+            document.addTitle(title);
+            document.open();
+            writer.addViewerPreference(PdfName.DISPLAYDOCTITLE, PdfBoolean.PDFTRUE);
+            writer.setXmpMetadata(pdfUaXmp(title));
+
+            BaseFont font = BaseFont.createFont("LiberationSerif-Regular.ttf", BaseFont.WINANSI, BaseFont.EMBEDDED,
+                    true, readResource(FONT), null);
+            PdfContentByte cb = writer.getDirectContent();
+            PdfStructureElement root = new PdfStructureElement(writer.getStructureTreeRoot(), PdfName.DOCUMENT);
+            writeTaggedText(cb, new PdfStructureElement(root, new PdfName("H1")), font, 18, 790, title);
+            writeTaggedText(cb, new PdfStructureElement(root, PdfName.P), font, 12, 760,
+                    "A tagged document with a heading and a paragraph.");
+        }
+        return out.toByteArray();
+    }
+
+    private static void writeTaggedText(PdfContentByte cb, PdfStructureElement element, BaseFont font, float size,
+            float y, String text) {
+        cb.beginMarkedContentSequence(element);
+        cb.beginText();
+        cb.setFontAndSize(font, size);
+        cb.setTextMatrix(72, y);
+        cb.showText(text);
+        cb.endText();
+        cb.endMarkedContentSequence();
+    }
+
+    private static byte[] pdfUaXmp(String title) throws IOException {
+        ByteArrayOutputStream xmp = new ByteArrayOutputStream();
+        try (XmpWriter writer = new XmpWriter(xmp)) {
+            DublinCoreSchema dc = new DublinCoreSchema();
+            dc.addTitle(title);
+            writer.addRdfDescription(dc);
+            writer.addRdfDescription("xmlns:pdfuaid=\"http://www.aiim.org/pdfua/ns/id/\"",
+                    "<pdfuaid:part>1</pdfuaid:part>");
+        }
+        return xmp.toByteArray();
+    }
+
+    private static void closeQuietly(Document document) {
+        try {
+            document.close();
+        } catch (RuntimeException e) {
+            // the document is incomplete after a conformance exception
+        }
+    }
+
+    private static void assertCompliant(byte[] pdf, PDFAFlavour flavour) throws Exception {
+        List<String> failures = validate(pdf, flavour);
+        assertThat(failures).as("veraPDF %s violations", flavour.getId()).isEmpty();
+    }
+
+    private static List<String> validate(byte[] pdf, PDFAFlavour flavour) throws Exception {
+        try (GFModelParser parser = GFModelParser.createModelWithFlavour(new ByteArrayInputStream(pdf), flavour)) {
+            PDFAValidator validator = ValidatorFactory.createValidator(flavour, false, 100);
+            ValidationResult result = validator.validate(parser);
+            return result.getTestAssertions().stream()
+                    .filter(assertion -> assertion.getStatus() == TestAssertion.Status.FAILED)
+                    .map(assertion -> assertion.getRuleId().getClause() + "-" + assertion.getRuleId().getTestNumber()
+                            + ": " + assertion.getMessage())
+                    .distinct()
+                    .toList();
+        }
+    }
+
+    private static byte[] readResource(String name) throws IOException {
+        try (InputStream in = VeraPdfConformanceTest.class.getResourceAsStream(name)) {
+            assertThat(in).as(name).isNotNull();
+            return in.readAllBytes();
+        }
+    }
+}
