@@ -469,7 +469,7 @@ class FontDetails {
     /**
      * Tells the glyph codes that AWT uses for characters without a glyph.
      */
-    private static boolean isAwtNonGlyph(int glyphCode) {
+    static boolean isAwtNonGlyph(int glyphCode) {
         return glyphCode == 0xFFFE || glyphCode == 0xFFFF;
     }
 
