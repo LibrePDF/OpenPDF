@@ -225,7 +225,7 @@ public class FdfReader extends PdfReader {
                 return vs.toUnicodeString();
             }
             byte[] b = vs.getBytes();
-            if (b.length >= 2 && b[0] == (byte) 254 && b[1] == (byte) 255) {
+            if (PdfString.isUnicodeText(b)) {
                 return vs.toUnicodeString();
             }
             try {

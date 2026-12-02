@@ -69,6 +69,11 @@ import java.nio.charset.StandardCharsets;
  */
 public class PdfString extends PdfObject {
 
+    /**
+     * The length of the UTF-8 byte order mark {@code EF BB BF}.
+     */
+    private static final int UTF8_BOM_LENGTH = 3;
+
     // CLASS VARIABLES
 
     /**
@@ -196,11 +201,45 @@ public class PdfString extends PdfObject {
             return value;
         }
         getBytes();
-        if (bytes.length >= 2 && bytes[0] == (byte) 254 && bytes[1] == (byte) 255) {
+        return decodeText(bytes);
+    }
+
+    /**
+     * Decodes the bytes of a text string or a text stream. The bytes are UTF-16BE if they start with the byte order
+     * mark {@code FE FF}, UTF-8 if they start with the byte order mark {@code EF BB BF} (PDF 2.0, ISO 32000-2,
+     * 7.9.2.2), and PDFDocEncoding otherwise.
+     *
+     * @param bytes the bytes of the text string or text stream
+     * @return the decoded text, without the byte order mark
+     */
+    static String decodeText(byte[] bytes) {
+        if (isUtf16BeText(bytes)) {
             return PdfEncodings.convertToString(bytes, PdfObject.TEXT_UNICODE);
-        } else {
-            return PdfEncodings.convertToString(bytes, PdfObject.TEXT_PDFDOCENCODING);
         }
+        if (isUtf8Text(bytes)) {
+            return new String(bytes, UTF8_BOM_LENGTH, bytes.length - UTF8_BOM_LENGTH, StandardCharsets.UTF_8);
+        }
+        return PdfEncodings.convertToString(bytes, PdfObject.TEXT_PDFDOCENCODING);
+    }
+
+    /**
+     * Tells if the bytes of a text string start with a byte order mark, so that they are Unicode text (UTF-16BE, or
+     * UTF-8 in PDF 2.0) and not in PDFDocEncoding or another encoding.
+     *
+     * @param bytes the bytes of the text string
+     * @return {@code true} if the bytes start with the byte order mark of UTF-16BE or UTF-8
+     */
+    static boolean isUnicodeText(byte[] bytes) {
+        return isUtf16BeText(bytes) || isUtf8Text(bytes);
+    }
+
+    private static boolean isUtf16BeText(byte[] bytes) {
+        return bytes.length >= 2 && bytes[0] == (byte) 0xFE && bytes[1] == (byte) 0xFF;
+    }
+
+    private static boolean isUtf8Text(byte[] bytes) {
+        return bytes.length >= UTF8_BOM_LENGTH && bytes[0] == (byte) 0xEF && bytes[1] == (byte) 0xBB
+                && bytes[2] == (byte) 0xBF;
     }
 
     /**
