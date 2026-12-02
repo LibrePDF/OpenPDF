@@ -56,11 +56,10 @@ import java.awt.font.GlyphVector;
 import java.io.UnsupportedEncodingException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.BitSet;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 /**
  * Each font in the document will have an instance of this class where the characters used will be represented.
@@ -127,11 +126,12 @@ class FontDetails {
      */
     private Map<Integer, int[]> fillerCmap;
     /**
-     * The glyphs that were emitted with their glyph index as CID: astral characters, variation
-     * sequences and glyphs without a Unicode mapping. The font needs identity entries in its
-     * CIDToGIDMap for them.
+     * CIDs assigned to glyphs that cannot use a BMP character code as their CID.
+     * The set reserves the font's BMP cmap and previously assigned fallback CIDs.
      */
-    private final Set<Integer> glyphCodeCids = new HashSet<>();
+    private final Map<Integer, Integer> glyphCids = new HashMap<>();
+    private BitSet reservedCids;
+    private int nextFallbackCid = Character.MAX_VALUE;
 
 
     /**
@@ -309,8 +309,7 @@ class FontDetails {
             // try to process IVS
             IVSResult ivsResult = tryProcessIVS(text, k + charCount, baseCp);
             if (ivsResult.found()) {
-                glyph[i++] = ivsResult.glyphCode();
-                glyphCodeCids.add(ivsResult.glyphCode());
+                glyph[i++] = cidForGlyph(ivsResult.glyphCode());
                 k += charCount + ivsResult.vsCharCount();
                 continue;
             }
@@ -323,8 +322,7 @@ class FontDetails {
                     glyph[i++] = baseCp;
                     unicodeCidsEmitted = true;
                 } else {
-                    glyph[i++] = m0;
-                    glyphCodeCids.add(m0);
+                    glyph[i++] = cidForGlyph(m0);
                 }
             }
 
@@ -332,6 +330,32 @@ class FontDetails {
         }
 
         return getCJKEncodingBytes(glyph, i);
+    }
+
+    /**
+     * Keeps the glyph index when it is free. Otherwise assigns an unused two-byte CID,
+     * reserving BMP entries even for characters that a later text operation might draw.
+     */
+    private int cidForGlyph(int glyph) {
+        if (glyphCodeCidsUsed || ttu.cff) {
+            return glyph;
+        }
+        return glyphCids.computeIfAbsent(glyph, _ -> {
+            if (reservedCids == null) {
+                reservedCids = ttu.reservedUnicodeCids();
+            }
+            int cid = glyph;
+            if (reservedCids.get(cid)) {
+                cid = reservedCids.previousClearBit(nextFallbackCid);
+                if (cid < 0) {
+                    throw new IllegalStateException("No unused two-byte CID for glyph " + glyph);
+                }
+                nextFallbackCid = cid - 1;
+                unicodeCidsEmitted = true;
+            }
+            reservedCids.set(cid);
+            return cid;
+        });
     }
 
     private IVSResult tryProcessIVS(String text, int vsStartIndex, int baseCp) {
@@ -432,8 +456,7 @@ class FontDetails {
     /**
      * Converts glyph codes to bytes while the font is in unicode CID mode. Glyphs with a Unicode
      * mapping emit their code point as CID; astral characters and glyphs without a Unicode
-     * mapping keep the glyph code as CID, which the identity entries of the CIDToGIDMap stream
-     * cover.
+     * mapping use a distinct CID that selects the original glyph in the CIDToGIDMap.
      *
      * @param glyphCodes       list of glyph codes
      * @param abortOnNonGlyphs if <CODE>true</CODE>, an AWT non-glyph code aborts with an empty
@@ -454,8 +477,7 @@ class FontDetails {
             if (charCode != null && charCode <= 0xFFFF) {
                 cids[i++] = charCode;
             } else {
-                cids[i++] = glyphCode;
-                glyphCodeCids.add(glyphCode);
+                cids[i++] = cidForGlyph(glyphCode);
             }
             // the code point of an astral character is kept, so the ToUnicode map can map the
             // glyph-code CID back to it
@@ -475,8 +497,7 @@ class FontDetails {
 
     /**
      * Returns the code point of a glyph. The code point that this document already associated with the glyph
-     * is preferred; a glyph only entry or a variation sequence glyph has no code point and keeps its glyph code
-     * as CID.
+     * is preferred; a glyph-only entry or a variation sequence glyph has no single BMP code point.
      *
      * @return the code point, or <CODE>null</CODE> if the glyph has none
      */
@@ -553,7 +574,7 @@ class FontDetails {
                 case BaseFont.FONT_TYPE_CJK -> baseFont.writeFont(writer, indirectReference, new Object[]{cjkTag});
                 case BaseFont.FONT_TYPE_TTUNI -> baseFont.writeFont(writer, indirectReference,
                         new Object[]{longTag, subset, getFillerCmap(), glyphCodeCidsUsed,
-                                unicodeCidsEmitted, glyphCodeCids});
+                                glyphCids});
             }
         } catch (Exception e) {
             throw new ExceptionConverter(e);
