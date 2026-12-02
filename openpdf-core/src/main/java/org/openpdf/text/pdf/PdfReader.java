@@ -3846,15 +3846,7 @@ public class PdfReader implements PdfViewerPreferences, Closeable {
                     buf.append(((PdfString) obj).toUnicodeString()).append('\n');
                 } else if (obj.isStream()) {
                     byte[] bytes = getStreamBytes((PRStream) obj, file);
-                    if (bytes.length >= 2 && bytes[0] == (byte) 254
-                            && bytes[1] == (byte) 255) {
-                        buf.append(PdfEncodings.convertToString(bytes,
-                                PdfObject.TEXT_UNICODE));
-                    } else {
-                        buf.append(PdfEncodings.convertToString(bytes,
-                                PdfObject.TEXT_PDFDOCENCODING));
-                    }
-                    buf.append('\n');
+                    buf.append(PdfString.decodeText(bytes)).append('\n');
                 }
             }
         }

@@ -56,7 +56,7 @@ class Pdf20ExamplesConformanceTest {
     // ---------- UTF-8 string inside an annotation ----------
 
     @Test
-    @DisplayName("PDF 2.0 UTF-8 string and annotation.pdf → annotation /Contents has non-ASCII")
+    @DisplayName("PDF 2.0 UTF-8 string and annotation.pdf → annotation /Contents is decoded as UTF-8")
     void testUtf8Annotation() throws Exception {
         Path p = f("PDF 2.0 UTF-8 string and annotation.pdf");
         byte[] bytes = Files.readAllBytes(p);
@@ -66,7 +66,7 @@ class Pdf20ExamplesConformanceTest {
             PdfDictionary page1 = r.getPageN(1);
             PdfArray annots = page1.getAsArray(PdfName.ANNOTS);
             assertNotNull(annots, "Expected Annots array on page 1");
-            boolean foundNonAscii = false;
+            String utf8Contents = null;
 
             for (int i = 0; i < annots.size(); i++) {
                 PdfDictionary a = (PdfDictionary) PdfReader.getPdfObject(annots.getAsIndirectObject(i));
@@ -74,15 +74,14 @@ class Pdf20ExamplesConformanceTest {
                     continue;
                 }
                 PdfString contents = a.getAsString(PdfName.CONTENTS);
-                if (contents != null) {
-                    String s = contents.toUnicodeString();
-                    if (s != null && s.codePoints().anyMatch(cp -> cp > 127)) {
-                        foundNonAscii = true;
-                        break;
-                    }
+                if (contents != null && contents.getBytes()[0] == (byte) 0xEF) {
+                    utf8Contents = contents.toUnicodeString();
+                    break;
                 }
             }
-            assertTrue(foundNonAscii, "Expected a non-ASCII UTF-8 annotation /Contents");
+            // the string is stored as UTF-8 with the byte order mark EF BB BF (ISO 32000-2, 7.9.2.2)
+            assertEquals("ไฮไลต์ข้อความ",
+                    utf8Contents, "Expected the UTF-8 annotation /Contents to be decoded as Thai text");
         }
     }
 
