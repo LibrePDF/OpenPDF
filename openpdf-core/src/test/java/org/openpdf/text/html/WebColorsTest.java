@@ -131,6 +131,16 @@ public class WebColorsTest {
     }
 
     @Test
+    public void testRGBMissingComponents() {
+        // A malformed rgb()/rgba() value with fewer than three components must be reported as an
+        // IllegalArgumentException (the documented contract), not leak a NoSuchElementException.
+        for (String bad : new String[]{"rgb()", "rgb(1)", "rgb(1,2)", "rgb( )", "rgb(,,)", "rgba()", "rgba(1,2)"}) {
+            Assertions.assertThrows(IllegalArgumentException.class, () -> WebColors.getRGBColor(bad),
+                    () -> "Expected IllegalArgumentException for " + bad);
+        }
+    }
+
+    @Test
     public void testHSL() {
         Color expected = new Color(0xb3, 0x85, 0xe1, 0xff);
         Assertions.assertEquals(expected, WebColors.getRGBColor("hsl(270,60%,70%)"));
