@@ -22,8 +22,9 @@ class FontSubsetTest {
      */
     @Test
     void createSubsetPrefixTest() throws Exception {
+        // not cached: the fixed SecureRandom that is set below must not reach the fonts of other tests
         BaseFont font = BaseFont.createFont("LiberationSerif-Regular.ttf", BaseFont.IDENTITY_H,
-                BaseFont.EMBEDDED, true, getLiberationFontByte(), null);
+                BaseFont.EMBEDDED, false, getLiberationFontByte(), null);
         assertNotEquals(font.createSubsetPrefix(), font.createSubsetPrefix());
 
         byte[] baseSeed = new SecureRandom().generateSeed(512);

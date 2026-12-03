@@ -519,8 +519,9 @@ public class RadioCheckField extends BaseField {
             }
 
             field.setValueAsName(checked ? onValue : "Off");
-            //bugfixed as setting the type wasn't working (also mentioned on the mailinglist on 5th may 2011)
-            setCheckType(checkType);
+            // the caption must be the symbol of the check type, but a font that was set after the check type is kept,
+            // so that an embedded font can be used, as PDF/A requires
+            setText(typeChars[checkType - 1]);
         }
         if (text != null) {
             field.setMKNormalCaption(text);
