@@ -29,6 +29,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.openpdf.text.Document;
+import org.openpdf.text.ExceptionConverter;
 import org.openpdf.text.Paragraph;
 
 /**
@@ -170,6 +171,71 @@ class PdfPKCS7MlDsaTest {
         signature.initSign(signer.key());
         signature.update(pkcs7.getAuthenticatedAttributeBytes(hash, signingTime, null));
         pkcs7.setExternalDigest(signature.sign(), null, "ML-DSA");
+        byte[] cms = pkcs7.getEncodedPKCS7(hash, signingTime);
+
+        assertAlgorithm(signerInfo(cms).getDigestEncryptionAlgorithm(), oid);
+        assertThat(verify(cms, CONTENT)).isTrue();
+    }
+
+    /**
+     * A private key of the legacy CRYSTALS-Dilithium algorithm, which is not ML-DSA.
+     */
+    private record DilithiumKey(String algorithm) implements PrivateKey {
+
+        @Override
+        public String getAlgorithm() {
+            return algorithm;
+        }
+
+        @Override
+        public String getFormat() {
+            return "PKCS#8";
+        }
+
+        @Override
+        public byte[] getEncoded() {
+            return new byte[0];
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"Dilithium2", "Dilithium3", "Dilithium5", "DILITHIUM3"})
+    void rejectsDilithiumKeys(String algorithm) throws Exception {
+        Signer signer = signer("ML-DSA-65");
+
+        assertThatThrownBy(() -> new PdfPKCS7(new DilithiumKey(algorithm), signer.chain(), null, "SHA512",
+                JDK_PROVIDER, false))
+                .isInstanceOf(NoSuchAlgorithmException.class)
+                .hasMessageContaining(algorithm);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"Dilithium2", "Dilithium3", "Dilithium5"})
+    void rejectsExternalDilithiumSignatures(String algorithm) throws Exception {
+        Signer signer = signer("ML-DSA-65");
+        PdfPKCS7 pkcs7 = new PdfPKCS7(null, signer.chain(), null, "SHA512", JDK_PROVIDER, false);
+
+        // a Dilithium signature must not be written under an ML-DSA OID, even when the certificate has an ML-DSA key
+        assertThatThrownBy(() -> pkcs7.setExternalDigest(new byte[3309], null, algorithm))
+                .isInstanceOf(ExceptionConverter.class)
+                .hasMessageContaining(algorithm);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "ML-DSA-44, 2.16.840.1.101.3.4.3.17",
+            "ML-DSA-65, 2.16.840.1.101.3.4.3.18",
+            "ML-DSA-87, 2.16.840.1.101.3.4.3.19"})
+    void externalSignatureNamedWithItsParameterSet(String parameterSet, String oid) throws Exception {
+        Signer signer = signer(parameterSet);
+        Calendar signingTime = Calendar.getInstance();
+        byte[] hash = MessageDigest.getInstance("SHA-512").digest(CONTENT);
+
+        PdfPKCS7 pkcs7 = new PdfPKCS7(null, signer.chain(), null, "SHA512", JDK_PROVIDER, false);
+        Signature signature = Signature.getInstance(parameterSet, JDK_PROVIDER);
+        signature.initSign(signer.key());
+        signature.update(pkcs7.getAuthenticatedAttributeBytes(hash, signingTime, null));
+        pkcs7.setExternalDigest(signature.sign(), null, parameterSet);
         byte[] cms = pkcs7.getEncodedPKCS7(hash, signingTime);
 
         assertAlgorithm(signerInfo(cms).getDigestEncryptionAlgorithm(), oid);

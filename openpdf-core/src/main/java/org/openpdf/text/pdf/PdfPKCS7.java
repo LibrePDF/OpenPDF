@@ -641,11 +641,11 @@ public class PdfPKCS7 {
 
     /**
      * Tests whether the given JCE key/signature algorithm name refers to an
-     * ML-DSA (NIST FIPS 204) post-quantum signature algorithm. The legacy
-     * Bouncy Castle "Dilithium" names are accepted as aliases.
+     * ML-DSA (NIST FIPS 204) post-quantum signature algorithm. The names of the legacy CRYSTALS-Dilithium algorithm
+     * are not: Dilithium is a different algorithm with other OIDs, and its signatures are not ML-DSA signatures.
      */
     static boolean isMlDsaName(String name) {
-        return name != null && (name.startsWith("ML-DSA") || name.startsWith("Dilithium"));
+        return name != null && name.startsWith("ML-DSA");
     }
 
     /**
@@ -655,9 +655,9 @@ public class PdfPKCS7 {
      */
     private static String mlDsaParameterSetOid(String name) {
         return switch (name) {
-            case "ML-DSA-44", "Dilithium2" -> ID_ML_DSA_44;
-            case "ML-DSA-65", "Dilithium3" -> ID_ML_DSA_65;
-            case "ML-DSA-87", "Dilithium5" -> ID_ML_DSA_87;
+            case "ML-DSA-44" -> ID_ML_DSA_44;
+            case "ML-DSA-65" -> ID_ML_DSA_65;
+            case "ML-DSA-87" -> ID_ML_DSA_87;
             default -> null;
         };
     }
