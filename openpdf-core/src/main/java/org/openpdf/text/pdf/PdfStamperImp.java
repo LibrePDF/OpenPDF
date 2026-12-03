@@ -939,8 +939,8 @@ class PdfStamperImp extends PdfWriter {
                     continue;
                 }
                 PdfIndirectReference widgetRef = item.getWidgetRef(k);
-                if (widgetRef instanceof PRIndirectReference) {
-                    flattenedWidgetRefs.add(((PRIndirectReference) widgetRef).getNumber());
+                if (widgetRef instanceof PRIndirectReference prRef) {
+                    flattenedWidgetRefs.add(prRef.getNumber());
                 }
 
                 PdfNumber structParent = item.getWidget(k).getAsNumber(PdfName.STRUCTPARENT);
@@ -1226,49 +1226,58 @@ class PdfStamperImp extends PdfWriter {
         PdfObject directObject = PdfReader.getPdfObject(object);
 
         if (directObject instanceof PdfArray array) {
-            for (int i = array.size() - 1; i >= 0; i--) {
-                PdfObject child = array.getPdfObject(i);
-                PdfObject directChild = PdfReader.getPdfObject(child);
-
-                if (isFlattenedWidgetObjectReference(directChild, widgetRefs)) {
-                    array.remove(i);
-                } else {
-                    removeWidgetObjectReferences(child, widgetRefs);
-                }
-            }
+            removeFromArray(array, widgetRefs);
         } else if (directObject instanceof PdfDictionary dictionary) {
-            if (PdfName.OBJR.equals(dictionary.getAsName(PdfName.TYPE))) {
-                return;
-            }
+            removeFromDictionary(dictionary, widgetRefs);
+        }
+    }
 
-            PdfObject kids = dictionary.get(PdfName.K);
-            if (kids == null) {
-                return;
-            }
+    private void removeFromArray(PdfArray array, Set<Integer> widgetRefs) {
+        for (int i = array.size() - 1; i >= 0; i--) {
+            PdfObject child = array.getPdfObject(i);
+            PdfObject directChild = PdfReader.getPdfObject(child);
 
-            PdfObject directKids = PdfReader.getPdfObject(kids);
-
-            if (isFlattenedWidgetObjectReference(directKids, widgetRefs)) {
-                dictionary.remove(PdfName.K);
+            if (isFlattenedWidgetObjectReference(directChild, widgetRefs)) {
+                array.remove(i);
             } else {
-                removeWidgetObjectReferences(directKids, widgetRefs);
-
-                if (directKids instanceof PdfArray && ((PdfArray) directKids).isEmpty()) {
-                    dictionary.remove(PdfName.K);
-                }
+                removeWidgetObjectReferences(child, widgetRefs);
             }
         }
     }
 
+    private void removeFromDictionary(PdfDictionary dictionary, Set<Integer> widgetRefs) {
+        if (PdfName.OBJR.equals(dictionary.getAsName(PdfName.TYPE))) {
+            return;
+        }
+
+        PdfObject kids = dictionary.get(PdfName.K);
+        if (kids == null) {
+            return;
+        }
+
+        PdfObject directKids = PdfReader.getPdfObject(kids);
+
+        if (isFlattenedWidgetObjectReference(directKids, widgetRefs)) {
+            dictionary.remove(PdfName.K);
+            return;
+        }
+
+        removeWidgetObjectReferences(directKids, widgetRefs);
+
+        if (directKids instanceof PdfArray kidsArray && kidsArray.isEmpty()) {
+            dictionary.remove(PdfName.K);
+        }
+    }
+
     private boolean isFlattenedWidgetObjectReference(PdfObject object, Set<Integer> widgetRefs) {
-        if (!(object instanceof PdfDictionary)
-                || !PdfName.OBJR.equals(((PdfDictionary) object).getAsName(PdfName.TYPE))) {
+        if (!(object instanceof PdfDictionary dictionary)
+                || !PdfName.OBJR.equals(dictionary.getAsName(PdfName.TYPE))) {
             return false;
         }
 
-        PdfObject referencedObject = ((PdfDictionary) object).get(PdfName.OBJ);
-        return referencedObject instanceof PRIndirectReference
-                && widgetRefs.contains(((PRIndirectReference) referencedObject).getNumber());
+        PdfObject referencedObject = dictionary.get(PdfName.OBJ);
+        return referencedObject instanceof PRIndirectReference ref
+                && widgetRefs.contains(ref.getNumber());
     }
 
     void eliminateAcroformObjects() {

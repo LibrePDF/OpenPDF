@@ -34,7 +34,7 @@ class PdfStamperImpTest {
     }
 
     @Test
-    void flatteningFormWithRadioButtonsAndCheckboxes_removesWidgetStructureReferences() throws Exception {
+    void flatteningFormWithRadioButtonsAndCheckboxesRemovesWidgetStructureReferences() throws Exception {
         byte[] flattenedPdf;
 
         try (InputStream input = getClass().getResourceAsStream("/test_flattening_form.pdf");
@@ -84,9 +84,9 @@ class PdfStamperImpTest {
     }
 
     private int countObjectReferences(PdfObject object) {
-        object = PdfReader.getPdfObject(object);
+        PdfObject direct = PdfReader.getPdfObject(object);
 
-        if (object instanceof PdfArray array) {
+        if (direct instanceof PdfArray array) {
             int count = 0;
             for (int i = 0; i < array.size(); i++) {
                 count += countObjectReferences(array.getPdfObject(i));
@@ -94,7 +94,7 @@ class PdfStamperImpTest {
             return count;
         }
 
-        if (object instanceof PdfDictionary dictionary) {
+        if (direct instanceof PdfDictionary dictionary) {
             if (PdfName.OBJR.equals(dictionary.getAsName(PdfName.TYPE))) {
                 return 1;
             }
