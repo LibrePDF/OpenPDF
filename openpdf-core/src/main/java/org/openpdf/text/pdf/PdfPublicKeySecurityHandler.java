@@ -94,11 +94,13 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.security.GeneralSecurityException;
 import java.security.NoSuchAlgorithmException;
+import java.security.PublicKey;
 import java.security.SecureRandom;
 import java.security.cert.Certificate;
 import java.security.cert.X509Certificate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import javax.crypto.KeyGenerator;
 import javax.crypto.SecretKey;
 import org.bouncycastle.asn1.ASN1Encoding;
@@ -109,8 +111,11 @@ import org.bouncycastle.cms.CMSEnvelopedData;
 import org.bouncycastle.cms.CMSEnvelopedDataGenerator;
 import org.bouncycastle.cms.CMSException;
 import org.bouncycastle.cms.CMSProcessableByteArray;
+import org.bouncycastle.cms.RecipientInfoGenerator;
 import org.bouncycastle.cms.jcajce.JceCMSContentEncryptorBuilder;
+import org.bouncycastle.cms.jcajce.JceKEMRecipientInfoGenerator;
 import org.bouncycastle.cms.jcajce.JceKeyTransRecipientInfoGenerator;
+import org.openpdf.bouncycastle.BouncyCastleHelper;
 
 /**
  * @author Aiken Sam (aikensam@ieee.org)
@@ -118,6 +123,11 @@ import org.bouncycastle.cms.jcajce.JceKeyTransRecipientInfoGenerator;
 public class PdfPublicKeySecurityHandler {
 
     static final int SEED_LENGTH = 20;
+
+    /**
+     * Object identifiers of the ML-KEM algorithms of FIPS 203: ML-KEM-512, ML-KEM-768 and ML-KEM-1024.
+     */
+    private static final String ML_KEM_OID_PREFIX = "2.16.840.1.101.3.4.4.";
 
     private final List<PdfPublicKeyRecipient> recipients;
 
@@ -221,14 +231,45 @@ public class PdfPublicKeySecurityHandler {
     }
 
     /**
+     * Tells if the public key is a post-quantum key encapsulation key (ML-KEM) rather than a key transport key such as
+     * RSA.
+     *
+     * @param publicKey the public key of a recipient
+     * @return {@code true} for an ML-KEM key
+     */
+    static boolean isKemKey(PublicKey publicKey) {
+        String algorithm = publicKey.getAlgorithm();
+        if (algorithm == null) {
+            return false;
+        }
+        String name = algorithm.toUpperCase(Locale.ROOT).replace("_", "-");
+        return name.startsWith("ML-KEM") || name.startsWith("MLKEM") || algorithm.startsWith(ML_KEM_OID_PREFIX);
+    }
+
+    /**
+     * Creates the recipient info that encrypts the content encryption key for the holder of the certificate. For an
+     * ML-KEM certificate this is a {@code KEMRecipientInfo} (RFC 9629 and RFC 9936) that wraps the key with AES-256,
+     * so that the document stays confidential against an attacker with a quantum computer. For other certificates,
+     * such as RSA, it is a {@code KeyTransRecipientInfo}.
+     */
+    private static RecipientInfoGenerator createRecipientInfoGenerator(X509Certificate cert)
+            throws GeneralSecurityException {
+        if (isKemKey(cert.getPublicKey())) {
+            return new JceKEMRecipientInfoGenerator(cert, CMSAlgorithm.AES256_WRAP)
+                    .setProvider(BouncyCastleHelper.getProvider());
+        }
+        return new JceKeyTransRecipientInfoGenerator(cert);
+    }
+
+    /**
      * Creates the enveloped data of one recipient. The content is encrypted with AES-256 and its key is
-     * encrypted with the public key of the certificate.
+     * encrypted with the public key of the certificate, or encapsulated with it for an ML-KEM certificate.
      */
     private ASN1Primitive createDERForRecipient(byte[] in, X509Certificate cert)
             throws GeneralSecurityException {
         try {
             CMSEnvelopedDataGenerator generator = new CMSEnvelopedDataGenerator();
-            generator.addRecipientInfoGenerator(new JceKeyTransRecipientInfoGenerator(cert));
+            generator.addRecipientInfoGenerator(createRecipientInfoGenerator(cert));
             CMSEnvelopedData envelopedData = generator.generate(new CMSProcessableByteArray(in),
                     new JceCMSContentEncryptorBuilder(CMSAlgorithm.AES256_CBC).build());
             return envelopedData.toASN1Structure().toASN1Primitive();
