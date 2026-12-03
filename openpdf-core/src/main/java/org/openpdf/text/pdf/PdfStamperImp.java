@@ -909,6 +909,8 @@ class PdfStamperImp extends PdfWriter {
         }
         getAcroFields();
         Map<String, Item> fields = acroFields.getAllFields();
+        Set<Integer> flattenedWidgetRefs = new HashSet<>();
+        Set<Integer> flattenedStructParentKeys = new HashSet<>();
         if (fieldsAdded && partialFlattening.isEmpty()) {
             partialFlattening.addAll(fields.keySet());
         }
@@ -935,6 +937,15 @@ class PdfStamperImp extends PdfWriter {
                 int page = item.getPage(k);
                 if (page == -1) {
                     continue;
+                }
+                PdfIndirectReference widgetRef = item.getWidgetRef(k);
+                if (widgetRef instanceof PRIndirectReference prRef) {
+                    flattenedWidgetRefs.add(prRef.getNumber());
+                }
+
+                PdfNumber structParent = item.getWidget(k).getAsNumber(PdfName.STRUCTPARENT);
+                if (structParent != null) {
+                    flattenedStructParentKeys.add(structParent.intValue());
                 }
                 PdfDictionary appDic = merged.getAsDict(PdfName.AP);
                 PdfStream appStream = null;
@@ -1138,6 +1149,10 @@ class PdfStamperImp extends PdfWriter {
                 }
             }
         }
+        removeFlattenedWidgetsFromStructureTree(
+                flattenedWidgetRefs,
+                flattenedStructParentKeys
+        );
         if (!fieldsAdded && partialFlattening.isEmpty()) {
             for (int page = 1; page <= reader.getNumberOfPages(); ++page) {
                 PdfDictionary pageDic = reader.getPageN(page);
@@ -1163,6 +1178,106 @@ class PdfStamperImp extends PdfWriter {
             }
             eliminateAcroformObjects();
         }
+    }
+
+    private void removeFlattenedWidgetsFromStructureTree(
+            Set<Integer> widgetRefs,
+            Set<Integer> structParentKeys) {
+
+        if (widgetRefs.isEmpty()) {
+            return;
+        }
+
+        PdfDictionary catalog = reader.getCatalog();
+        PdfDictionary structureTreeRoot = catalog.getAsDict(PdfName.STRUCTTREEROOT);
+
+        if (structureTreeRoot == null) {
+            return;
+        }
+
+        removeWidgetObjectReferences(structureTreeRoot, widgetRefs);
+
+        PdfDictionary parentTree = structureTreeRoot.getAsDict(PdfName.PARENTTREE);
+        if (parentTree == null || structParentKeys.isEmpty()) {
+            return;
+        }
+
+        try {
+            Map<Integer, PdfObject> parentTreeEntries = PdfNumberTree.readTree(parentTree);
+
+            for (Integer key : structParentKeys) {
+                parentTreeEntries.remove(key);
+            }
+
+            PdfDictionary updatedParentTree = PdfNumberTree.writeTree(parentTreeEntries, this);
+
+            if (updatedParentTree != null) {
+                PdfIndirectReference parentTreeRef = addToBody(updatedParentTree).getIndirectReference();
+                structureTreeRoot.put(PdfName.PARENTTREE, parentTreeRef);
+            } else {
+                structureTreeRoot.remove(PdfName.PARENTTREE);
+            }
+        } catch (IOException e) {
+            throw new ExceptionConverter(e);
+        }
+    }
+
+    private void removeWidgetObjectReferences(PdfObject object, Set<Integer> widgetRefs) {
+        PdfObject directObject = PdfReader.getPdfObject(object);
+
+        if (directObject instanceof PdfArray array) {
+            removeFromArray(array, widgetRefs);
+        } else if (directObject instanceof PdfDictionary dictionary) {
+            removeFromDictionary(dictionary, widgetRefs);
+        }
+    }
+
+    private void removeFromArray(PdfArray array, Set<Integer> widgetRefs) {
+        for (int i = array.size() - 1; i >= 0; i--) {
+            PdfObject child = array.getPdfObject(i);
+            PdfObject directChild = PdfReader.getPdfObject(child);
+
+            if (isFlattenedWidgetObjectReference(directChild, widgetRefs)) {
+                array.remove(i);
+            } else {
+                removeWidgetObjectReferences(child, widgetRefs);
+            }
+        }
+    }
+
+    private void removeFromDictionary(PdfDictionary dictionary, Set<Integer> widgetRefs) {
+        if (PdfName.OBJR.equals(dictionary.getAsName(PdfName.TYPE))) {
+            return;
+        }
+
+        PdfObject kids = dictionary.get(PdfName.K);
+        if (kids == null) {
+            return;
+        }
+
+        PdfObject directKids = PdfReader.getPdfObject(kids);
+
+        if (isFlattenedWidgetObjectReference(directKids, widgetRefs)) {
+            dictionary.remove(PdfName.K);
+            return;
+        }
+
+        removeWidgetObjectReferences(directKids, widgetRefs);
+
+        if (directKids instanceof PdfArray kidsArray && kidsArray.isEmpty()) {
+            dictionary.remove(PdfName.K);
+        }
+    }
+
+    private boolean isFlattenedWidgetObjectReference(PdfObject object, Set<Integer> widgetRefs) {
+        if (!(object instanceof PdfDictionary dictionary)
+                || !PdfName.OBJR.equals(dictionary.getAsName(PdfName.TYPE))) {
+            return false;
+        }
+
+        PdfObject referencedObject = dictionary.get(PdfName.OBJ);
+        return referencedObject instanceof PRIndirectReference ref
+                && widgetRefs.contains(ref.getNumber());
     }
 
     void eliminateAcroformObjects() {
