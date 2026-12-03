@@ -91,6 +91,11 @@ public class PdfEncryption {
      */
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
+    /**
+     * The length in bytes of the random owner password of a document that is encrypted without one.
+     */
+    static final int OWNER_PASSWORD_LENGTH = 32;
+
     private static final byte[] pad = {(byte) 0x28, (byte) 0xBF, (byte) 0x4E,
             (byte) 0x5E, (byte) 0x4E, (byte) 0x75, (byte) 0x8A, (byte) 0x41,
             (byte) 0x64, (byte) 0x00, (byte) 0x4E, (byte) 0x56, (byte) 0xFF,
@@ -224,6 +229,19 @@ public class PdfEncryption {
         byte[] id = new byte[16];
         SECURE_RANDOM.nextBytes(id);
         return id;
+    }
+
+    /**
+     * Creates the owner password of a document that is encrypted without one: 32 bytes of cryptographically strong
+     * random data. Nobody knows this password, so nobody can open the document with full permissions. 32 bytes is the
+     * length of a padded password of the RC4 and AES-128 security handlers and of a 256 bit AES key.
+     *
+     * @return a new random owner password
+     */
+    static byte[] createRandomOwnerPassword() {
+        byte[] password = new byte[OWNER_PASSWORD_LENGTH];
+        SECURE_RANDOM.nextBytes(password);
+        return password;
     }
 
     public static PdfObject createInfoId(byte[] id) {
@@ -488,8 +506,7 @@ public class PdfEncryption {
     public void setupAllKeys(byte[] userPassword, byte[] ownerPassword,
             int permissions) {
         if (ownerPassword == null || ownerPassword.length == 0) {
-            MessageDigest md5 = newMd5();
-            ownerPassword = md5.digest(createDocumentId());
+            ownerPassword = createRandomOwnerPassword();
         }
         permissions |=
                 (revision == STANDARD_ENCRYPTION_128 || revision == AES_128 || revision == AES_256_V3) ? 0xfffff0c0
