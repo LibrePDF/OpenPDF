@@ -1629,8 +1629,10 @@ public class PdfWriter extends DocWriter implements
      * runs.
      *
      * @param js The JavaScript action
+     * @throws PdfXConformanceException if the document is PDF/A, which does not allow JavaScript
      */
     public void addJavaScript(PdfAction js) {
+        checkNoJavaScriptInPdfA();
         pdf.addJavaScript(js);
     }
 
@@ -1664,9 +1666,17 @@ public class PdfWriter extends DocWriter implements
      *
      * @param name The name of the JS Action in the name tree
      * @param js   The JavaScript action
+     * @throws PdfXConformanceException if the document is PDF/A, which does not allow JavaScript
      */
     public void addJavaScript(String name, PdfAction js) {
+        checkNoJavaScriptInPdfA();
         pdf.addJavaScript(name, js);
+    }
+
+    private void checkNoJavaScriptInPdfA() {
+        if (isPdfA()) {
+            throw new PdfXConformanceException("JavaScript is not allowed in PDF/A.");
+        }
     }
 
     /**
@@ -2244,10 +2254,24 @@ public class PdfWriter extends DocWriter implements
         FontDetails ret = documentFonts.get(bf);
         if (ret == null) {
             PdfXConformanceImp.checkPDFXConformance(this, PdfXConformanceImp.PDFXKEY_FONT, bf);
+            checkPdfA1Encoding(bf);
             ret = new FontDetails(new PdfName("F" + (fontNumber++)), body.getPdfIndirectReference(), bf);
             documentFonts.put(bf, ret);
         }
         return ret;
+    }
+
+    /**
+     * PDF/A-1 does not allow a non-symbolic TrueType font with a Differences array (rule 6.3.7), which OpenPDF writes
+     * for the encodings that are not WinAnsi or MacRoman.
+     */
+    private void checkPdfA1Encoding(BaseFont bf) {
+        if (isPdfA1() && bf instanceof TrueTypeFont ttf && bf.getFontType() == BaseFont.FONT_TYPE_TT && !ttf.cff
+                && !bf.isFontSpecific() && !"Cp1252".equals(bf.getEncoding())
+                && !"MacRoman".equals(bf.getEncoding())) {
+            throw new PdfXConformanceException("PDF/A-1 allows a TrueType font only with the encoding WinAnsi or "
+                    + "MacRoman. Use BaseFont.IDENTITY_H for " + bf.getPostscriptFontName() + ".");
+        }
     }
 
     void eliminateFontSubset(PdfDictionary fonts) {

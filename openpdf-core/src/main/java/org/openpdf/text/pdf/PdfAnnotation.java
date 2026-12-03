@@ -919,7 +919,8 @@ public class PdfAnnotation extends PdfDictionary {
     }
 
     private void addFKey() {
-        if (writer.isPdfA1()) {
+        // PDF/A requires the F key in all annotations, and the print flag in all that are not a Popup
+        if (writer != null && writer.isPdfA()) {
             put(PdfName.F, new PdfNumber(FLAGS_PRINT));
         }
     }

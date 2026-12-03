@@ -1300,6 +1300,11 @@ class TrueTypeFont extends BaseFont {
                         encoding.equals("Cp1252") ? PdfName.WIN_ANSI_ENCODING : PdfName.MAC_ROMAN_ENCODING);
             } else {
                 PdfDictionary enc = new PdfDictionary(PdfName.ENCODING);
+                if (!cff) {
+                    // a non-symbolic TrueType font needs a base encoding for its glyphs to be found by name, and
+                    // PDF/A-2 and PDF/A-3 require it (rule 6.2.11.6). All the codes in use are in the differences.
+                    enc.put(PdfName.BASEENCODING, PdfName.WIN_ANSI_ENCODING);
+                }
                 PdfArray dif = new PdfArray();
                 boolean gap = true;
                 for (int k = firstChar; k <= lastChar; ++k) {
