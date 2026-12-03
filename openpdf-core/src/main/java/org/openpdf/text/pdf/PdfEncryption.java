@@ -565,6 +565,11 @@ public class PdfEncryption {
     public void setupByEncryptionKey(byte[] key, int keylength) {
         mkey = new byte[keylength / 8];
         System.arraycopy(key, 0, mkey, 0, mkey.length);
+        if (revision >= AES_256_V3) {
+            // AESV3 uses the file encryption key for all objects, as setHashKey does not derive object keys
+            this.key = mkey.clone();
+            keySize = mkey.length;
+        }
     }
 
     public void setHashKey(int number, int generation) {
@@ -617,20 +622,27 @@ public class PdfEncryption {
                 dic.put(PdfName.SUBFILTER, PdfName.ADBE_PKCS7_S4);
                 dic.put(PdfName.RECIPIENTS, recipients);
             } else {
-                dic.put(PdfName.R, new PdfNumber(AES_128));
-                dic.put(PdfName.V, new PdfNumber(4));
-                dic.put(PdfName.SUBFILTER, PdfName.ADBE_PKCS7_S5);
-
                 PdfDictionary stdcf = new PdfDictionary();
                 stdcf.put(PdfName.RECIPIENTS, recipients);
                 if (!encryptMetadata) {
                     stdcf.put(PdfName.ENCRYPTMETADATA, PdfBoolean.PDFFALSE);
                 }
 
-                if (revision == AES_128) {
-                    stdcf.put(PdfName.CFM, PdfName.AESV2);
+                dic.put(PdfName.SUBFILTER, PdfName.ADBE_PKCS7_S5);
+                if (revision == AES_256_V3) {
+                    // ISO 32000-2, 7.6.5.3: AES-256 crypt filter of the public-key security handler
+                    dic.put(PdfName.V, new PdfNumber(5));
+                    dic.put(PdfName.LENGTH, new PdfNumber(256));
+                    stdcf.put(PdfName.CFM, PdfName.AESV3);
+                    stdcf.put(PdfName.LENGTH, new PdfNumber(256));
                 } else {
-                    stdcf.put(PdfName.CFM, PdfName.V2);
+                    dic.put(PdfName.R, new PdfNumber(AES_128));
+                    dic.put(PdfName.V, new PdfNumber(4));
+                    if (revision == AES_128) {
+                        stdcf.put(PdfName.CFM, PdfName.AESV2);
+                    } else {
+                        stdcf.put(PdfName.CFM, PdfName.V2);
+                    }
                 }
                 PdfDictionary cf = new PdfDictionary();
                 cf.put(PdfName.DEFAULTCRYPTFILTER, stdcf);
@@ -649,7 +661,8 @@ public class PdfEncryption {
             byte[] encodedRecipient = null;
 
             try {
-                md = MessageDigest.getInstance("SHA-1");
+                // ISO 32000-2, 7.6.5.3: SHA-256 for AESV3, SHA-1 for the older crypt filters
+                md = MessageDigest.getInstance(revision == AES_256_V3 ? "SHA-256" : "SHA-1");
                 md.update(publicKeyHandler.getSeed());
                 for (int i = 0; i < publicKeyHandler.getRecipientsSize(); i++) {
                     encodedRecipient = publicKeyHandler.getEncodedRecipient(i);

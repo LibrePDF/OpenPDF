@@ -1674,17 +1674,42 @@ public class PdfReader implements PdfViewerPreferences, Closeable {
 
                     recipients = (PdfArray) dic.get(PdfName.RECIPIENTS);
                 }
+                case 5 -> {
+                    PdfDictionary cf = enc.getAsDict(PdfName.CF);
+                    PdfDictionary dic = cf == null ? null : cf.getAsDict(PdfName.DEFAULTCRYPTFILTER);
+                    if (dic == null) {
+                        throw new InvalidPdfException(
+                                MessageLocalization
+                                        .getComposedMessage("defaultcryptfilter.not.found.encryption"));
+                    }
+                    if (!PdfName.AESV3.equals(dic.get(PdfName.CFM))) {
+                        throw new UnsupportedPdfException(
+                                MessageLocalization
+                                        .getComposedMessage("no.compatible.encryption.found"));
+                    }
+                    cryptoMode = PdfWriter.ENCRYPTION_AES_256_V3;
+                    lengthValue = 256;
+                    PdfObject em = dic.get(PdfName.ENCRYPTMETADATA);
+                    if (em != null && em.toString().equals(FALSE)) {
+                        cryptoMode |= PdfWriter.DO_NOT_ENCRYPT_METADATA;
+                    }
+                    recipients = dic.getAsArray(PdfName.RECIPIENTS);
+                }
                 default -> {
                     throw new UnsupportedPdfException(
                             MessageLocalization.getComposedMessage(
                                     "unknown.encryption.type.v.eq.1", rValue));
                 }
             }
+            if (recipients == null) {
+                throw new InvalidPdfException(
+                        MessageLocalization.getComposedMessage("bad.certificate.and.key"));
+            }
             BouncyCastleHelper.checkCertificateEncodingOrThrowException(certificate);
             byte[] envelopedData = BouncyCastleHelper.getEnvelopedData(recipients, strings, certificate, certificateKey,
                     certificateKeyProvider);
 
-            if (envelopedData == null) {
+            if (envelopedData == null || envelopedData.length < PdfPublicKeySecurityHandler.SEED_LENGTH) {
                 throw new UnsupportedPdfException(
                         MessageLocalization.getComposedMessage("bad.certificate.and.key"));
             }
@@ -1692,8 +1717,9 @@ public class PdfReader implements PdfViewerPreferences, Closeable {
             MessageDigest md;
 
             try {
-                md = MessageDigest.getInstance("SHA-1");
-                md.update(envelopedData, 0, 20);
+                // ISO 32000-2, 7.6.5.3: SHA-256 for AESV3, SHA-1 for the older crypt filters
+                md = MessageDigest.getInstance(lengthValue == 256 ? "SHA-256" : "SHA-1");
+                md.update(envelopedData, 0, PdfPublicKeySecurityHandler.SEED_LENGTH);
                 for (int i = 0; i < recipients.size(); i++) {
                     byte[] encodedRecipient = recipients.getPdfObject(i).getBytes();
                     md.update(encodedRecipient);
