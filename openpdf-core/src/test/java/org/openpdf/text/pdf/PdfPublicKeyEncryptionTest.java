@@ -59,7 +59,7 @@ class PdfPublicKeyEncryptionTest {
     }
 
     private static X509Certificate selfSigned(String subject, BigInteger serial, KeyPair keys) throws Exception {
-        return certificate(subject, serial, keys, "CN=Recipient", keys);
+        return certificate(subject, serial, keys, subject, keys);
     }
 
     private static X509Certificate issued(String subject, BigInteger serial, KeyPair keys) throws Exception {
@@ -70,9 +70,8 @@ class PdfPublicKeyEncryptionTest {
             KeyPair issuerKeys) throws Exception {
         Date from = new Date(System.currentTimeMillis() - 86_400_000L);
         Date to = new Date(System.currentTimeMillis() + 86_400_000L);
-        X500Name issuerName = new X500Name(keys == issuerKeys ? subject : issuer);
         return new JcaX509CertificateConverter().getCertificate(
-                new JcaX509v3CertificateBuilder(issuerName, serial, from, to, new X500Name(subject), keys.getPublic())
+                new JcaX509v3CertificateBuilder(new X500Name(issuer), serial, from, to, new X500Name(subject), keys.getPublic())
                         .build(new JcaContentSignerBuilder("SHA256withRSA").build(issuerKeys.getPrivate())));
     }
 
