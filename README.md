@@ -177,17 +177,35 @@ More details: [Contributing](CONTRIBUTING.md)
 
 ## Dependencies
 
-### Java version
+### Supported Java versions
 
-We have now different versions of OpenPDF, and they require different versions of Java:
+We have different versions of OpenPDF, and they require different versions of Java:
 
-- OpenPDF 4.0 and later (the `master` branch) requires Java 25 or later.
-- OpenPDF 2.1 to 3.0 requires Java 21 or later. OpenPDF 3.0 is maintained in the
-  [3.0-java21](https://github.com/LibrePDF/OpenPDF/tree/3.0-java21) branch, which is the branch to use
-  if you need Java 21.
-- The 2.0.x Branch requires Java 17 or later.
-- The 1.4.x Branch requires Java 11 or later.
-- The 1.3.x Branch requires Java 8 or later.
+| OpenPDF version | Java version | branch       |
+|-----------------|--------------|--------------|
+| 4.0 and later   | 25 or later  | `master`     |
+| 3.0             | 21 or later  | `3.0-java21` |
+| 2.0             | 17 or later  | `2.0-java17` |
+| 1.4             | 11 or later  | `1.4-java11` |
+| 1.3             | 8 or later   | `1.3-java8`  |
+
+These branches are abandoned, in favor of the latest Java 17 branch: `2.2-java21`, and `2.4`
+
+#### Development and older branches
+
+Development is done basically to the `master` branch (4.0). Older versions are not developed actively anymore. If you
+are using older versions, please consider upgrading to the latest one.
+
+If you are locked to older versions, because of your java environment, and you want to contribute, please make sure,
+that the contribution goes to the branch you want and all branches above it.
+
+For example: if you have a fix for 1.3, create also PRs for 1.4, 2.0, 3.0 and master, as long as the fix is needed
+in the version too.
+
+If you would like to have something backported from master to an older version, please make the fixes also for all
+versions between.
+
+Example: You would like to have a fix from `master` in 2.0, so please create also a PR for 3.0.
 
 ### Dependencies of the modules
 
