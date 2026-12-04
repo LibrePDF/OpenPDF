@@ -300,6 +300,7 @@ the.compression.1.is.not.supported=The compression {1} is not supported.
 the.digest.1.is.not.suitable.for.2=The digest {1} is not suitable for {2}. Use SHA-512.
 the.document.has.been.closed.you.can.t.add.any.elements=The document has been closed. You can't add any Elements.
 the.document.has.no.catalog.object=The document has no catalog object.
+the.document.has.no.page.root=The document has no page root.
 the.document.has.no.pages=The document has no pages.
 the.document.is.not.open.yet.you.can.only.add.meta.information=The document is not open yet; you can only add Meta information.
 the.document.is.not.open=The document is not open.

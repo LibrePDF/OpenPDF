@@ -1910,6 +1910,9 @@ public class PdfReader implements PdfViewerPreferences, Closeable {
             throw new InvalidPdfException(MessageLocalization.getComposedMessage("the.document.has.no.catalog.object"));
         }
         rootPages = catalog.getAsDict(PdfName.PAGES);
+        if (rootPages == null) {
+            throw new InvalidPdfException(MessageLocalization.getComposedMessage("the.document.has.no.page.root"));
+        }
         pageRefs = new PageRefs(this);
     }
 
@@ -4419,20 +4422,21 @@ public class PdfReader implements PdfViewerPreferences, Closeable {
         }
 
         private void iteratePages(PRIndirectReference rpage) {
-            PdfDictionary page = (PdfDictionary) getPdfObject(rpage);
-            if (page == null) {
+            if (!(getPdfObject(rpage) instanceof PdfDictionary page)) {
+                // a missing object, or a kid that is not a page or a branch
                 return;
             }
             PdfArray kidsPR = page.getAsArray(PdfName.KIDS);
             // reference to a leaf
             if (kidsPR == null) {
                 page.put(PdfName.TYPE, PdfName.PAGE);
-                PdfDictionary dic = pageInh.get(pageInh.size() - 1);
-                PdfName key;
-                for (Object o : dic.getKeys()) {
-                    key = (PdfName) o;
-                    if (page.get(key) == null) {
-                        page.put(key, dic.get(key));
+                // a leaf that is the root of the page tree has no attributes to inherit
+                if (!pageInh.isEmpty()) {
+                    PdfDictionary dic = pageInh.get(pageInh.size() - 1);
+                    for (PdfName key : dic.getKeys()) {
+                        if (page.get(key) == null) {
+                            page.put(key, dic.get(key));
+                        }
                     }
                 }
                 if (page.get(PdfName.MEDIABOX) == null) {
@@ -4503,7 +4507,9 @@ public class PdfReader implements PdfViewerPreferences, Closeable {
                 PdfArray kids = (PdfArray) PdfReader.getPdfObjectRelease(top.get(PdfName.KIDS));
                 for (PdfObject pdfObject : kids.getElements()) {
                     PRIndirectReference ref = (PRIndirectReference) pdfObject;
-                    PdfDictionary dic = (PdfDictionary) getPdfObject(ref);
+                    if (!(getPdfObject(ref) instanceof PdfDictionary dic)) {
+                        throw new InvalidPdfException(MessageLocalization.getComposedMessage("invalid.page.tree"));
+                    }
                     int last = reader.lastXrefPartial;
                     PdfObject count = getPdfObjectRelease(dic.get(PdfName.COUNT));
                     PdfArray childKids = (PdfArray) getPdfObjectRelease(dic.get(PdfName.KIDS));
