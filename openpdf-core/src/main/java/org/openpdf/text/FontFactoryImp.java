@@ -49,12 +49,11 @@
 
 package org.openpdf.text;
 
-import org.openpdf.text.html.Markup;
-import org.openpdf.text.pdf.BaseFont;
 import java.awt.Color;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Enumeration;
 import java.util.HashMap;
 import java.util.List;
@@ -64,6 +63,8 @@ import java.util.Properties;
 import java.util.Set;
 import java.util.concurrent.locks.ReadWriteLock;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
+import org.openpdf.text.html.Markup;
+import org.openpdf.text.pdf.BaseFont;
 
 
 /**
@@ -242,10 +243,10 @@ public class FontFactoryImp implements FontProvider {
     }
 
     /**
-     * Constructs a <CODE>Font</CODE>-object for a font name that comes from a document, for example the face name
-     * of a font in an image or in HTML. Other than {@link #getFont(String, String, boolean, float, int, Color)},
-     * this method never uses the name as the path or URL of a font file: the name is only resolved against the
-     * registered fonts, the registered font families and the built-in fonts.
+     * Constructs a <CODE>Font</CODE>-object for a font name that comes from a document, for example the face name of a
+     * font in an image or in HTML. Other than {@link #getFont(String, String, boolean, float, int, Color)}, this method
+     * never uses the name as the path or URL of a font file: the name is only resolved against the registered fonts,
+     * the registered font families and the built-in fonts.
      *
      * @param fontname the name of the font
      * @param encoding the encoding of the font
@@ -564,7 +565,7 @@ public class FontFactoryImp implements FontProvider {
                 tmp = new ArrayList<>();
                 tmp.add(fullName);
                 fontFamilies.put(familyName, tmp);
-            } else {
+            } else if (!tmp.contains(fullName)) {
                 int fullNameLength = fullName.length();
                 boolean inserted = false;
                 for (int j = 0; j < tmp.size(); ++j) {
@@ -774,6 +775,27 @@ public class FontFactoryImp implements FontProvider {
 
     public Set<String> getRegisteredFamilies() {
         return Utilities.getKeySet(fontFamilies);
+    }
+
+    /**
+     * Gets the font names registered for a given font family. Package-private: intended for testing the deduplication
+     * done by {@link #registerFamily}, not part of the public API.
+     *
+     * @param family the font family (case-insensitive)
+     * @return an unmodifiable copy of the registered font names for the family, or an empty list if the family is not
+     * registered
+     */
+    List<String> getRegisteredFamily(String family) {
+        lock.readLock().lock();
+        try {
+            List<String> members = fontFamilies.get(family.toLowerCase(Locale.ROOT));
+            if (members == null) {
+                return Collections.emptyList();
+            }
+            return Collections.unmodifiableList(new ArrayList<>(members));
+        } finally {
+            lock.readLock().unlock();
+        }
     }
 
     /**
