@@ -145,6 +145,10 @@ public class PdfTextExtractor {
 
     private byte[] getContentBytesFromContentObject(PdfObject contentObject, Set<Integer> visited)
             throws IOException {
+        if (contentObject == null) {
+            // a page without /Contents, or a reference to a missing object, is empty
+            return new byte[0];
+        }
         final byte[] result;
         switch (contentObject.type()) {
             case PdfObject.INDIRECT -> {
@@ -174,7 +178,8 @@ public class PdfTextExtractor {
                 }
                 result = allBytes.toByteArray();
             }
-            default -> throw new IllegalStateException("Unable to handle Content of type " + contentObject.getClass());
+            // the null object, or content of a type that is not allowed, is empty as in PdfReader.getPageContent
+            default -> result = new byte[0];
         }
         return result;
     }
