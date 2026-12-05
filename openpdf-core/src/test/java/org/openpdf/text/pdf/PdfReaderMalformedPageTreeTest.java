@@ -85,6 +85,49 @@ class PdfReaderMalformedPageTreeTest {
         assertPageNotFound(pdf);
     }
 
+    @Test
+    void kidThatIsNotADictionaryIsSkipped() throws Exception {
+        byte[] pdf = pdf(CATALOG, "<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>", "42",
+                "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] >>");
+
+        try (PdfReader reader = new PdfReader(pdf)) {
+            assertThat(reader.getNumberOfPages()).isEqualTo(1);
+            assertThat(reader.getPageN(1).get(PdfName.TYPE)).isEqualTo(PdfName.PAGE);
+        }
+    }
+
+    @Test
+    void partialReadOfKidThatIsNotADictionaryIsReported() throws Exception {
+        byte[] pdf = pdf(CATALOG, "<< /Type /Pages /Kids [3 0 R] /Count 1 >>", "42");
+
+        assertPageNotFound(pdf);
+    }
+
+    @Test
+    void rootThatIsAPageIsReadAsOnePage() throws Exception {
+        byte[] pdf = pdf(CATALOG, "<< /Type /Page /MediaBox [0 0 100 100] >>");
+
+        try (PdfReader reader = new PdfReader(pdf)) {
+            assertThat(reader.getNumberOfPages()).isEqualTo(1);
+            assertThat(reader.getPageSize(1).getWidth()).isEqualTo(100);
+        }
+    }
+
+    @Test
+    void catalogWithoutPageTreeIsReported() {
+        byte[] withoutPages = pdf("<< /Type /Catalog >>");
+        byte[] pagesNotADictionary = pdf(CATALOG, "42");
+
+        for (byte[] pdf : new byte[][] {withoutPages, pagesNotADictionary}) {
+            assertThatThrownBy(() -> new PdfReader(pdf).close())
+                    .isInstanceOf(InvalidPdfException.class)
+                    .hasMessage("The document has no page root.");
+            assertThatThrownBy(() -> new PdfReader(new RandomAccessFileOrArray(pdf), null).close())
+                    .isInstanceOf(InvalidPdfException.class)
+                    .hasMessage("The document has no page root.");
+        }
+    }
+
     private static void assertPageNotFound(byte[] pdf) throws Exception {
         try (PdfReader reader = new PdfReader(new RandomAccessFileOrArray(pdf), null)) {
             assertTimeoutPreemptively(ofSeconds(5), () ->
