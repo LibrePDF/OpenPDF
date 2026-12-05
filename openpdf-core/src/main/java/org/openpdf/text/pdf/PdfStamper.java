@@ -122,8 +122,14 @@ public class PdfStamper
      * @param reader     the original document. It cannot be reused
      * @param os         the output stream
      * @param pdfVersion the new pdf version or '\0' to keep the same version as the original document
-     * @param append     if <CODE>true</CODE> appends the document changes as a new revision. This is only useful for
-     *                   multiple signatures as nothing is gained in speed or memory
+     * @param append     if <CODE>true</CODE> the document changes are appended as a new revision: the output starts
+     *                   with the original bytes, unchanged, and is followed by the new revision containing only the
+     *                   new and modified objects. This is considerably faster and uses less memory than rewriting the
+     *                   whole document, which the default constructors do. It also keeps existing signatures valid,
+     *                   which makes it the usual choice for adding signatures. Append mode requires an error-free
+     *                   document, cannot change the encryption status and does not support flattening of form fields
+     *                   or free text annotations. If <CODE>false</CODE> the whole document is rewritten as a new
+     *                   revision
      * @throws DocumentException on error
      * @throws IOException       on error
      */

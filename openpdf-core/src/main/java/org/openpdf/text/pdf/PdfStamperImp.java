@@ -113,7 +113,10 @@ class PdfStamperImp extends PdfWriter {
      * @param reader     the read PDF
      * @param os         the output destination
      * @param pdfVersion the new pdf version or '\0' to keep the same version as the original document
-     * @param append
+     * @param append     if <CODE>true</CODE> the document changes are appended as a new revision: the original bytes
+     *                   of the document are copied unchanged and only the new and modified objects are written, which
+     *                   is considerably faster than rewriting the whole document. If <CODE>false</CODE> the whole
+     *                   document is rewritten as a new revision
      * @throws DocumentException on error
      * @throws IOException
      */
