@@ -1027,6 +1027,10 @@ public abstract class PdfContentStreamHandler {
     }
 
     private static byte[] collectContentBytes(PdfObject object, Set<Integer> visited) throws IOException {
+        if (object == null) {
+            // a page without /Contents, or a reference to a missing object, is empty
+            return new byte[0];
+        }
         switch (object.type()) {
             case PdfObject.INDIRECT -> {
                 PdfObject target = PdfReader.getPdfObject(object);
@@ -1047,7 +1051,10 @@ public abstract class PdfContentStreamHandler {
                 }
                 return baos.toByteArray();
             }
-            default -> throw new IllegalStateException("Unsupported type: " + object.getClass().getCanonicalName());
+            default -> {
+                // the null object, or content of a type that is not allowed, is empty as in PdfReader.getPageContent
+                return new byte[0];
+            }
         }
     }
 
