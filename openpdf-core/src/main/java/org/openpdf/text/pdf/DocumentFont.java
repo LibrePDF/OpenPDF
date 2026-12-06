@@ -120,11 +120,25 @@ public class DocumentFont extends BaseFont {
      * Creates a new instance of DocumentFont
      */
     DocumentFont(PRIndirectReference refFont) {
+        this(refFont, (PdfDictionary) PdfReader.getPdfObject(refFont));
+    }
+
+    /**
+     * Creates a new instance of DocumentFont from a font dictionary that is a direct object, and so has no indirect
+     * reference.
+     *
+     * @param font the font dictionary
+     */
+    DocumentFont(PdfDictionary font) {
+        this(null, font);
+    }
+
+    private DocumentFont(PRIndirectReference refFont, PdfDictionary font) {
         encoding = "";
         fontSpecific = false;
         this.refFont = refFont;
         fontType = FONT_TYPE_DOCUMENT;
-        font = (PdfDictionary) PdfReader.getPdfObject(refFont);
+        this.font = font;
         Objects.requireNonNull(font, "The font reference does not resolve to a font dictionary");
         PdfName asName = font.getAsName(PdfName.BASEFONT);
         if (asName != null) {
