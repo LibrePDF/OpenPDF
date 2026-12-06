@@ -86,7 +86,22 @@ public class CMapAwareDocumentFont extends DocumentFont {
     public CMapAwareDocumentFont(PRIndirectReference refFont) {
         super(refFont);
         fontDic = (PdfDictionary) PdfReader.getPdfObjectRelease(refFont);
+        init();
+    }
 
+    /**
+     * Creates an instance of a CMapAwareFont based on a font dictionary that is a direct object, for example a font
+     * dictionary written directly in the /Font dictionary of the resources of a page.
+     *
+     * @param fontDic the font dictionary
+     */
+    public CMapAwareDocumentFont(PdfDictionary fontDic) {
+        super(fontDic);
+        this.fontDic = fontDic;
+        init();
+    }
+
+    private void init() {
         processToUnicode();
         if (toUnicodeCmap == null) {
             processUni2Byte();

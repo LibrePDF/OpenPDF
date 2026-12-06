@@ -97,12 +97,13 @@ public abstract class PdfContentStreamHandler {
      */
     protected Stack<GraphicsState> gsStack;
     /**
-     * Fonts already parsed by this handler, keyed by the object number of their font dictionary.
+     * Fonts already parsed by this handler, keyed by the object number of their font dictionary, or by the font
+     * dictionary itself if it is a direct object.
      * Constructing a {@link CMapAwareDocumentFont} parses the embedded font program and the
      * ToUnicode CMap, which is far too expensive to repeat for every Tf operator in the content
      * stream (issue #1268: a page selecting fonts hundreds of times used gigabytes of memory).
      */
-    private final Map<Integer, CMapAwareDocumentFont> documentFontCache = new HashMap<>();
+    private final Map<Object, CMapAwareDocumentFont> documentFontCache = new HashMap<>();
     /**
      * The form XObjects whose content is being processed right now: the object number for a form that is an
      * indirect object, the stream itself otherwise. A form that draws itself, directly or through other forms,
@@ -152,6 +153,17 @@ public abstract class PdfContentStreamHandler {
     protected CMapAwareDocumentFont getFont(PRIndirectReference fontRef) {
         return documentFontCache.computeIfAbsent(fontRef.getNumber(),
                 _ -> new CMapAwareDocumentFont(fontRef));
+    }
+
+    /**
+     * Returns the parsed font for a font dictionary that is a direct object in the resources, reusing a previously
+     * parsed instance when the same font is selected more than once by this content stream.
+     *
+     * @param fontDictionary the font dictionary
+     * @return the parsed font
+     */
+    protected CMapAwareDocumentFont getFont(PdfDictionary fontDictionary) {
+        return documentFontCache.computeIfAbsent(fontDictionary, _ -> new CMapAwareDocumentFont(fontDictionary));
     }
 
     public void registerContentOperator(ContentOperator operator) {
@@ -606,7 +618,10 @@ public abstract class PdfContentStreamHandler {
 
             PdfDictionary fontsDictionary = resources.getAsDict(PdfName.FONT);
             PdfObject pdfObject = fontsDictionary.get(fontResourceName);
-            CMapAwareDocumentFont font = handler.getFont((PRIndirectReference) pdfObject);
+            // a font dictionary is usually an indirect object, but it may also be written directly in the resources
+            CMapAwareDocumentFont font = pdfObject instanceof PdfDictionary fontDictionary
+                    ? handler.getFont(fontDictionary)
+                    : handler.getFont((PRIndirectReference) pdfObject);
 
             handler.graphicsState().setFont(font);
             handler.graphicsState().setFontSize(size);
