@@ -64,6 +64,19 @@ class PdfReaderMalformedPageTreeTest {
     }
 
     @Test
+    void partialReadOfRootWithoutUsableCountReadsTheWholeTree() throws Exception {
+        String page = "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] >>";
+        for (String count : new String[] {"", "/Count /One", "/Count 2 0 R", "/Count -1"}) {
+            byte[] pdf = pdf(CATALOG, "<< /Type /Pages /Kids [3 0 R 4 0 R] " + count + " >>", page, page);
+
+            try (PdfReader reader = new PdfReader(new RandomAccessFileOrArray(pdf), null)) {
+                assertThat(reader.getNumberOfPages()).as(count).isEqualTo(2);
+                assertThat(reader.getPageN(2).get(PdfName.TYPE)).as(count).isEqualTo(PdfName.PAGE);
+            }
+        }
+    }
+
+    @Test
     void partialReadOfPageMissingFromEmptyKidsIsReported() throws Exception {
         byte[] pdf = pdf(CATALOG, "<< /Type /Pages /Kids [] /Count 1 >>");
 
