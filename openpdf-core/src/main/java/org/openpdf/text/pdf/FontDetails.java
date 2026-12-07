@@ -114,7 +114,7 @@ class FontDetails {
      * <CODE>true</CODE> if the font is symbolic
      */
     boolean symbolic;
-    /** true if FOP or GlyphVector paths emitted glyph-code CIDs, disabling unicode CID mode in writeFont */
+    /** true if glyph substitution or GlyphVector paths emitted glyph-code CIDs, disabling unicode CID mode in writeFont */
     boolean glyphCodeCidsUsed;
     /**
      * <CODE>true</CODE> once the plain text path emitted a Unicode code point as CID. Glyph-code
@@ -263,22 +263,14 @@ class FontDetails {
                         String s = new String(glyph, 0, i);
                         b = s.getBytes(CJKFont.CJK_ENCODING);
 
+                    } else if (options.isGlyphSubstitutionEnabled() && !unicodeCidsEmitted
+                            && !ttu.getGlyphSubstitution().isEmpty()) {
+                        // glyph substitution emits glyph-code CIDs; once the document contains
+                        // unicode CIDs for this font, the unicode CID mode is kept instead
+                        glyphCodeCidsUsed = true;
+                        return convertToBytesWithSubstitutedGlyphs(text, options.getDocumentLanguage());
                     } else {
-                        String fileName = ((TrueTypeFontUnicode) getBaseFont()).fileName;
-                        if (options.isGlyphSubstitutionEnabled() && FopGlyphProcessor.isFopSupported()
-                                && (fileName != null && fileName.length() > 0
-                                && (fileName.contains(".ttf") || fileName.contains(".TTF")))) {
-                            if (unicodeCidsEmitted) {
-                                // glyph substitution emits glyph-code CIDs; the document already
-                                // contains unicode CIDs for this font, so keep the unicode CID mode
-                                return convertToBytesWithGlyphs(text);
-                            }
-                            glyphCodeCidsUsed = true;
-                            return FopGlyphProcessor.convertToBytesWithGlyphs(ttu, text, fileName, longTag,
-                                    options.getDocumentLanguage());
-                        } else {
-                            return convertToBytesWithGlyphs(text);
-                        }
+                        return convertToBytesWithGlyphs(text);
                     }
                 } catch (UnsupportedEncodingException e) {
                     throw new ExceptionConverter(e);
@@ -286,6 +278,29 @@ class FontDetails {
             }
         }
         return b;
+    }
+
+    /**
+     * Converts the text to glyph-code CIDs after the glyph substitution of the font. Characters the font has no glyph
+     * for are left out.
+     */
+    private byte[] convertToBytesWithSubstitutedGlyphs(String text, String language) {
+        List<GlyphSubstitution.Glyph> glyphs = new ArrayList<>(text.length());
+        text.codePoints().forEach(codePoint -> {
+            int[] metrics = ttu.getMetricsTT(codePoint);
+            if (metrics != null) {
+                glyphs.add(new GlyphSubstitution.Glyph(metrics[0], codePoint));
+            }
+        });
+        List<GlyphSubstitution.Glyph> substituted = ttu.getGlyphSubstitution().substitute(glyphs, language);
+        int[] cids = new int[substituted.size()];
+        int size = 0;
+        for (GlyphSubstitution.Glyph glyph : substituted) {
+            int code = glyph.code();
+            longTag.computeIfAbsent(code, _ -> new int[]{code, ttu.getGlyphWidth(code), glyph.codePoint()});
+            cids[size++] = code;
+        }
+        return getCJKEncodingBytes(cids, size);
     }
 
     private byte[] convertToBytesWithGlyphs(String text) throws UnsupportedEncodingException {

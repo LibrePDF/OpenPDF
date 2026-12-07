@@ -82,6 +82,11 @@ class TrueTypeFontUnicode extends TrueTypeFont implements Comparator<int[]> {
     Map<Integer, Integer> inverseCmap;
 
     /**
+     * The glyph substitution of the font, read when it is first used.
+     */
+    private volatile GlyphSubstitution glyphSubstitution;
+
+    /**
      * Creates a new TrueType font addressed by Unicode characters. The font will always be embedded.
      *
      * @param ttFile the location of the font on file. The file must end in '.ttf'. The modifiers after the name are
@@ -734,6 +739,39 @@ class TrueTypeFontUnicode extends TrueTypeFont implements Comparator<int[]> {
         }
 
         return result.values().toArray(new int[0][]);
+    }
+
+    /**
+     * Returns the glyph substitution of the font, read from its GSUB table when it is first used.
+     *
+     * @return the glyph substitution, {@link GlyphSubstitution#NONE} if the font has no usable GSUB table
+     */
+    GlyphSubstitution getGlyphSubstitution() {
+        GlyphSubstitution result = glyphSubstitution;
+        if (result == null) {
+            result = GlyphSubstitution.of(readGsubTable());
+            glyphSubstitution = result;
+        }
+        return result;
+    }
+
+    private byte[] readGsubTable() {
+        int[] location = tables == null ? null : tables.get("GSUB");
+        if (location == null || location[1] <= 0) {
+            return null;
+        }
+        try (RandomAccessFileOrArray file = new RandomAccessFileOrArray(rf)) {
+            file.reOpen();
+            if ((long) location[0] + location[1] > file.length()) {
+                return null;
+            }
+            byte[] table = new byte[location[1]];
+            file.seek(location[0]);
+            file.readFully(table);
+            return table;
+        } catch (IOException _) {
+            return null;
+        }
     }
 
     /**
