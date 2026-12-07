@@ -213,7 +213,7 @@ The `openpdf` artifact has no required dependencies. This is what each module of
 
 | Module                | Required                                               | Optional                           |
 |-----------------------|--------------------------------------------------------|------------------------------------|
-| `openpdf`             | None                                                   | BouncyCastle, Apache FOP, Brotli4j |
+| `openpdf`             | None                                                   | BouncyCastle, Brotli4j             |
 | `openpdf-html`        | `openpdf`, `org.htmlunit:neko-htmlunit`                | `org.slf4j:slf4j-api` for logging  |
 | `openpdf-renderer`    | `openpdf`                                              |                                    |
 | `openpdf-kotlin`      | `openpdf`, `openpdf-html`, the Kotlin standard library |                                    |
@@ -228,14 +228,12 @@ An optional dependency is not pulled in transitively. Add it to your project if 
   * Provider (`org.bouncycastle:bcprov-jdk18on` or `org.bouncycastle:bcprov-ext-jdk18on` depending
     on which algorithm you are using)
   * PKIX/CMS (`org.bouncycastle:bcpkix-jdk18on`)
-* Apache FOP (`org.apache.xmlgraphics:fop`) for glyph substitution, see
-  [below](#supporting-complex-glyph-substitution-ligature-substitution).
 * Brotli4j (`com.aayushatharva.brotli4j:brotli4j`) for Brotli stream compression (`/BrotliDecode`), see
   [Brotli4j](#brotli4j).
 * SLF4J (`org.slf4j:slf4j-api`) is used by some classes of `openpdf-html` for logging.
 * Please refer to our [pom.xml](pom.xml) to see what version is needed.
 
-OpenPDF 4.0 no longer uses ICU4J, dom4j, JFreeChart, JCommon and the Jakarta Servlet API. The
+OpenPDF 4.0 no longer uses ICU4J, dom4j, JFreeChart, JCommon, Apache FOP and the Jakarta Servlet API. The
 [changelog](changelogs/4.0.0.md) has the details.
 
 ### OpenPDF Java package name change from com.lowagie to org.openpdf
@@ -274,9 +272,17 @@ to your project if you want to read or write Brotli-compressed PDF streams:
 
 ### Supporting complex glyph substitution/ Ligature substitution
 
-OpenPDF supports glyph substitution which is required for correct rendering of fonts ligature substitution requirements.
-FOP dependency is required to enable this feature. Refer following wiki for
-details: [wiki](https://github.com/LibrePDF/OpenPDF/wiki/Multi-byte-character-language-support-with-TTF-fonts)
+OpenPDF can substitute glyphs with the OpenType `GSUB` table of a TrueType or OpenType font, for example to use
+ligatures or the composed forms of characters with marks. It is written in plain Java and needs no extra dependency.
+It applies the `ccmp`, `locl`, `rlig`, `liga`, `clig` and `calt` features to text in fonts with `Identity-H`
+encoding. Glyph substitution is disabled by default; enable it on the document:
+
+```java
+document.setGlyphSubstitutionEnabled(true);
+```
+
+For full OpenType layout with glyph positioning, reordering and right-to-left text, use the `GlyphLayoutManager`
+described below. See also the [wiki](https://github.com/LibrePDF/OpenPDF/wiki/Multi-byte-character-language-support-with-TTF-fonts).
 
 ### Supporting OpenType layout, glyph positioning, reordering and substitution
 
