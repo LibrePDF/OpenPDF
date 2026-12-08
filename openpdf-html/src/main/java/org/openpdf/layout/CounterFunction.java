@@ -23,12 +23,20 @@ import org.openpdf.css.constants.IdentValue;
 
 import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
+import org.jspecify.annotations.Nullable;
 
 import static java.util.Locale.ROOT;
 
 public class CounterFunction {
     /** The largest number that roman numerals show, as in CSS. */
     private static final int MAX_ROMAN = 3999;
+    /** The symbols of the list styles that show a symbol instead of the counter value. */
+    private static final Map<IdentValue, String> SYMBOLS = Map.of(
+            IdentValue.DISC, "•",
+            IdentValue.CIRCLE, "◦",
+            IdentValue.SQUARE, "▪",
+            IdentValue.NONE, "");
 
     private final IdentValue _listStyleType;
     private int _counterValue;
@@ -72,30 +80,42 @@ public class CounterFunction {
      * @return the text
      */
     public static String createCounterText(IdentValue listStyle, int listCounter) {
-        if (listStyle == IdentValue.DISC) {
-            return "\u2022";
-        } else if (listStyle == IdentValue.CIRCLE) {
-            return "\u25E6";
-        } else if (listStyle == IdentValue.SQUARE) {
-            return "\u25AA";
-        } else if (listStyle == IdentValue.NONE) {
-            return "";
+        String symbol = SYMBOLS.get(listStyle);
+        if (symbol != null) {
+            return symbol;
         }
-        boolean latin = listCounter >= 1;
-        boolean roman = listCounter >= 1 && listCounter <= MAX_ROMAN;
-        if (latin && (listStyle == IdentValue.LOWER_LATIN || listStyle == IdentValue.LOWER_ALPHA)) {
-            return toLatin(listCounter).toLowerCase(ROOT);
-        } else if (latin && (listStyle == IdentValue.UPPER_LATIN || listStyle == IdentValue.UPPER_ALPHA)) {
-            return toLatin(listCounter).toUpperCase(ROOT);
-        } else if (roman && listStyle == IdentValue.LOWER_ROMAN) {
-            return toRoman(listCounter).toLowerCase(ROOT);
-        } else if (roman && listStyle == IdentValue.UPPER_ROMAN) {
-            return toRoman(listCounter).toUpperCase(ROOT);
-        } else if (listStyle == IdentValue.DECIMAL_LEADING_ZERO && listCounter >= 0 && listCounter < 10) {
+        String letters = alphabeticOrRoman(listStyle, listCounter);
+        if (letters != null) {
+            return letters;
+        }
+        if (listStyle == IdentValue.DECIMAL_LEADING_ZERO && listCounter >= 0 && listCounter < 10) {
             return "0" + listCounter;
-        } else {
-            return Integer.toString(listCounter);
         }
+        return Integer.toString(listCounter);
+    }
+
+    /**
+     * Returns the counter value in letters or roman numerals, or {@code null} if the style is neither or the value is
+     * outside its range.
+     */
+    @Nullable
+    private static String alphabeticOrRoman(IdentValue listStyle, int listCounter) {
+        if (listCounter < 1) {
+            return null;
+        }
+        if (listStyle == IdentValue.LOWER_LATIN || listStyle == IdentValue.LOWER_ALPHA) {
+            return toLatin(listCounter).toLowerCase(ROOT);
+        }
+        if (listStyle == IdentValue.UPPER_LATIN || listStyle == IdentValue.UPPER_ALPHA) {
+            return toLatin(listCounter);
+        }
+        if (listCounter > MAX_ROMAN) {
+            return null;
+        }
+        if (listStyle == IdentValue.LOWER_ROMAN) {
+            return toRoman(listCounter).toLowerCase(ROOT);
+        }
+        return listStyle == IdentValue.UPPER_ROMAN ? toRoman(listCounter) : null;
     }
 
 
