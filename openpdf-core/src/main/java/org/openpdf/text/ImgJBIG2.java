@@ -92,8 +92,7 @@ public class ImgJBIG2 extends Image {
      * @param data    the raw image data
      * @param globals JBIG2 globals
      */
-    // MD5 is only used as a fingerprint to recognise identical JBIG2 globals, not for security
-    @SuppressWarnings("java:S4790")
+    // a SHA-256 fingerprint recognises identical JBIG2 globals; MD5 is not available on a JVM in FIPS mode
     public ImgJBIG2(int width, int height, byte[] data, byte[] globals) {
         super((URL) null);
         type = JBIG2;
@@ -108,7 +107,7 @@ public class ImgJBIG2 extends Image {
             this.global = globals;
             MessageDigest md;
             try {
-                md = MessageDigest.getInstance("MD5");
+                md = MessageDigest.getInstance("SHA-256");
                 md.update(this.global);
                 this.globalHash = md.digest();
             } catch (Exception e) {

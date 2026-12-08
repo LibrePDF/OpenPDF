@@ -223,8 +223,8 @@ The `openpdf` artifact has no required dependencies. This is what each module of
 
 An optional dependency is not pulled in transitively. Add it to your project if you use the feature that needs it:
 
-* [BouncyCastle](https://www.bouncycastle.org/) is used to sign and encrypt PDF files, so it is a recommended
-  dependency.
+* [BouncyCastle](https://www.bouncycastle.org/) is used to sign PDF files and to encrypt them for certificates,
+  so it is a recommended dependency. Encryption with a password works without it.
   * Provider (`org.bouncycastle:bcprov-jdk18on` or `org.bouncycastle:bcprov-ext-jdk18on` depending
     on which algorithm you are using)
   * PKIX/CMS (`org.bouncycastle:bcpkix-jdk18on`)
@@ -233,6 +233,10 @@ An optional dependency is not pulled in transitively. Add it to your project if 
 * `openpdf-html` logs with the `System.Logger` of the JDK. To send its log messages to SLF4J, add
   `org.slf4j:slf4j-jdk-platform-logging`.
 * Please refer to our [pom.xml](pom.xml) to see what version is needed.
+
+On a JVM in FIPS mode, encrypt with AES-256 (`PdfWriter.ENCRYPTION_AES_256_V3`). OpenPDF takes AES and the
+message digests from the security providers of the JVM, and only uses MD5 for RC4 and AES-128 encryption, which
+the PDF specification defines with MD5. Signing and encryption for certificates use BouncyCastle.
 
 OpenPDF 4.0 no longer uses ICU4J, dom4j, JFreeChart, JCommon, Apache FOP and the Jakarta Servlet API. The
 [changelog](changelogs/4.0.0.md) has the details.

@@ -156,23 +156,22 @@ public class PdfSmartCopy extends PdfCopy {
          */
         private Map<Integer, Integer> serialized = new HashMap<>();
 
-        // MD5 is only used as a content fingerprint to find equal streams, not for security
-        @SuppressWarnings("java:S4790")
+        // a SHA-256 content fingerprint finds equal streams; MD5 is not available on a JVM in FIPS mode
         ByteStore(PRStream str) throws IOException {
-            MessageDigest md5;
+            MessageDigest digest;
             try {
-                md5 = MessageDigest.getInstance("MD5");
+                digest = MessageDigest.getInstance("SHA-256");
             } catch (Exception e) {
                 throw new ExceptionConverter(e);
             }
             ByteBuffer bb = new ByteBuffer();
             int level = MAX_LEVELS;
-            serObject(str, level, bb, md5);
+            serObject(str, level, bb, digest);
             this.b = bb.toByteArray();
             this.serialized = null;
         }
 
-        private void serObject(PdfObject obj, int level, ByteBuffer bb, MessageDigest md5) throws IOException {
+        private void serObject(PdfObject obj, int level, ByteBuffer bb, MessageDigest digest) throws IOException {
             if (level <= 0) {
                 throw new IOException("Max level reached");
             }
@@ -196,13 +195,13 @@ public class PdfSmartCopy extends PdfCopy {
             }
             if (obj.isStream()) {
                 bb.append("$B");
-                serDic((PdfDictionary) obj, level - 1, bb, md5);
-                md5.reset();
-                bb.append(md5.digest(PdfReader.getStreamBytesRaw((PRStream) obj)));
+                serDic((PdfDictionary) obj, level - 1, bb, digest);
+                digest.reset();
+                bb.append(digest.digest(PdfReader.getStreamBytesRaw((PRStream) obj)));
             } else if (obj.isDictionary()) {
-                serDic((PdfDictionary) obj, level - 1, bb, md5);
+                serDic((PdfDictionary) obj, level - 1, bb, digest);
             } else if (obj.isArray()) {
-                serArray((PdfArray) obj, level - 1, bb, md5);
+                serArray((PdfArray) obj, level - 1, bb, digest);
             } else if (obj.isString()) {
                 bb.append("$S").append(obj.toString());
             } else if (obj.isName()) {
@@ -212,7 +211,7 @@ public class PdfSmartCopy extends PdfCopy {
             }
         }
 
-        private void serDic(PdfDictionary dic, int level, ByteBuffer bb, MessageDigest md5) throws IOException {
+        private void serDic(PdfDictionary dic, int level, ByteBuffer bb, MessageDigest digest) throws IOException {
             bb.append("$D");
             if (level <= 0) {
                 throw new IOException("Max level reached");
@@ -220,18 +219,18 @@ public class PdfSmartCopy extends PdfCopy {
             Object[] keys = dic.getKeys().toArray();
             Arrays.sort(keys);
             for (Object key : keys) {
-                serObject((PdfObject) key, level, bb, md5);
-                serObject(dic.get((PdfName) key), level, bb, md5);
+                serObject((PdfObject) key, level, bb, digest);
+                serObject(dic.get((PdfName) key), level, bb, digest);
             }
         }
 
-        private void serArray(PdfArray array, int level, ByteBuffer bb, MessageDigest md5) throws IOException {
+        private void serArray(PdfArray array, int level, ByteBuffer bb, MessageDigest digest) throws IOException {
             bb.append("$A");
             if (level <= 0) {
                 throw new IOException("Max level reached");
             }
             for (int k = 0; k < array.size(); ++k) {
-                serObject(array.getPdfObject(k), level, bb, md5);
+                serObject(array.getPdfObject(k), level, bb, digest);
             }
         }
 
