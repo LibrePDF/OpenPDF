@@ -1794,6 +1794,18 @@ public class PdfName extends PdfObject implements Comparable<PdfName> {
      */
     public static final PdfName NAMES = new PdfName("Names");
     /**
+     * The type of a structure namespace dictionary of PDF 2.0.
+     */
+    public static final PdfName NAMESPACE = new PdfName("Namespace");
+    /**
+     * The array of the structure namespaces of a structure tree root of PDF 2.0.
+     */
+    public static final PdfName NAMESPACES = new PdfName("Namespaces");
+    /**
+     * The namespace of a structure element, or the URI of a structure namespace, of PDF 2.0.
+     */
+    public static final PdfName NS = new PdfName("NS");
+    /**
      * A name.
      *
      * @since 2.1.6

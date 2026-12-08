@@ -123,6 +123,22 @@ public class PdfStructureElement extends PdfDictionary {
         return parent;
     }
 
+    /**
+     * Sets the structure namespace of PDF 2.0 that defines the structure type of this element. Without a namespace
+     * the type belongs to the standard structure namespace of PDF 1.7. PDF/UA-2 requires the {@code Document}
+     * element at the root of the structure tree in the namespace {@link PdfStructureNamespace#PDF_2_0}.
+     *
+     * @param namespace the namespace, from {@link PdfStructureTreeRoot#getNamespace(String)} of the structure tree
+     *                  of this element
+     * @throws IllegalArgumentException if the namespace belongs to another structure tree
+     */
+    public void setNamespace(PdfStructureNamespace namespace) {
+        if (top.getNamespace(namespace.getNamespaceUri()) != namespace) {
+            throw new IllegalArgumentException("The namespace belongs to another structure tree.");
+        }
+        put(PdfName.NS, namespace.getReference());
+    }
+
     void setPageMark(int page, int mark) {
         if (mark >= 0) {
             put(PdfName.K, new PdfNumber(mark));

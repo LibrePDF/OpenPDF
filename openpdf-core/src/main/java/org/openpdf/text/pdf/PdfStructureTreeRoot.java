@@ -50,6 +50,7 @@ package org.openpdf.text.pdf;
 
 import java.io.IOException;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
@@ -67,6 +68,9 @@ public class PdfStructureTreeRoot extends PdfDictionary {
 
     /** Map which connects [page number] with corresponding [parentTree entry key]  */
     private final Map<Integer, Integer> pageKeysMap = new HashMap<>();
+
+    /** The structure namespaces of PDF 2.0 by their URI, written as the Namespaces array. */
+    private final Map<String, PdfStructureNamespace> namespaces = new LinkedHashMap<>();
 
     /**
      * Holds value of property writer.
@@ -130,6 +134,19 @@ public class PdfStructureTreeRoot extends PdfDictionary {
         return key;
     }
 
+    /**
+     * Gets the structure namespace of PDF 2.0 with the given URI, for example {@link PdfStructureNamespace#PDF_2_0}
+     * for the standard structure types of PDF 2.0. The namespace is created at the first call and written in the
+     * {@code /Namespaces} array of the structure tree root. Set it on a structure element with
+     * {@link PdfStructureElement#setNamespace(PdfStructureNamespace)}.
+     *
+     * @param namespaceUri the URI of the namespace
+     * @return the namespace of this structure tree with the URI
+     */
+    public PdfStructureNamespace getNamespace(String namespaceUri) {
+        return namespaces.computeIfAbsent(namespaceUri, uri -> new PdfStructureNamespace(writer, uri));
+    }
+
     void setPageMark(int pageNumber, PdfIndirectReference reference) {
         PdfArray pageArray = (PdfArray) parentTree.get(getOrCreatePageKey(pageNumber));
         pageArray.add(reference);
@@ -189,6 +206,15 @@ public class PdfStructureTreeRoot extends PdfDictionary {
         if (dicTree != null) {
             put(PdfName.PARENTTREE, writer.addToBody(dicTree).getIndirectReference());
             put(PdfName.PARENTTREENEXTKEY, new PdfNumber(parentTreeNextKey));
+        }
+
+        if (!namespaces.isEmpty()) {
+            PdfArray namespaceArray = new PdfArray();
+            for (PdfStructureNamespace namespace : namespaces.values()) {
+                writer.addToBody(namespace, namespace.getReference());
+                namespaceArray.add(namespace.getReference());
+            }
+            put(PdfName.NAMESPACES, namespaceArray);
         }
 
         nodeProcess(this, reference);

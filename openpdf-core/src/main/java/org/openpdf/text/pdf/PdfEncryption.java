@@ -352,6 +352,16 @@ public class PdfEncryption {
         return cryptoMode;
     }
 
+    /**
+     * Checks if the permissions of a password protected document allow screen readers to extract the content. The
+     * permissions of a document encrypted for certificates are those of each recipient, and are not checked here.
+     *
+     * @return false if the permissions of a password protected document do not allow screen readers
+     */
+    boolean allowsScreenReaders() {
+        return publicKeyHandler.getRecipientsSize() > 0 || (permissions & PdfWriter.ALLOW_SCREENREADERS) != 0;
+    }
+
     public boolean isMetadataEncrypted() {
         return encryptMetadata;
     }
