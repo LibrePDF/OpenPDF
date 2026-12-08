@@ -61,7 +61,6 @@ public class ListItemPainter {
         MarkerData.ImageMarker marker = markerData.getImageMarker();
         FSImage img = marker.getImage();
         int x = getReferenceX(c, box);
-        // FIXME: findbugs possible loss of precision, cf. int / (float)2
         x += -marker.getLayoutWidth() +
                 (marker.getLayoutWidth() / 2 - img.getWidth() / 2);
         c.getOutputDevice().drawImage(img,

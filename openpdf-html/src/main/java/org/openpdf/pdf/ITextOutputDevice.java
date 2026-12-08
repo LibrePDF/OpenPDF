@@ -427,8 +427,7 @@ public class ITextOutputDevice extends AbstractOutputDevice implements OutputDev
 
         Line2D.Float line = null;
 
-        // FIXME: findbugs reports possible loss of precision, compare with
-        // width / (float)2
+        // lineWidth / 2 is an integer division on purpose: adj2 adds the half point for odd widths.
         if (side == BorderPainter.TOP) {
             line = new Line2D.Float(x + adj, y + lineWidth / 2 + adj2, x + w - adj, y + lineWidth / 2 + adj2);
         } else if (side == BorderPainter.LEFT) {

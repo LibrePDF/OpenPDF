@@ -792,7 +792,6 @@ public class BoxBuilder {
                     }
 
                     if (cFunc != null) {
-                        //TODO: counter functions may be called with non-ordered list-style-types, e.g. disc
                         content = cFunc.evaluate();
                     } else if (mode == CONTENT_LIST_MARGIN_BOX && isElementFunction(value.getFunction())) {
                         BlockBox target = getRunningBlock(c, value);

@@ -22,16 +22,6 @@ package org.openpdf.util;
 import org.jspecify.annotations.Nullable;
 
 public class Util {
-    /**
-     * Replaces every occurrence of {@code target} in {@code source} with {@code replacement}.
-     *
-     * @deprecated Use {@link String#replace(CharSequence, CharSequence)}.
-     */
-    @Deprecated
-    public static String replace(String source, String target, String replacement) {
-        return source.replace(target, replacement);
-    }
-
     public static boolean isNullOrEmpty(@Nullable String str) {
         return str == null || str.isEmpty();
     }

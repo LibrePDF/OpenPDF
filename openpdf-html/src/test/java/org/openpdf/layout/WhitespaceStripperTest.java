@@ -5,11 +5,15 @@ import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
 import java.time.Duration;
 import java.util.Random;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class WhitespaceStripperTest {
+
+    /** The pattern that the white space around line feeds was collapsed with before, used as the reference. */
+    private static final Pattern LINEFEED_SPACE_COLLAPSE = Pattern.compile("\\s+\\n\\s+");
 
     @ParameterizedTest
     @ValueSource(strings = {
@@ -67,8 +71,7 @@ class WhitespaceStripperTest {
         });
     }
 
-    @SuppressWarnings("deprecation")
     private static String withPattern(String text) {
-        return WhitespaceStripper.linefeed_space_collapse.matcher(text).replaceAll(WhitespaceStripper.EOL);
+        return LINEFEED_SPACE_COLLAPSE.matcher(text).replaceAll(WhitespaceStripper.EOL);
     }
 }

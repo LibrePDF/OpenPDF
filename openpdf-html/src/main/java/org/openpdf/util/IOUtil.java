@@ -4,7 +4,6 @@ import com.google.errorprone.annotations.CheckReturnValue;
 import org.jspecify.annotations.Nullable;
 
 import java.io.BufferedInputStream;
-import java.io.Closeable;
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.IOException;
@@ -110,19 +109,5 @@ public class IOUtil {
     @CheckReturnValue
     public static byte[] readBytes(InputStream is) throws IOException {
         return is.readAllBytes();
-    }
-
-    /**
-     * @deprecated Use try-with-resources idiom instead.
-     */
-    @Deprecated
-    @SuppressWarnings("EmptyCatch")
-    public static void close(@Nullable Closeable in) {
-        if (in != null) {
-            try {
-                in.close();
-            } catch (IOException _) {
-            }
-        }
     }
 }

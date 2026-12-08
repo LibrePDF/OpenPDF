@@ -686,7 +686,6 @@ public class InlineBoxing {
             } else if (vAlign == IdentValue.TEXT_BOTTOM) {
                 box.setY(Math.round(measurements.getTextBottom() - descent - ascent));
             } else if (vAlign == IdentValue.MIDDLE) {
-                // FIXME: findbugs, loss of precision, try / (float)2
                 box.setY(Math.round((float) (measurements.getBaseline() - measurements.getTextTop()) / 2
                         - (ascent + descent) / 2));
             } else if (vAlign == IdentValue.SUPER) {
