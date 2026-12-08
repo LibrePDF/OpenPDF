@@ -122,7 +122,7 @@ class BouncyCastleFipsTest {
 
     private static Class<?> load(ClassLoader loader, String internalName) {
         try {
-            return Class.forName(internalName.replace('/', '.'), false, loader);
+            return loader.loadClass(internalName.replace('/', '.'));
         } catch (ClassNotFoundException | LinkageError _) {
             return null;
         }

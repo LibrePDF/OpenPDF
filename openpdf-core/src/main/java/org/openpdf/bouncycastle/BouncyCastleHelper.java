@@ -23,14 +23,6 @@ import org.bouncycastle.cms.jcajce.JceKeyTransEnvelopedRecipient;
 public class BouncyCastleHelper {
 
     /**
-     * The classes of the Bouncy Castle providers: BouncyCastle FIPS (bc-fips) and regular BouncyCastle (bcprov).
-     * Only one of them is on the class path.
-     */
-    private static final String[] PROVIDER_CLASSES = {
-            "org.bouncycastle.jcajce.provider.BouncyCastleFipsProvider",
-            "org.bouncycastle.jce.provider.BouncyCastleProvider"};
-
-    /**
      * The Bouncy Castle provider, found when it is first used.
      */
     private static final class ProviderHolder {
@@ -52,25 +44,35 @@ public class BouncyCastleHelper {
     }
 
     static Provider findProvider() {
-        for (String className : PROVIDER_CLASSES) {
-            Class<?> type;
-            try {
-                type = Class.forName(className);
-            } catch (ClassNotFoundException | LinkageError _) {
-                continue; // this Bouncy Castle is not on the class path
-            }
-            for (Provider registered : Security.getProviders()) {
-                if (registered.getClass() == type) {
-                    return registered;
-                }
-            }
-            try {
-                return (Provider) type.getDeclaredConstructor().newInstance();
-            } catch (ReflectiveOperationException e) {
-                throw new IllegalStateException("The provider " + className + " cannot be created.", e);
+        Class<?> type = providerClass();
+        for (Provider registered : Security.getProviders()) {
+            if (registered.getClass() == type) {
+                return registered;
             }
         }
-        throw new IllegalStateException("Neither BouncyCastle (bcprov) nor BouncyCastle FIPS (bc-fips) was found.");
+        try {
+            return (Provider) type.getDeclaredConstructor().newInstance();
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("The provider " + type.getName() + " cannot be created.", e);
+        }
+    }
+
+    /**
+     * Returns the provider class of the BouncyCastle on the class path: BouncyCastle FIPS (bc-fips) or the regular
+     * BouncyCastle (bcprov). Only one of them is on the class path.
+     */
+    private static Class<?> providerClass() {
+        try {
+            return Class.forName("org.bouncycastle.jcajce.provider.BouncyCastleFipsProvider");
+        } catch (ClassNotFoundException | LinkageError _) {
+            // BouncyCastle FIPS is not on the class path
+        }
+        try {
+            return Class.forName("org.bouncycastle.jce.provider.BouncyCastleProvider");
+        } catch (ClassNotFoundException | LinkageError e) {
+            throw new IllegalStateException(
+                    "Neither BouncyCastle (bcprov) nor BouncyCastle FIPS (bc-fips) was found.", e);
+        }
     }
 
     public static void checkCertificateEncodingOrThrowException(Certificate certificate) {
