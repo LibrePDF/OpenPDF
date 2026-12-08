@@ -44,28 +44,16 @@ final class NumberScanner {
     double next() {
         skipSeparators();
         int start = pos;
-        if (pos < text.length() && (text.charAt(pos) == '-' || text.charAt(pos) == '+')) {
-            pos++;
-        }
+        skipIf('-', '+');
         int digits = skipDigits();
-        if (pos < text.length() && text.charAt(pos) == '.') {
-            pos++;
+        if (skipIf('.', '.')) {
             digits += skipDigits();
         }
         if (digits == 0) {
             pos = start;
             throw new IllegalArgumentException("Number expected at " + start + " in: " + text);
         }
-        if (pos < text.length() && (text.charAt(pos) == 'e' || text.charAt(pos) == 'E')) {
-            int exponent = pos;
-            pos++;
-            if (pos < text.length() && (text.charAt(pos) == '-' || text.charAt(pos) == '+')) {
-                pos++;
-            }
-            if (skipDigits() == 0) {
-                pos = exponent;
-            }
-        }
+        skipExponent();
         double value = Double.parseDouble(text.substring(start, pos));
         if (!Double.isFinite(value)) {
             throw new IllegalArgumentException("Number out of range in: " + text);
@@ -82,6 +70,28 @@ final class NumberScanner {
             return text.charAt(pos++) == '1';
         }
         throw new IllegalArgumentException("Flag expected at " + pos + " in: " + text);
+    }
+
+    /**
+     * Skips an exponent such as {@code e-3}, but not an {@code e} without digits after it.
+     */
+    private void skipExponent() {
+        int exponent = pos;
+        if (skipIf('e', 'E')) {
+            skipIf('-', '+');
+            if (skipDigits() == 0) {
+                pos = exponent;
+            }
+        }
+    }
+
+    /** Skips the next character if it is one of two characters, and tells whether it did. */
+    private boolean skipIf(char a, char b) {
+        if (pos < text.length() && (text.charAt(pos) == a || text.charAt(pos) == b)) {
+            pos++;
+            return true;
+        }
+        return false;
     }
 
     private void skipSeparators() {

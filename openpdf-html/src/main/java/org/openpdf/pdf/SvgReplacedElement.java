@@ -128,6 +128,7 @@ final class SvgReplacedElement implements ITextReplacedElement {
 
     @Override
     public void detach(LayoutContext c) {
+        // Nothing to release: the image holds no resources of the layout.
     }
 
     @Override

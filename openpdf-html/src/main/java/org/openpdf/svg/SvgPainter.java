@@ -28,21 +28,6 @@ import org.w3c.dom.Node;
  */
 public final class SvgPainter {
 
-    /** Finds a font for SVG text. */
-    @FunctionalInterface
-    public interface FontSource {
-
-        /**
-         * Returns a font.
-         *
-         * @param family the {@code font-family} of the text
-         * @param bold   whether the text is bold
-         * @param italic whether the text is italic
-         * @return the font, or {@code null} for the default font
-         */
-        @Nullable BaseFont font(String family, boolean bold, boolean italic);
-    }
-
     private static final int MAX_ELEMENTS = 100_000;
     private static final int MAX_DEPTH = 64;
     private static final double KAPPA = 0.5522847498307936;
@@ -53,6 +38,7 @@ public final class SvgPainter {
         {BaseFont.COURIER, BaseFont.COURIER_BOLD, BaseFont.COURIER_OBLIQUE, BaseFont.COURIER_BOLDOBLIQUE}};
     private static final Set<String> SHAPES = Set.of(
             "rect", "circle", "ellipse", "line", "polyline", "polygon", "path");
+    private static final Set<String> CONTAINERS = Set.of("g", "a", "switch", "svg", "use", "text");
 
     private final PdfContentByte content;
     private final FontSource fonts;
@@ -103,25 +89,33 @@ public final class SvgPainter {
      * @return {@code {width, height}}
      */
     public static double[] intrinsicSize(Element svg) {
-        String widthValue = SvgStyle.attribute(svg, "width");
-        String heightValue = SvgStyle.attribute(svg, "height");
-        double width = SvgValues.isPercentage(widthValue) ? Double.NaN : SvgValues.length(widthValue, 0, 16);
-        double height = SvgValues.isPercentage(heightValue) ? Double.NaN : SvgValues.length(heightValue, 0, 16);
+        double[] size = {absoluteLength(svg, "width"), absoluteLength(svg, "height")};
         double[] viewBox = viewBox(svg);
         if (viewBox != null) {
-            double ratio = viewBox[3] / viewBox[2];
-            if (Double.isNaN(width) && Double.isNaN(height)) {
-                width = viewBox[2];
-                height = viewBox[3];
-            } else if (Double.isNaN(width)) {
-                width = height / ratio;
-            } else if (Double.isNaN(height)) {
-                height = width * ratio;
-            }
+            fillFromViewBox(size, viewBox);
         }
         return new double[] {
-                Double.isNaN(width) || width < 0 ? 300 : width,
-                Double.isNaN(height) || height < 0 ? 150 : height};
+                Double.isNaN(size[0]) || size[0] < 0 ? 300 : size[0],
+                Double.isNaN(size[1]) || size[1] < 0 ? 150 : size[1]};
+    }
+
+    /** Returns a length attribute in pixels, or NaN if it is missing, invalid or a percentage. */
+    private static double absoluteLength(Element svg, String name) {
+        String value = SvgStyle.attribute(svg, name);
+        return SvgValues.isPercentage(value) ? Double.NaN : SvgValues.length(value, 0, 16);
+    }
+
+    /** Sets a missing width or height from the aspect ratio of the view box, or both from its size. */
+    private static void fillFromViewBox(double[] size, double[] viewBox) {
+        double ratio = viewBox[3] / viewBox[2];
+        if (Double.isNaN(size[0]) && Double.isNaN(size[1])) {
+            size[0] = viewBox[2];
+            size[1] = viewBox[3];
+        } else if (Double.isNaN(size[0])) {
+            size[0] = size[1] / ratio;
+        } else if (Double.isNaN(size[1])) {
+            size[1] = size[0] * ratio;
+        }
     }
 
     private void collectIds(Element root) {
@@ -143,7 +137,7 @@ public final class SvgPainter {
             return node.getFirstChild();
         }
         Node current = node;
-        while (current != root) {
+        while (!current.isSameNode(root)) {
             if (current.getNextSibling() != null) {
                 return current.getNextSibling();
             }
@@ -169,11 +163,7 @@ public final class SvgPainter {
         }
         painted++;
         String name = SvgStyle.localName(element);
-        boolean graphic = SHAPES.contains(name) || switch (name) {
-            case "g", "a", "switch", "svg", "use", "text" -> true;
-            default -> false;
-        };
-        if (!graphic) {
+        if (!SHAPES.contains(name) && !CONTAINERS.contains(name)) {
             return;
         }
         SvgStyle style = parentStyle.derive(element, ids::get);
@@ -186,15 +176,19 @@ public final class SvgPainter {
             if (transform != null) {
                 concat(SvgValues.transform(transform));
             }
-            switch (name) {
-                case "svg" -> paintNestedSvg(element, style, depth);
-                case "use" -> paintUse(element, style, depth);
-                case "text" -> paintText(element, style);
-                case "g", "a", "switch" -> paintChildren(element, style, depth);
-                default -> paintShape(element, name, style);
-            }
+            paintContent(element, name, style, depth);
         } finally {
             content.restoreState();
+        }
+    }
+
+    private void paintContent(Element element, String name, SvgStyle style, int depth) {
+        switch (name) {
+            case "svg" -> paintNestedSvg(element, style, depth);
+            case "use" -> paintUse(element, style, depth);
+            case "text" -> paintText(element, style);
+            case "g", "a", "switch" -> paintChildren(element, style, depth);
+            default -> paintShape(element, name, style);
         }
     }
 
@@ -237,7 +231,7 @@ public final class SvgPainter {
      */
     private void paintViewport(Element element, SvgStyle style, double x, double y, double width, double height,
             int depth) {
-        if (!(width > 0) || !(height > 0)) {
+        if (!isPositive(width) || !isPositive(height)) {
             return;
         }
         content.saveState();
@@ -306,23 +300,24 @@ public final class SvgPainter {
         }
         setPaint(style, fill, stroke);
         PdfSink sink = new PdfSink(content);
+        drawShape(element, name, style, sink);
+        if (sink.segments > 0) {
+            paintPath(fill, stroke, style.evenOdd);
+        }
+    }
+
+    /** Draws the outline of a shape as the current path. */
+    private static void drawShape(Element element, String name, SvgStyle style, PathSink sink) {
         switch (name) {
             case "rect" -> rect(element, style, sink);
             case "circle" -> {
                 double r = style.length(SvgStyle.attribute(element, "r"), style.viewportDiagonal(), 0);
                 ellipse(element, style, r, r, sink);
             }
-            case "ellipse" -> {
-                double rx = style.length(SvgStyle.attribute(element, "rx"), style.viewportWidth, 0);
-                double ry = style.length(SvgStyle.attribute(element, "ry"), style.viewportHeight, 0);
-                ellipse(element, style, rx, ry, sink);
-            }
-            case "line" -> {
-                sink.moveTo(style.length(SvgStyle.attribute(element, "x1"), style.viewportWidth, 0),
-                        style.length(SvgStyle.attribute(element, "y1"), style.viewportHeight, 0));
-                sink.lineTo(style.length(SvgStyle.attribute(element, "x2"), style.viewportWidth, 0),
-                        style.length(SvgStyle.attribute(element, "y2"), style.viewportHeight, 0));
-            }
+            case "ellipse" -> ellipse(element, style,
+                    style.length(SvgStyle.attribute(element, "rx"), style.viewportWidth, 0),
+                    style.length(SvgStyle.attribute(element, "ry"), style.viewportHeight, 0), sink);
+            case "line" -> line(element, style, sink);
             case "polyline", "polygon" -> points(SvgStyle.attribute(element, "points"), name.equals("polygon"), sink);
             default -> {
                 String data = SvgStyle.attribute(element, "d");
@@ -331,17 +326,17 @@ public final class SvgPainter {
                 }
             }
         }
-        if (sink.segments == 0) {
-            return;
-        }
+    }
+
+    private void paintPath(boolean fill, boolean stroke, boolean evenOdd) {
         if (fill && stroke) {
-            if (style.evenOdd) {
+            if (evenOdd) {
                 content.eoFillStroke();
             } else {
                 content.fillStroke();
             }
         } else if (fill) {
-            if (style.evenOdd) {
+            if (evenOdd) {
                 content.eoFill();
             } else {
                 content.fill();
@@ -349,6 +344,13 @@ public final class SvgPainter {
         } else {
             content.stroke();
         }
+    }
+
+    private static void line(Element element, SvgStyle style, PathSink sink) {
+        sink.moveTo(style.length(SvgStyle.attribute(element, "x1"), style.viewportWidth, 0),
+                style.length(SvgStyle.attribute(element, "y1"), style.viewportHeight, 0));
+        sink.lineTo(style.length(SvgStyle.attribute(element, "x2"), style.viewportWidth, 0),
+                style.length(SvgStyle.attribute(element, "y2"), style.viewportHeight, 0));
     }
 
     private void setPaint(SvgStyle style, boolean fill, boolean stroke) {
@@ -379,12 +381,12 @@ public final class SvgPainter {
         }
     }
 
-    private static void rect(Element element, SvgStyle style, PdfSink sink) {
+    private static void rect(Element element, SvgStyle style, PathSink sink) {
         double x = style.length(SvgStyle.attribute(element, "x"), style.viewportWidth, 0);
         double y = style.length(SvgStyle.attribute(element, "y"), style.viewportHeight, 0);
         double width = style.length(SvgStyle.attribute(element, "width"), style.viewportWidth, 0);
         double height = style.length(SvgStyle.attribute(element, "height"), style.viewportHeight, 0);
-        if (!(width > 0) || !(height > 0)) {
+        if (!isPositive(width) || !isPositive(height)) {
             return;
         }
         double rx = style.length(SvgStyle.attribute(element, "rx"), style.viewportWidth, Double.NaN);
@@ -417,8 +419,8 @@ public final class SvgPainter {
         sink.closePath();
     }
 
-    private static void ellipse(Element element, SvgStyle style, double rx, double ry, PdfSink sink) {
-        if (!(rx > 0) || !(ry > 0)) {
+    private static void ellipse(Element element, SvgStyle style, double rx, double ry, PathSink sink) {
+        if (!isPositive(rx) || !isPositive(ry)) {
             return;
         }
         double cx = style.length(SvgStyle.attribute(element, "cx"), style.viewportWidth, 0);
@@ -433,7 +435,7 @@ public final class SvgPainter {
         sink.closePath();
     }
 
-    private static void points(@Nullable String value, boolean close, PdfSink sink) {
+    private static void points(@Nullable String value, boolean close, PathSink sink) {
         if (value == null) {
             return;
         }
@@ -456,7 +458,7 @@ public final class SvgPainter {
     }
 
     private void paintText(Element text, SvgStyle style) {
-        if (!style.visible || style.fill == null || !(style.fontSize > 0)) {
+        if (!style.visible || style.fill == null || !isPositive(style.fontSize)) {
             return;
         }
         String value = text.getTextContent().replaceAll("\\s+", " ").strip();
@@ -514,17 +516,37 @@ public final class SvgPainter {
         return serif ? 1 : 0;
     }
 
+    /** Tells whether a number is above zero, which NaN is not. */
+    private static boolean isPositive(double value) {
+        return value > 0;
+    }
+
     private void concat(double[] m) {
         content.concatCTM((float) m[0], (float) m[1], (float) m[2], (float) m[3], (float) m[4], (float) m[5]);
     }
 
     private static boolean isAncestor(Node candidate, Node node) {
         for (Node n = node; n != null; n = n.getParentNode()) {
-            if (n == candidate) {
+            if (n.isSameNode(candidate)) {
                 return true;
             }
         }
         return false;
+    }
+
+    /** Finds a font for SVG text. */
+    @FunctionalInterface
+    public interface FontSource {
+
+        /**
+         * Returns a font.
+         *
+         * @param family the {@code font-family} of the text
+         * @param bold   whether the text is bold
+         * @param italic whether the text is italic
+         * @return the font, or {@code null} for the default font
+         */
+        @Nullable BaseFont font(String family, boolean bold, boolean italic);
     }
 
     /** Writes path segments as PDF path operators. */
