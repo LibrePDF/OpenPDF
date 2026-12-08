@@ -92,12 +92,6 @@ public class ITextReplacedElementFactory implements ReplacedElementFactory {
                     default -> new TextFormField(c, box, cssWidth, cssHeight);
                 };
             }
-            /*
-             } else if (nodeName.equals("select")) {//TODO Support select
-             return new SelectFormField(c, box, cssWidth, cssHeight);
-             } else if (isTextarea(e)) {//TODO Review if this is needed the textarea item prints fine currently
-             return new TextAreaFormField(c, box, cssWidth, cssHeight);
-             */
             case "bookmark" -> {
                 // HACK Add box as named anchor and return placeholder
                 if (e.hasAttribute("name")) {

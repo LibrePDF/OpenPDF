@@ -67,14 +67,6 @@ public class DelegatingUserAgent implements UserAgentCallback, DocumentListener 
     }
 
     /**
-     * @deprecated Pass loader right to the constructor (instead of using setter)
-     */
-    @Deprecated
-    public void setImageResourceLoader(ImageResourceLoader loader) {
-        _imageResourceLoader = loader;
-    }
-
-    /**
      * If the image cache has more items than the limit specified for this class, the least-recently used will
      * be dropped from cache until it reaches the desired size.
      */

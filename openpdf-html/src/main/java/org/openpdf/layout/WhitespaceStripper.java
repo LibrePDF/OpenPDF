@@ -41,14 +41,6 @@ public class WhitespaceStripper {
     public final static String EOL = "\n";
     public final static char EOLC = '\n';
 
-    /**
-     * Matches a line feed with white space on both sides.
-     *
-     * @deprecated no longer used: the time this pattern needs grows with the square of the length of a run of
-     *         white space. The white space around line feeds is collapsed without a pattern now.
-     */
-    @Deprecated(since = "3.0.7")
-    public final static Pattern linefeed_space_collapse = Pattern.compile("\\s+\\n\\s+"); //Pattern is thread-safe
     public final static Pattern linefeed_to_space = Pattern.compile("\\n");
     public final static Pattern tab_to_space = Pattern.compile("\\t");
     public final static Pattern space_collapse = Pattern.compile("(?: )+");
@@ -179,8 +171,9 @@ public class WhitespaceStripper {
 
     /**
      * Replaces every run of white space that has a line feed with white space on both sides of it by a single
-     * line feed. This is what replacing the pattern {@link #linefeed_space_collapse} does, in time that is in
-     * proportion to the length of the text.
+     * line feed, in time that is in proportion to the length of the
+     * text. A regular expression such as {@code \s+\n\s+} would need time that grows with the square of the
+     * length of a run of white space.
      *
      * @param text the text
      * @return the text with the white space around line feeds collapsed
