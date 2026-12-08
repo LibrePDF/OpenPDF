@@ -30,6 +30,7 @@ import java.awt.image.WritableRaster;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.lang.System.Logger.Level;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -44,8 +45,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.logging.Level;
-import java.util.logging.Logger;
 
 import javax.imageio.ImageIO;
 import javax.imageio.ImageReader;
@@ -143,7 +142,7 @@ import org.openpdf.text.pdf.PdfString;
  */
 final class OpenPdfCorePageRenderer {
 
-    private static final Logger LOG = Logger.getLogger(OpenPdfCorePageRenderer.class.getName());
+    private static final System.Logger LOG = System.getLogger(OpenPdfCorePageRenderer.class.getName());
 
     /**
      * Default user-space resolution of a PDF, in DPI.
@@ -414,26 +413,25 @@ final class OpenPdfCorePageRenderer {
         // Place origin at bottom-left of the (rotated) page and flip Y so that
         // PDF user space (Y up) maps onto image pixel space (Y down).
         switch (rotation) {
-            case 90:
+            case 90 -> {
                 initial.translate(pageSize.getHeight(), pageSize.getWidth());
                 initial.scale(1, -1);
                 initial.rotate(Math.toRadians(90));
-                break;
-            case 180:
+            }
+            case 180 -> {
                 initial.translate(pageSize.getWidth(), 0);
                 initial.scale(-1, 1);
                 initial.translate(0, pageSize.getHeight());
                 initial.scale(1, -1);
-                break;
-            case 270:
+            }
+            case 270 -> {
                 initial.rotate(Math.toRadians(-90));
                 initial.scale(1, -1);
-                break;
-            case 0:
-            default:
+            }
+            default -> {
                 initial.translate(0, pageSize.getHeight());
                 initial.scale(1, -1);
-                break;
+            }
         }
         g2.transform(initial);
 
@@ -460,7 +458,7 @@ final class OpenPdfCorePageRenderer {
             } catch (IOException | RuntimeException e) {
                 // Malformed token sequence (e.g. unbalanced dict, unknown construct).
                 // Stop processing rather than abort the whole page rendering.
-                LOG.log(Level.FINE, "Aborting content stream early due to: {0}", e);
+                LOG.log(Level.DEBUG, "Aborting content stream early due to: {0}", e.toString());
                 return;
             }
             if (parsed.isEmpty() || !page.spend(1)) {
@@ -471,8 +469,7 @@ final class OpenPdfCorePageRenderer {
                 dispatch(op.toString(), parsed);
             } catch (RuntimeException e) {
                 // A malformed operator must not abort the whole page; log for diagnostics.
-                LOG.log(Level.FINE, "Skipping operator ''{0}'' due to: {1}",
-                        new Object[]{op, e});
+                LOG.log(Level.DEBUG, "Skipping operator ''{0}'' due to: {1}", op, e);
             }
         }
     }
@@ -559,7 +556,7 @@ final class OpenPdfCorePageRenderer {
             inlineImages.put(name, img);
             return name;
         } catch (IOException | RuntimeException e) {
-            LOG.log(Level.FINE, "Skipping inline image: {0}", e);
+            LOG.log(Level.DEBUG, "Skipping inline image: {0}", e.toString());
             return null;
         }
     }
@@ -835,14 +832,14 @@ final class OpenPdfCorePageRenderer {
             case "J" -> state.lineCap = (int) num(operands, 0);
             case "j" -> state.lineJoin = (int) num(operands, 0);
             case "M" -> state.miterLimit = Math.max(num(operands, 0), 1f);
-            case "d" -> applyDashPattern((PdfArray) operands.get(0), num(operands, 1));
+            case "d" -> applyDashPattern((PdfArray) operands.getFirst(), num(operands, 1));
             case "i" -> {
                 // Flatness tolerance: Java2D handles flattening internally.
             }
 
             // --- Extended graphics state ---
             case "gs" -> {
-                if (operands.get(0) instanceof PdfName extName) {
+                if (operands.getFirst() instanceof PdfName extName) {
                     applyExtGState(extName.toString().substring(1));
                 }
             }
@@ -879,13 +876,13 @@ final class OpenPdfCorePageRenderer {
                         state.strokeAlpha);
             }
             case "cs" -> {
-                ColorSpaceInfo info = colorSpaceFromName(operands.get(0));
+                ColorSpaceInfo info = colorSpaceFromName(operands.getFirst());
                 state.fillColorSpace = info.kind();
                 state.fillLabWhitePoint = info.labWhitePoint();
                 state.fillColor = applyAlpha(defaultColorFor(state.fillColorSpace), state.fillAlpha);
             }
             case "CS" -> {
-                ColorSpaceInfo info = colorSpaceFromName(operands.get(0));
+                ColorSpaceInfo info = colorSpaceFromName(operands.getFirst());
                 state.strokeColorSpace = info.kind();
                 state.strokeLabWhitePoint = info.labWhitePoint();
                 state.strokeColor = applyAlpha(defaultColorFor(state.strokeColorSpace), state.strokeAlpha);
@@ -1021,7 +1018,7 @@ final class OpenPdfCorePageRenderer {
                 textLineMatrix = null;
             }
             case "Tf" -> {
-                PdfObject nameOperand = operands.get(0);
+                PdfObject nameOperand = operands.getFirst();
                 if (nameOperand instanceof PdfName name) {
                     String fontKey = name.toString().substring(1); // strip leading '/'
                     state.type3Font = lookupType3Font(name);
@@ -1051,11 +1048,11 @@ final class OpenPdfCorePageRenderer {
             case "T*" -> textMoveTo(0, -state.leading);
 
             // --- Text showing ---
-            case "Tj" -> showString((PdfString) operands.get(0));
-            case "TJ" -> showTextArray((PdfArray) operands.get(0));
+            case "Tj" -> showString((PdfString) operands.getFirst());
+            case "TJ" -> showTextArray((PdfArray) operands.getFirst());
             case "'" -> {
                 textMoveTo(0, -state.leading);
-                showString((PdfString) operands.get(0));
+                showString((PdfString) operands.getFirst());
             }
             case "\"" -> {
                 state.wordSpacing = num(operands, 0);
@@ -1066,14 +1063,14 @@ final class OpenPdfCorePageRenderer {
 
             // --- XObject invocation ---
             case "Do" -> {
-                if (operands.get(0) instanceof PdfName xobjName) {
+                if (operands.getFirst() instanceof PdfName xobjName) {
                     doXObject(xobjName.toString().substring(1));
                 }
             }
 
             // --- Shading ---
             case "sh" -> {
-                if (operands.get(0) instanceof PdfName shadingName) {
+                if (operands.getFirst() instanceof PdfName shadingName) {
                     paintShading(shadingName);
                 }
             }
@@ -1189,7 +1186,7 @@ final class OpenPdfCorePageRenderer {
             g2.setPaint(pattern.paint());
             g2.fill(inPatternSpace);
         } catch (NoninvertibleTransformException _) {
-            LOG.log(Level.FINE, "Skipping a pattern whose matrix cannot be inverted");
+            LOG.log(Level.DEBUG, "Skipping a pattern whose matrix cannot be inverted");
         } finally {
             g2.setComposite(savedComposite);
             g2.setTransform(saved);
@@ -1316,7 +1313,7 @@ final class OpenPdfCorePageRenderer {
             return false;
         }
         if (formsInProgress.size() >= MAX_FORM_DEPTH || !formsInProgress.add(stream)) {
-            LOG.log(Level.FINE, "Skipping a pattern or glyph that draws itself or is nested too deeply");
+            LOG.log(Level.DEBUG, "Skipping a pattern or glyph that draws itself or is nested too deeply");
             return false;
         }
         try {
@@ -1327,7 +1324,7 @@ final class OpenPdfCorePageRenderer {
             nested.processContent(PdfReader.getStreamBytes(stream));
             return true;
         } catch (IOException | RuntimeException e) {
-            LOG.log(Level.FINE, "Skipping a pattern or glyph due to: {0}", e.toString());
+            LOG.log(Level.DEBUG, "Skipping a pattern or glyph due to: {0}", e.toString());
             return false;
         } finally {
             formsInProgress.remove(stream);
@@ -1527,7 +1524,7 @@ final class OpenPdfCorePageRenderer {
             return;
         }
         if (formsInProgress.size() >= MAX_FORM_DEPTH || !formsInProgress.add(form)) {
-            LOG.log(Level.FINE, "Skipping Form XObject that draws itself or is nested too deeply");
+            LOG.log(Level.DEBUG, "Skipping Form XObject that draws itself or is nested too deeply");
             return;
         }
         AffineTransform savedTx = g2.getTransform();
@@ -1553,7 +1550,7 @@ final class OpenPdfCorePageRenderer {
             byte[] body = PdfReader.getStreamBytes(form);
             nested.processContent(body);
         } catch (IOException | RuntimeException e) {
-            LOG.log(Level.FINE, "Skipping Form XObject due to: {0}", e);
+            LOG.log(Level.DEBUG, "Skipping Form XObject due to: {0}", e.toString());
         } finally {
             formsInProgress.remove(form);
             state = savedState;
@@ -1623,7 +1620,7 @@ final class OpenPdfCorePageRenderer {
             g2.transform(placement);
             renderForm(appearance);
         } catch (RuntimeException e) {
-            LOG.log(Level.FINE, "Skipping annotation appearance due to: {0}", e);
+            LOG.log(Level.DEBUG, "Skipping annotation appearance due to: {0}", e.toString());
         } finally {
             g2.setTransform(savedTx);
             g2.setClip(savedClip);
@@ -1799,7 +1796,7 @@ final class OpenPdfCorePageRenderer {
         try {
             return compositeSoftMask(base, smaskStream);
         } catch (IOException | RuntimeException e) {
-            LOG.log(Level.FINE, "Skipping SMask due to: {0}", e);
+            LOG.log(Level.DEBUG, "Skipping SMask due to: {0}", e.toString());
             return base;
         }
     }
@@ -1877,29 +1874,7 @@ final class OpenPdfCorePageRenderer {
     /**
      * The pixels of a soft mask, one byte per pixel and row by row.
      */
-    private static final class GrayRaster {
-
-        private final byte[] data;
-        private final int width;
-        private final int height;
-
-        private GrayRaster(byte[] data, int width, int height) {
-            this.data = data;
-            this.width = width;
-            this.height = height;
-        }
-
-        private byte[] data() {
-            return data;
-        }
-
-        private int width() {
-            return width;
-        }
-
-        private int height() {
-            return height;
-        }
+    private record GrayRaster(byte[] data, int width, int height) {
     }
 
     /**
@@ -1947,7 +1922,7 @@ final class OpenPdfCorePageRenderer {
         try {
             return decodeIndexedImageOrThrow(stream, width, height, indexedCs);
         } catch (IOException | RuntimeException e) {
-            LOG.log(Level.FINE, "Skipping indexed image due to: {0}", e);
+            LOG.log(Level.DEBUG, "Skipping indexed image due to: {0}", e.toString());
             return null;
         }
     }
@@ -2053,7 +2028,7 @@ final class OpenPdfCorePageRenderer {
             byte[] decoded = PdfReader.getStreamBytes(stream);
             return readEncodedImage(decoded);
         } catch (IOException | RuntimeException e) {
-            LOG.log(Level.FINE, "Skipping JPEG/JPX image XObject due to: {0}", e);
+            LOG.log(Level.DEBUG, "Skipping JPEG/JPX image XObject due to: {0}", e.toString());
             return null;
         }
     }
@@ -2125,7 +2100,7 @@ final class OpenPdfCorePageRenderer {
                 default -> null;
             };
         } catch (IOException | RuntimeException e) {
-            LOG.log(Level.FINE, "Skipping raw image XObject due to: {0}", e);
+            LOG.log(Level.DEBUG, "Skipping raw image XObject due to: {0}", e.toString());
             return null;
         }
     }
@@ -2436,7 +2411,7 @@ final class OpenPdfCorePageRenderer {
             try {
                 byte[] bytes = raw.getBytes();
                 return state.font.decode(bytes, 0, bytes.length);
-            } catch (RuntimeException ignored) {
+            } catch (RuntimeException _) {
                 // Fall through to unicode fallback.
             }
         }
@@ -2510,7 +2485,7 @@ final class OpenPdfCorePageRenderer {
             awtFontCache.put(descriptor, font);
             return font;
         } catch (FontFormatException | IOException | RuntimeException e) {
-            LOG.log(Level.FINE, "Falling back from embedded font program due to: {0}", e);
+            LOG.log(Level.DEBUG, "Falling back from embedded font program due to: {0}", e.toString());
             awtFontCache.put(descriptor, null);
             return null;
         }
