@@ -22,6 +22,18 @@ class XMLResourceTest {
     Path tempDir;
 
     @Test
+    void loadFromUrlClosesTheFile(@TempDir Path folder) throws Exception {
+        Path file = folder.resolve("page.html");
+        Files.writeString(file, "<p>text</p>");
+
+        XMLResource resource = XMLResource.load(file.toUri().toURL());
+
+        assertThat(resource.getDocument().getElementsByTagName("p").getLength()).isEqualTo(1);
+        Files.delete(file);
+        assertThat(file).doesNotExist();
+    }
+
+    @Test
     void readerIsTheHtmlParserOfHtmlunitNekoByDefault() {
         assertThat(XMLResource.newXMLReader()).isInstanceOf(org.htmlunit.cyberneko.parsers.SAXParser.class);
     }

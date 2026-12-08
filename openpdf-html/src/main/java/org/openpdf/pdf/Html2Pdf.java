@@ -1,14 +1,10 @@
 package org.openpdf.pdf;
 
+import org.openpdf.resource.XMLResource;
 import org.openpdf.text.DocumentException;
+import org.openpdf.util.XRRuntimeException;
 import org.w3c.dom.Document;
-import org.openpdf.resource.FSEntityResolver;
-import org.xml.sax.SAXException;
 
-import javax.xml.parsers.DocumentBuilder;
-import javax.xml.parsers.DocumentBuilderFactory;
-import javax.xml.parsers.ParserConfigurationException;
-import java.io.IOException;
 import java.net.URL;
 
 import static java.util.Objects.requireNonNull;
@@ -27,13 +23,13 @@ public class Html2Pdf {
         renderer.getSharedContext().getTextRenderer().setSmoothingThreshold(0);
 
         try {
-            DocumentBuilder builder = DocumentBuilderFactory.newInstance().newDocumentBuilder();
-            builder.setEntityResolver(FSEntityResolver.instance());
-
-            Document doc = builder.parse(html.toString());
+            Document doc = XMLResource.load(html).getDocument();
+            if (doc.getDocumentURI() == null) {
+                doc.setDocumentURI(html.toString());
+            }
             return renderer.createPDF(doc);
-        } catch (DocumentException | IOException | SAXException | ParserConfigurationException e) {
-            throw new IllegalArgumentException("Failed to parse XML from " + html, e);
+        } catch (DocumentException | XRRuntimeException e) {
+            throw new IllegalArgumentException("Failed to parse HTML from " + html, e);
         }
     }
 }

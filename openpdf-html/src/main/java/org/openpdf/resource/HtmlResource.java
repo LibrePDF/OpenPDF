@@ -202,7 +202,7 @@ public class HtmlResource extends AbstractResource {
     /**
      * Configure the DOMParser with the specified options.
      */
-    private static void configureParser(DOMParser parser, HtmlParserConfig config) {
+    static void configureParser(DOMParser parser, HtmlParserConfig config) {
         try {
             // Report parsing errors if enabled
             if (config.isReportErrors()) {

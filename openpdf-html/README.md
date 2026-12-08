@@ -72,6 +72,17 @@ HtmlParserConfig config = HtmlParserConfig.builder()
 Document configured = HtmlResource.load(html, config).getDocument();
 ```
 
+#### Configuring the Parser of a Rendered Document
+
+The same configuration applies to the documents that `ITextRenderer` renders:
+
+```java
+ITextRenderer renderer = new ITextRenderer();
+renderer.setDocumentFromString(html, null, HtmlParserConfig.builder()
+    .allowSelfClosingTags(true)
+    .build());
+```
+
 #### Available Configuration Options
 
 | Option | Default | Description |
