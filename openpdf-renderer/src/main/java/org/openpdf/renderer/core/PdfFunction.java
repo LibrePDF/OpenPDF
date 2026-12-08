@@ -30,7 +30,7 @@ import org.openpdf.text.pdf.PdfReader;
  * <p>The function comes from the file, so every size in it is checked against the data that is there, and
  * stitching functions are only followed a few levels deep.</p>
  */
-sealed abstract class PdfFunction {
+abstract sealed class PdfFunction {
 
     /**
      * How deep stitching functions can be nested.
