@@ -1384,19 +1384,14 @@ public class PdfWriter extends DocWriter implements
                         " was requested but the document has only " + (currentPageNumber - 1) + " pages.");
             }
 
-            if (isPdfUA()) {
-                completePdfUA();
-            }
+            completePdfUA();
             try {
                 addSharedObjectsToBody();
                 // add the root to the body
                 PdfIndirectReference rootRef = root.writePageTree();
                 // make the catalog-object and add it to the body
                 PdfDictionary catalog = getCatalog(rootRef);
-                // PDF/X-4 and PDF/UA require XMP metadata with their identification
-                if (xmpMetadata == null && (isPdfX4() || isPdfUA())) {
-                    createXmpMetadata();
-                }
+                createRequiredXmpMetadata();
                 // [C9] if there is XMP data to add: add it
                 if (xmpMetadata != null) {
                     PdfStream xmp = new PdfStream(xmpMetadata);
@@ -2146,10 +2141,22 @@ public class PdfWriter extends DocWriter implements
     }
 
     /**
+     * Creates the XMP metadata if the document has none and PDF/X-4 or PDF/UA requires it for their identification.
+     */
+    private void createRequiredXmpMetadata() {
+        if (xmpMetadata == null && (isPdfX4() || isPdfUA())) {
+            createXmpMetadata();
+        }
+    }
+
+    /**
      * Checks the requirements of PDF/UA that OpenPDF can check and completes the document-level entries PDF/UA
-     * requires, before the catalog is written.
+     * requires, before the catalog is written. Does nothing if the document does not have to conform to PDF/UA.
      */
     private void completePdfUA() {
+        if (!isPdfUA()) {
+            return;
+        }
         PdfObject title = getInfo().get(PdfName.TITLE);
         if (!(title instanceof PdfString string) || string.toUnicodeString().isBlank()) {
             throw new PdfUAConformanceException(
