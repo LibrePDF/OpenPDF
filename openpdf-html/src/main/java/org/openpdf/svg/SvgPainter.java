@@ -2,14 +2,21 @@ package org.openpdf.svg;
 
 import java.io.IOException;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import org.jspecify.annotations.Nullable;
 import org.openpdf.text.DocumentException;
+import org.openpdf.text.Rectangle;
 import org.openpdf.text.pdf.BaseFont;
 import org.openpdf.text.pdf.PdfContentByte;
+import org.openpdf.text.pdf.PdfDictionary;
 import org.openpdf.text.pdf.PdfGState;
+import org.openpdf.text.pdf.PdfName;
+import org.openpdf.text.pdf.PdfTemplate;
+import org.openpdf.text.pdf.PdfTransparencyGroup;
+import org.openpdf.text.pdf.PdfWriter;
 import org.w3c.dom.Element;
 import org.w3c.dom.Node;
 
@@ -20,8 +27,10 @@ import org.w3c.dom.Node;
  * <p>Supported: the shapes ({@code rect}, {@code circle}, {@code ellipse}, {@code line}, {@code polyline},
  * {@code polygon}, {@code path}), {@code g}, nested {@code svg}, {@code use} and {@code symbol}, {@code text},
  * {@code transform}, {@code viewBox} and {@code preserveAspectRatio}, fill, stroke, opacity and dashes, from
- * presentation attributes and {@code style} attributes. Gradients are painted in the average color of their stops.
- * Not supported: CSS style sheets, clipping paths, masks, patterns, filters, markers and {@code image}.
+ * presentation attributes and {@code style} attributes, linear and radial gradients as fills, clipping paths, masks
+ * and markers. Gradients as strokes and on text are painted in the average color of their stops.
+ * Not supported: CSS style sheets, patterns, filters and {@code image}. Filters such as blurs work on pixels, which
+ * PDF has no operators for, so elements with filters are painted without them.
  *
  * <p>SVG files are untrusted input: the number of elements painted and the nesting are limited, and nothing is loaded
  * from outside the image.
@@ -40,14 +49,26 @@ public final class SvgPainter {
             "rect", "circle", "ellipse", "line", "polyline", "polygon", "path");
     private static final Set<String> CONTAINERS = Set.of("g", "a", "switch", "svg", "use", "text");
 
-    private final PdfContentByte content;
+    private static final Set<String> MARKED = Set.of("line", "polyline", "polygon", "path");
+    private static final int MAX_BOUNDS_DEPTH = 16;
+    private static final PdfName LUMINOSITY = new PdfName("Luminosity");
+    /** The key of the group of a soft mask. */
+    private static final PdfName GROUP = new PdfName("G");
+
+    /** The content that is painted into: the image, or the group of a mask while the mask is painted. */
+    private PdfContentByte content;
     private final FontSource fonts;
     private final Map<String, Element> ids = new HashMap<>();
+    /**
+     * The style of the {@code svg} element, which the content of markers and masks inherits from.
+     */
+    private SvgStyle rootStyle;
     private int painted;
 
-    private SvgPainter(PdfContentByte content, FontSource fonts) {
+    private SvgPainter(PdfContentByte content, FontSource fonts, SvgStyle rootStyle) {
         this.content = content;
         this.fonts = fonts;
+        this.rootStyle = rootStyle;
     }
 
     /**
@@ -64,15 +85,16 @@ public final class SvgPainter {
      */
     public static void paint(Element svg, PdfContentByte content, float width, float height, float pointsPerPx,
             int[] currentColor, FontSource fonts) {
-        SvgPainter painter = new SvgPainter(content, fonts);
-        painter.collectIds(svg);
         double viewportWidth = width / pointsPerPx;
         double viewportHeight = height / pointsPerPx;
+        SvgPainter painter = new SvgPainter(content, fonts,
+                SvgStyle.initial(currentColor, viewportWidth, viewportHeight));
+        painter.collectIds(svg);
         content.saveState();
         try {
             content.concatCTM(pointsPerPx, 0, 0, -pointsPerPx, 0, height);
-            SvgStyle style = SvgStyle.initial(currentColor, viewportWidth, viewportHeight)
-                    .derive(svg, painter.ids::get);
+            SvgStyle style = painter.rootStyle.derive(svg, painter.ids::get);
+            painter.rootStyle = style;
             if (style.displayed) {
                 painter.paintViewport(svg, style, 0, 0, viewportWidth, viewportHeight, 0);
             }
@@ -176,7 +198,9 @@ public final class SvgPainter {
             if (transform != null) {
                 concat(SvgValues.transform(transform));
             }
-            paintContent(element, name, style, depth);
+            if (clip(element, name, style) && mask(element, name, style, depth)) {
+                paintContent(element, name, style, depth);
+            }
         } finally {
             content.restoreState();
         }
@@ -188,7 +212,10 @@ public final class SvgPainter {
             case "use" -> paintUse(element, style, depth);
             case "text" -> paintText(element, style);
             case "g", "a", "switch" -> paintChildren(element, style, depth);
-            default -> paintShape(element, name, style);
+            default -> {
+                paintShape(element, name, style);
+                paintMarkers(element, name, style, depth);
+            }
         }
     }
 
@@ -295,6 +322,9 @@ public final class SvgPainter {
         }
         boolean fill = style.fill != null && !name.equals("line");
         boolean stroke = style.stroke != null && style.strokeWidth > 0;
+        if (fill && style.fillGradient != null && paintGradient(element, name, style, style.fillGradient)) {
+            fill = false;
+        }
         if (!fill && !stroke) {
             return;
         }
@@ -353,15 +383,364 @@ public final class SvgPainter {
                 style.length(SvgStyle.attribute(element, "y2"), style.viewportHeight, 0));
     }
 
-    private void setPaint(SvgStyle style, boolean fill, boolean stroke) {
-        double fillAlpha = style.fillOpacity * style.opacity;
-        double strokeAlpha = style.strokeOpacity * style.opacity;
-        if ((fill && fillAlpha < 1) || (stroke && strokeAlpha < 1)) {
+    /**
+     * Fills a shape with a gradient: the shape becomes the clip, which the PDF shading of the gradient is painted in.
+     *
+     * @return {@code true} if the fill is painted, or is empty; {@code false} to fill in one color instead
+     */
+    private boolean paintGradient(Element element, String name, SvgStyle style, Element gradientElement) {
+        PdfWriter writer = content.getPdfWriter();
+        Gradient gradient = writer == null ? null : Gradient.of(gradientElement, ids::get, style);
+        if (writer == null || gradient == null) {
+            return false;
+        }
+        double[] box = gradient.objectBoundingBox() ? objectBounds(element, name, style) : null;
+        if (gradient.objectBoundingBox() && !hasArea(box)) {
+            // SVG paints nothing with a gradient relative to a bounding box without area.
+            return true;
+        }
+        content.saveState();
+        try {
+            setOpacity(style.fillOpacity * style.opacity * gradient.opacity(), 1);
+            PdfSink sink = new PdfSink(content);
+            drawShape(element, name, style, sink);
+            if (sink.segments == 0) {
+                return true;
+            }
+            clipPath(style.evenOdd);
+            if (box != null) {
+                concat(boxTransform(box));
+            }
+            concat(gradient.transform());
+            content.paintShading(new SvgShading(writer, gradient));
+        } finally {
+            content.restoreState();
+        }
+        return true;
+    }
+
+    /**
+     * Clips to the clipping path of an element, if it has one.
+     *
+     * @return {@code false} if the clipping path is empty, so that nothing of the element is painted
+     */
+    private boolean clip(Element element, String name, SvgStyle style) {
+        Element clipPath = reference(element, "clip-path", "clippath");
+        if (clipPath == null) {
+            return true;
+        }
+        double[] matrix = transformOf(clipPath);
+        if ("objectBoundingBox".equals(SvgStyle.attribute(clipPath, "clipPathUnits"))) {
+            double[] box = objectBounds(element, name, style);
+            if (box == null) {
+                return false;
+            }
+            matrix = SvgValues.Matrix.multiply(matrix, boxTransform(box));
+        }
+        SvgStyle clipStyle = style.derive(clipPath, ids::get);
+        PdfSink sink = new PdfSink(content);
+        boolean evenOdd = false;
+        for (Node node = clipPath.getFirstChild(); node != null && painted < MAX_ELEMENTS;
+                node = node.getNextSibling()) {
+            if (node instanceof Element child) {
+                painted++;
+                Boolean childEvenOdd = drawClipShape(child, matrix, clipStyle, sink);
+                evenOdd = childEvenOdd != null ? childEvenOdd : evenOdd;
+            }
+        }
+        if (sink.segments == 0) {
+            return false;
+        }
+        clipPath(evenOdd);
+        return true;
+    }
+
+    /**
+     * Adds a shape of a clipping path, or a {@code use} of a shape, to the current path.
+     *
+     * @return the {@code clip-rule} of the shape, or {@code null} if nothing was added
+     */
+    private @Nullable Boolean drawClipShape(Element child, double[] clipMatrix, SvgStyle clipStyle, PdfSink sink) {
+        Element shape = child;
+        double[] matrix = SvgValues.Matrix.multiply(clipMatrix, transformOf(child));
+        if (SvgStyle.localName(child).equals("use")) {
+            String href = SvgStyle.href(child);
+            shape = href != null && href.startsWith("#") ? ids.get(href.substring(1)) : null;
+            if (shape == null) {
+                return null;
+            }
+            double x = clipStyle.length(SvgStyle.attribute(child, "x"), clipStyle.viewportWidth, 0);
+            double y = clipStyle.length(SvgStyle.attribute(child, "y"), clipStyle.viewportHeight, 0);
+            matrix = SvgValues.Matrix.multiply(SvgValues.Matrix.multiply(matrix, SvgValues.Matrix.translate(x, y)),
+                    transformOf(shape));
+        }
+        String name = SvgStyle.localName(shape);
+        SvgStyle style = clipStyle.derive(shape, ids::get);
+        if (!SHAPES.contains(name) || !style.displayed || !style.visible) {
+            return null;
+        }
+        drawShape(shape, name, style, new TransformingSink(sink, matrix));
+        return style.clipEvenOdd;
+    }
+
+    /**
+     * Applies the mask of an element, if it has one, as a PDF soft mask: a transparency group with the content of
+     * the mask, whose luminance becomes the opacity of the element.
+     *
+     * @return {@code false} if the mask hides the whole element
+     */
+    private boolean mask(Element element, String name, SvgStyle style, int depth) {
+        Element mask = reference(element, "mask", "mask");
+        if (mask == null || content.getPdfWriter() == null) {
+            return true;
+        }
+        boolean boxUnits = !"userSpaceOnUse".equals(SvgStyle.attribute(mask, "maskUnits"));
+        boolean boxContent = "objectBoundingBox".equals(SvgStyle.attribute(mask, "maskContentUnits"));
+        double[] box = boxUnits || boxContent ? objectBounds(element, name, style) : null;
+        if ((boxUnits || boxContent) && !hasArea(box)) {
+            return false;
+        }
+        double[] region = maskRegion(mask, style, boxUnits ? box : null);
+        if (!hasArea(region)) {
+            return false;
+        }
+        PdfTemplate group = paintMaskGroup(mask, region, boxContent ? box : null, style, depth);
+        PdfDictionary softMask = new PdfDictionary(PdfName.MASK);
+        softMask.put(PdfName.S, LUMINOSITY);
+        softMask.put(GROUP, group.getIndirectReference());
+        PdfGState state = new PdfGState();
+        state.put(PdfName.SMASK, softMask);
+        content.setGState(state);
+        return true;
+    }
+
+    /**
+     * Paints the content of a mask into a transparency group, clipped to the area of the mask.
+     *
+     * @param contentBox the bounding box that the content is relative to, or {@code null} for the user space
+     */
+    private PdfTemplate paintMaskGroup(Element mask, double[] region, double @Nullable [] contentBox, SvgStyle style,
+            int depth) {
+        PdfTemplate group = content.createTemplate(1, 1);
+        group.setBoundingBox(new Rectangle((float) region[0], (float) region[1], (float) (region[0] + region[2]),
+                (float) (region[1] + region[3])));
+        PdfTransparencyGroup transparency = new PdfTransparencyGroup();
+        transparency.put(PdfName.CS, PdfName.DEVICERGB);
+        group.setGroup(transparency);
+        PdfContentByte image = content;
+        content = group;
+        try {
+            content.rectangle((float) region[0], (float) region[1], (float) region[2], (float) region[3]);
+            clipPath(false);
+            if (contentBox != null) {
+                concat(boxTransform(contentBox));
+            }
+            SvgStyle maskStyle = rootStyle.withViewport(style.viewportWidth, style.viewportHeight)
+                    .derive(mask, ids::get);
+            paintChildren(mask, maskStyle, depth + 1);
+        } finally {
+            content = image;
+        }
+        return group;
+    }
+
+    /**
+     * Returns the area of a mask, by default 10% larger than the bounding box on each side, as
+     * {@code {x, y, width, height}}.
+     */
+    private static double[] maskRegion(Element mask, SvgStyle style, double @Nullable [] box) {
+        String x = SvgStyle.attribute(mask, "x");
+        String y = SvgStyle.attribute(mask, "y");
+        String width = SvgStyle.attribute(mask, "width");
+        String height = SvgStyle.attribute(mask, "height");
+        if (box != null) {
+            return new double[] {
+                    box[0] + fraction(x, -0.1) * box[2], box[1] + fraction(y, -0.1) * box[3],
+                    fraction(width, 1.2) * box[2], fraction(height, 1.2) * box[3]};
+        }
+        return new double[] {
+                style.length(x, style.viewportWidth, -0.1 * style.viewportWidth),
+                style.length(y, style.viewportHeight, -0.1 * style.viewportHeight),
+                style.length(width, style.viewportWidth, 1.2 * style.viewportWidth),
+                style.length(height, style.viewportHeight, 1.2 * style.viewportHeight)};
+    }
+
+    /** Returns a fraction of the bounding box, written as a number or a percentage. */
+    private static double fraction(@Nullable String value, double defaultValue) {
+        double result = SvgValues.length(value, 1, 16);
+        return Double.isNaN(result) ? defaultValue : result;
+    }
+
+    /** Paints the markers on the vertices of a path, line, polyline or polygon. */
+    private void paintMarkers(Element element, String name, SvgStyle style, int depth) {
+        if (!MARKED.contains(name) || style.markerStart == null && style.markerMid == null
+                && style.markerEnd == null) {
+            return;
+        }
+        VertexSink sink = new VertexSink();
+        drawShape(element, name, style, sink);
+        List<VertexSink.Vertex> vertices = sink.vertices();
+        int last = vertices.size() - 1;
+        for (int i = 0; i <= last && painted < MAX_ELEMENTS; i++) {
+            String id = i == 0 ? style.markerStart : i == last ? style.markerEnd : style.markerMid;
+            Element marker = id == null ? null : ids.get(id);
+            if (marker != null && SvgStyle.localName(marker).equals("marker")) {
+                paintMarker(marker, vertices.get(i), i == 0, style, depth);
+            }
+        }
+    }
+
+    private void paintMarker(Element marker, VertexSink.Vertex vertex, boolean start, SvgStyle style, int depth) {
+        if (depth + 1 > MAX_DEPTH) {
+            return;
+        }
+        painted++;
+        SvgStyle markerStyle = rootStyle.withViewport(style.viewportWidth, style.viewportHeight)
+                .derive(marker, ids::get);
+        double width = markerStyle.length(SvgStyle.attribute(marker, "markerWidth"), style.viewportWidth, 3);
+        double height = markerStyle.length(SvgStyle.attribute(marker, "markerHeight"), style.viewportHeight, 3);
+        if (!isPositive(width) || !isPositive(height)) {
+            return;
+        }
+        double[] viewBox = viewBox(marker);
+        double[] inner = viewBox == null ? new double[] {width, height} : new double[] {viewBox[2], viewBox[3]};
+        double[] contentTransform = viewBox == null ? SvgValues.Matrix.IDENTITY
+                : viewBoxTransform(viewBox, SvgStyle.attribute(marker, "preserveAspectRatio"), 0, 0, width, height);
+        content.saveState();
+        try {
+            concat(placement(marker, markerStyle, vertex, start, style.strokeWidth, contentTransform, inner));
+            String overflow = SvgStyle.declarations(marker).getOrDefault("overflow", "hidden").strip();
+            if (!overflow.equals("visible") && !overflow.equals("auto")) {
+                content.rectangle(0, 0, (float) width, (float) height);
+                clipPath(false);
+            }
+            concat(contentTransform);
+            paintChildren(marker, markerStyle.withViewport(inner[0], inner[1]), depth + 1);
+        } finally {
+            content.restoreState();
+        }
+    }
+
+    /**
+     * Returns the transform that puts the reference point of a marker on a vertex, rotated by {@code orient} and
+     * scaled by the stroke width.
+     *
+     * @param contentTransform the transform of the {@code viewBox} of the marker
+     * @param inner            the size of the {@code viewBox}, which percentages of {@code refX} and {@code refY}
+     *                         refer to
+     */
+    private static double[] placement(Element marker, SvgStyle markerStyle, VertexSink.Vertex vertex, boolean start,
+            double strokeWidth, double[] contentTransform, double[] inner) {
+        double refX = markerStyle.length(SvgStyle.attribute(marker, "refX"), inner[0], 0);
+        double refY = markerStyle.length(SvgStyle.attribute(marker, "refY"), inner[1], 0);
+        double scale = "userSpaceOnUse".equals(SvgStyle.attribute(marker, "markerUnits")) ? 1 : strokeWidth;
+        double angle = orientation(SvgStyle.attribute(marker, "orient"), vertex, start);
+        double cos = Math.cos(angle) * scale;
+        double sin = Math.sin(angle) * scale;
+        double[] reference = SvgValues.Matrix.multiply(contentTransform, SvgValues.Matrix.translate(refX, refY));
+        return SvgValues.Matrix.multiply(new double[] {cos, sin, -sin, cos, vertex.x(), vertex.y()},
+                SvgValues.Matrix.translate(-reference[4], -reference[5]));
+    }
+
+    /**
+     * Returns the angle of a marker in radians, from its {@code orient} attribute: {@code auto},
+     * {@code auto-start-reverse} or an angle in degrees.
+     */
+    static double orientation(@Nullable String orient, VertexSink.Vertex vertex, boolean start) {
+        String value = orient == null ? "0" : orient.strip().toLowerCase(Locale.ROOT);
+        if (value.equals("auto")) {
+            return vertex.bisector();
+        }
+        if (value.equals("auto-start-reverse")) {
+            return vertex.bisector() + (start ? Math.PI : 0);
+        }
+        try {
+            double degrees = Double.parseDouble(value.endsWith("deg") ? value.substring(0, value.length() - 3) : value);
+            return Double.isFinite(degrees) ? Math.toRadians(degrees) : 0;
+        } catch (NumberFormatException e) {
+            return 0;
+        }
+    }
+
+    /**
+     * Returns the bounding box of an element in its own user space, as {@code {x, y, width, height}}, or
+     * {@code null} if it has no shapes. Text is not included.
+     */
+    private double @Nullable [] objectBounds(Element element, String name, SvgStyle style) {
+        BoundsSink bounds = new BoundsSink();
+        if (SHAPES.contains(name)) {
+            drawShape(element, name, style, bounds);
+        } else {
+            addChildBounds(element, style, SvgValues.Matrix.IDENTITY, bounds, 0);
+        }
+        return bounds.box();
+    }
+
+    private void addChildBounds(Element parent, SvgStyle style, double[] matrix, BoundsSink bounds, int depth) {
+        if (depth > MAX_BOUNDS_DEPTH) {
+            return;
+        }
+        for (Node node = parent.getFirstChild(); node != null; node = node.getNextSibling()) {
+            if (node instanceof Element child) {
+                String name = SvgStyle.localName(child);
+                SvgStyle childStyle = style.derive(child, ids::get);
+                double[] childMatrix = SvgValues.Matrix.multiply(matrix, transformOf(child));
+                if (!childStyle.displayed) {
+                    continue;
+                }
+                if (SHAPES.contains(name)) {
+                    drawShape(child, name, childStyle, new TransformingSink(bounds, childMatrix));
+                } else if (name.equals("g") || name.equals("a") || name.equals("switch")) {
+                    addChildBounds(child, childStyle, childMatrix, bounds, depth + 1);
+                }
+            }
+        }
+    }
+
+    /**
+     * Returns the element that a property such as {@code clip-path="url(#c)"} refers to, if it has that name.
+     */
+    private @Nullable Element reference(Element element, String property, String elementName) {
+        String id = SvgStyle.urlId(SvgStyle.declarations(element).get(property));
+        Element target = id == null ? null : ids.get(id);
+        return target != null && SvgStyle.localName(target).equals(elementName) ? target : null;
+    }
+
+    private static double[] transformOf(Element element) {
+        String transform = SvgStyle.attribute(element, "transform");
+        return transform == null ? SvgValues.Matrix.IDENTITY : SvgValues.transform(transform);
+    }
+
+    /** Returns the transform from the unit square to a bounding box. */
+    private static double[] boxTransform(double[] box) {
+        return new double[] {box[2], 0, 0, box[3], box[0], box[1]};
+    }
+
+    private static boolean hasArea(double @Nullable [] box) {
+        return box != null && isPositive(box[2]) && isPositive(box[3]);
+    }
+
+    /** Makes the current path the clip, and ends the path without painting it. */
+    private void clipPath(boolean evenOdd) {
+        if (evenOdd) {
+            content.eoClip();
+        } else {
+            content.clip();
+        }
+        content.newPath();
+    }
+
+    private void setOpacity(double fillAlpha, double strokeAlpha) {
+        if (fillAlpha < 1 || strokeAlpha < 1) {
             PdfGState state = new PdfGState();
             state.setFillOpacity((float) fillAlpha);
             state.setStrokeOpacity((float) strokeAlpha);
             content.setGState(state);
         }
+    }
+
+    private void setPaint(SvgStyle style, boolean fill, boolean stroke) {
+        setOpacity(fill ? style.fillOpacity * style.opacity : 1, stroke ? style.strokeOpacity * style.opacity : 1);
         if (fill && style.fill != null) {
             content.setRGBColorFill(style.fill[0], style.fill[1], style.fill[2]);
         }

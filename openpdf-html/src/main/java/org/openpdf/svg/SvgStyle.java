@@ -17,11 +17,26 @@ final class SvgStyle {
     private static final String[] PROPERTIES = {
         "color", "fill", "fill-opacity", "fill-rule", "stroke", "stroke-width", "stroke-opacity", "stroke-linecap",
         "stroke-linejoin", "stroke-miterlimit", "stroke-dasharray", "stroke-dashoffset", "font-size", "font-family",
-        "font-weight", "font-style", "text-anchor", "visibility", "opacity", "display"};
+        "font-weight", "font-style", "text-anchor", "visibility", "opacity", "display", "clip-rule",
+        "marker-start", "marker-mid", "marker-end", "marker"};
+    /** Attributes that are read where they are used, and not inherited. */
+    private static final String[] OTHER_ATTRIBUTES = {"stop-color", "stop-opacity", "clip-path", "mask", "overflow"};
 
     int[] color;
+    /** The color of the fill, also of a gradient fill, which is painted in this color where it can't be shaded. */
     int @Nullable [] fill = {0, 0, 0};
     int @Nullable [] stroke;
+    /**
+     * The gradient that the fill refers to, or {@code null}.
+     */
+    @Nullable Element fillGradient;
+    boolean clipEvenOdd;
+    /**
+     * The {@code id} of the markers of the vertices of paths, or {@code null}.
+     */
+    @Nullable String markerStart;
+    @Nullable String markerMid;
+    @Nullable String markerEnd;
     double fillOpacity = 1;
     double strokeOpacity = 1;
     /**
@@ -56,6 +71,11 @@ final class SvgStyle {
         color = parent.color;
         fill = parent.fill;
         stroke = parent.stroke;
+        fillGradient = parent.fillGradient;
+        clipEvenOdd = parent.clipEvenOdd;
+        markerStart = parent.markerStart;
+        markerMid = parent.markerMid;
+        markerEnd = parent.markerEnd;
         fillOpacity = parent.fillOpacity;
         strokeOpacity = parent.strokeOpacity;
         opacity = parent.opacity;
@@ -124,7 +144,12 @@ final class SvgStyle {
                 int[] c = SvgValues.color(value, color);
                 color = c == null ? color : c;
             }
-            case "fill" -> fill = paint(value, fill, ids);
+            case "fill" -> {
+                fill = paint(value, fill, ids);
+                fillGradient = fill == null ? null : gradient(value, ids);
+            }
+            case "clip-rule" -> clipEvenOdd = lower.equals("evenodd");
+            case "marker-start", "marker-mid", "marker-end", "marker" -> marker(property, urlId(value));
             case "stroke" -> stroke = paint(value, stroke, ids);
             case "fill-opacity" -> fillOpacity = opacity(value, fillOpacity);
             case "stroke-opacity" -> strokeOpacity = opacity(value, strokeOpacity);
@@ -155,6 +180,46 @@ final class SvgStyle {
             default -> {
             }
         }
+    }
+
+    private void marker(String property, @Nullable String id) {
+        if (!property.equals("marker-mid") && !property.equals("marker-end")) {
+            markerStart = id;
+        }
+        if (!property.equals("marker-start") && !property.equals("marker-end")) {
+            markerMid = id;
+        }
+        if (!property.equals("marker-start") && !property.equals("marker-mid")) {
+            markerEnd = id;
+        }
+    }
+
+    /**
+     * Returns the gradient element that a paint such as {@code url(#g)} refers to, or {@code null}.
+     */
+    private static @Nullable Element gradient(String value, Function<String, @Nullable Element> ids) {
+        String id = urlId(value);
+        Element target = id == null ? null : ids.apply(id);
+        if (target == null) {
+            return null;
+        }
+        String name = localName(target);
+        return name.equals("lineargradient") || name.equals("radialgradient") ? target : null;
+    }
+
+    /**
+     * Returns the {@code id} in a reference such as {@code url(#id)}, or {@code null} if the value is not one.
+     */
+    static @Nullable String urlId(@Nullable String value) {
+        if (value == null || !value.startsWith("url(")) {
+            return null;
+        }
+        int end = value.indexOf(')');
+        if (end < 0) {
+            return null;
+        }
+        String reference = value.substring(4, end).strip().replace("\"", "").replace("'", "");
+        return reference.startsWith("#") && reference.length() > 1 ? reference.substring(1) : null;
     }
 
     private int @Nullable [] paint(String value, int @Nullable [] current, Function<String, @Nullable Element> ids) {
@@ -247,9 +312,11 @@ final class SvgStyle {
                 result.put(property, value);
             }
         }
-        String stopColor = attribute(element, "stop-color");
-        if (stopColor != null) {
-            result.put("stop-color", stopColor);
+        for (String name : OTHER_ATTRIBUTES) {
+            String value = attribute(element, name);
+            if (value != null) {
+                result.put(name, value);
+            }
         }
         String style = attribute(element, "style");
         if (style != null) {

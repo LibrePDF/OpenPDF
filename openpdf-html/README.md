@@ -150,9 +150,10 @@ graphics in the PDF. The renderer is part of openpdf-html and needs no other lib
 ```
 
 Supported are the basic shapes, `path`, `g`, `svg`, `use`, `symbol`, `text`, transforms, `viewBox`, fill, stroke,
-opacity and dashes, set with attributes or `style`. Text uses the fonts of the document. Gradients are drawn in one
-color, the average of their stops. Clipping paths, masks, patterns, filters, markers, `image` and CSS style sheets inside
-SVG are not supported yet.
+opacity and dashes, set with attributes or `style`, linear and radial gradients, clipping paths, masks and markers.
+Text uses the fonts of the document. Gradients on strokes and text are drawn in one color, the average of their stops.
+Patterns, filters, `image` and CSS style sheets inside SVG are not supported yet. Filters such as blurs work on pixels,
+which PDF can't draw, so elements with a filter are drawn without it.
 
 ## Logging
 

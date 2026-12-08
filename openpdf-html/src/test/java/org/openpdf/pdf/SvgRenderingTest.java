@@ -41,12 +41,12 @@ class SvgRenderingTest {
         return out.toByteArray();
     }
 
-    private static byte[] render(String body) throws Exception {
+    static byte[] render(String body) throws Exception {
         return render("<html><body><p>Before</p>" + body + "<p>After</p></body></html>", null);
     }
 
     /** Returns the content of the form XObjects on the first page, where the SVG images are painted. */
-    private static List<String> forms(byte[] pdf) throws Exception {
+    static List<String> forms(byte[] pdf) throws Exception {
         List<String> result = new ArrayList<>();
         try (PdfReader reader = new PdfReader(pdf)) {
             PdfDictionary resources = reader.getPageN(1).getAsDict(PdfName.RESOURCES);
