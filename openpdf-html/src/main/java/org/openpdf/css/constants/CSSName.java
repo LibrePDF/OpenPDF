@@ -1852,7 +1852,6 @@ public final class CSSName implements Comparable<CSSName> {
         return Integer.compare(FS_ID, object.FS_ID);
     }
 
-    // FIXME equals, hashcode
     @Override
     public boolean equals(Object o) {
         if (this == o) {

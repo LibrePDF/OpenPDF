@@ -378,10 +378,8 @@ public class FSLinearGradient {
         float nextValue = 100f;
         float increment = 0f;
 
-        // TODO: Confirm below is correct, no divide by zero and
-        // no endless loop.
-
-        // Now normalize those stop points without a length.
+        // Now place the stop points without a length evenly between the stop points before and after them. The
+        // loops are bounded by the number of stop points, and k > j - 1, so the division is never by zero.
         for (int j = 1; j < stopPoints.size(); j++) {
             if (j + 1 < stopPoints.size() && stopPoints.get(j).dotsValue == null && increment == 0f) {
                 int k = j + 1;
@@ -393,9 +391,9 @@ public class FSLinearGradient {
                     }
                 }
 
-                // k now contains the number of values that we had to skip to find a provided
-                // value. We use this to get the increment for unprovided values.
-                increment = (nextValue - lastValue) / k;
+                // k is the index of the next stop point with a length, and j - 1 the index of the last one, so
+                // there are k - (j - 1) equal steps between them.
+                increment = (nextValue - lastValue) / (k - (j - 1));
             }
 
             if (stopPoints.get(j).dotsValue != null) {

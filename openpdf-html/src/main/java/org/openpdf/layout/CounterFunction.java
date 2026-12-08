@@ -27,6 +27,9 @@ import java.util.List;
 import static java.util.Locale.ROOT;
 
 public class CounterFunction {
+    /** The largest number that roman numerals show, as in CSS. */
+    private static final int MAX_ROMAN = 3999;
+
     private final IdentValue _listStyleType;
     private int _counterValue;
     private List<Integer> _counterValues;
@@ -58,18 +61,39 @@ public class CounterFunction {
         return sb.toString();
     }
 
+    /**
+     * Returns the text of a counter value in a list style, as the CSS functions {@code counter()} and
+     * {@code counters()} show it. The symbol styles {@code disc}, {@code circle} and {@code square} show their
+     * symbol, and {@code none} shows nothing. A value outside the range of a style, such as 0 in
+     * {@code lower-alpha} or 4000 in {@code upper-roman}, is shown as a decimal number, as CSS specifies.
+     *
+     * @param listStyle   the list style
+     * @param listCounter the counter value
+     * @return the text
+     */
     public static String createCounterText(IdentValue listStyle, int listCounter) {
-        if (listStyle == IdentValue.LOWER_LATIN || listStyle == IdentValue.LOWER_ALPHA) {
+        if (listStyle == IdentValue.DISC) {
+            return "\u2022";
+        } else if (listStyle == IdentValue.CIRCLE) {
+            return "\u25E6";
+        } else if (listStyle == IdentValue.SQUARE) {
+            return "\u25AA";
+        } else if (listStyle == IdentValue.NONE) {
+            return "";
+        }
+        boolean latin = listCounter >= 1;
+        boolean roman = listCounter >= 1 && listCounter <= MAX_ROMAN;
+        if (latin && (listStyle == IdentValue.LOWER_LATIN || listStyle == IdentValue.LOWER_ALPHA)) {
             return toLatin(listCounter).toLowerCase(ROOT);
-        } else if (listStyle == IdentValue.UPPER_LATIN || listStyle == IdentValue.UPPER_ALPHA) {
+        } else if (latin && (listStyle == IdentValue.UPPER_LATIN || listStyle == IdentValue.UPPER_ALPHA)) {
             return toLatin(listCounter).toUpperCase(ROOT);
-        } else if (listStyle == IdentValue.LOWER_ROMAN) {
+        } else if (roman && listStyle == IdentValue.LOWER_ROMAN) {
             return toRoman(listCounter).toLowerCase(ROOT);
-        } else if (listStyle == IdentValue.UPPER_ROMAN) {
+        } else if (roman && listStyle == IdentValue.UPPER_ROMAN) {
             return toRoman(listCounter).toUpperCase(ROOT);
-        } else if (listStyle == IdentValue.DECIMAL_LEADING_ZERO) {
-            return (listCounter >= 10 ? "" : "0") + listCounter;
-        } else { // listStyle == IdentValue.DECIMAL or anything else
+        } else if (listStyle == IdentValue.DECIMAL_LEADING_ZERO && listCounter >= 0 && listCounter < 10) {
+            return "0" + listCounter;
+        } else {
             return Integer.toString(listCounter);
         }
     }

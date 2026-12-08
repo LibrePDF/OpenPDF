@@ -1,7 +1,6 @@
 package org.openpdf.layout;
 
 import org.junit.jupiter.api.Test;
-import org.openpdf.util.Util;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.openpdf.css.constants.IdentValue.CAPITALIZE;
@@ -30,15 +29,5 @@ class TextUtilTest {
     @Test
     void smallCaps() {
         assertThat(transformText("hellO worlD!", SHOW, SMALL_CAPS)).isEqualTo("HELLO WORLD!");
-    }
-
-    @Test
-    @SuppressWarnings("deprecation")
-    void replace() {
-        assertThat(Util.replace("", "a", "b")).isEqualTo("");
-        assertThat(Util.replace("Hello, World", "Hello", "Goodbye")).isEqualTo("Goodbye, World");
-        assertThat(Util.replace("abababab", "ab", "c")).isEqualTo("cccc");
-        assertThat(Util.replace("Foo Zoo", "o", "oo")).isEqualTo("Foooo Zoooo");
-        assertThat(Util.replace("ab", "", "-")).isEqualTo("-a-b-");
     }
 }

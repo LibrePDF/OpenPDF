@@ -1,7 +1,6 @@
 package org.openpdf.css.style.derived;
 
 import com.google.errorprone.annotations.CheckReturnValue;
-import com.google.errorprone.annotations.InlineMe;
 import org.jspecify.annotations.Nullable;
 import org.openpdf.css.constants.CSSName;
 import org.openpdf.css.constants.IdentValue;
@@ -149,13 +148,6 @@ public class BorderPropertySet extends RectPropertySet {
                 style.getFloatPropertyProportionalHeight(borderWidth, 0, ctx);
     }
 
-    @Deprecated
-    @SuppressWarnings("unused")
-    @InlineMe(replacement = "this.lighten()")
-    public final BorderPropertySet lighten(IdentValue style) {
-        return lighten();
-    }
-
     /**
      * Returns the colors for brighter parts of each side for a particular decoration style
      */
@@ -166,13 +158,6 @@ public class BorderPropertySet extends RectPropertySet {
                 corners,
                 colors.lighten()
         );
-    }
-
-    @Deprecated
-    @SuppressWarnings("unused")
-    @InlineMe(replacement = "this.darken()")
-    public final BorderPropertySet darken(IdentValue style) {
-        return darken();
     }
 
     /**

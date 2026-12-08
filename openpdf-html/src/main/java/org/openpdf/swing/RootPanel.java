@@ -341,15 +341,6 @@ public class RootPanel extends JPanel implements Scrollable, UserInterface, FSCa
             }
 
             fireDocumentLoaded();
-            /* FIXME
-            if (Configuration.isTrue("xr.image.background.greedy", false)) {
-                EventQueue.invokeLater(new Runnable() {
-                    public void run() {
-                        XRLog.load("loading images in document and css greedily");
-                        requestBGImages(getRootBox());
-                    }
-                });
-            }*/
         } catch (Error | RuntimeException t) {
             if (hasDocumentListeners()) {
                 fireOnLayoutException(t);

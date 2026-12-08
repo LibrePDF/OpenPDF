@@ -311,17 +311,6 @@ public final class SharedContext {
     }
 
     /**
-     * Sets the textRenderer attribute of the RenderingContext object
-     *
-     * @param textRenderer The new textRenderer value
-     * @deprecated pass textRenderer to a constructor instead of using setter
-     */
-    @Deprecated
-    public void setTextRenderer(TextRenderer textRenderer) {
-        this.textRenderer = requireNonNull(textRenderer);
-    }
-
-    /**
      * <p>
      * Set the current media type. This is usually something like <i>screen</i>
      * or <i>print</i> . See the <a href="http://www.w3.org/TR/CSS21/media.html">
@@ -479,14 +468,6 @@ public final class SharedContext {
         if (fontResolver instanceof AWTFontResolver awtFontResolver) {
             awtFontResolver.setFontMapping(name, font);
         }
-    }
-
-    /**
-     * @deprecated pass textRenderer to a constructor instead of using setter
-     */
-    @Deprecated
-    public void setFontResolver(FontResolver resolver) {
-        fontResolver = requireNonNull(resolver);
     }
 
     public int getDotsPerPixel() {
