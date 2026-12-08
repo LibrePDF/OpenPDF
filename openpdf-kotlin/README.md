@@ -15,16 +15,16 @@ This submodule makes OpenPDF more convenient and expressive for Kotlin developer
 
 Kotlin pull requests are welcome!
 
-### Kotlin based OpenPDF projects
+## Kotlin based OpenPDF projects
 
-* [openpdf-markdown](https://github.com/ralfstuckert/openpdf-markdown): renders Markdown to PDF with OpenPDF.
-* [kotlin-pdfx](https://github.com/useswype/kotlin-pdfx): builds and renders PDF documents with a JVM DSL on top
+- [openpdf-markdown](https://github.com/ralfstuckert/openpdf-markdown): renders Markdown to PDF with OpenPDF.
+- [kotlin-pdfx](https://github.com/useswype/kotlin-pdfx): builds and renders PDF documents with a JVM DSL on top
   of OpenPDF.
-* [k-open-pdf](https://github.com/akolomiets/k-open-pdf): a Kotlin DSL over OpenPDF to create PDF documents.
+- [k-open-pdf](https://github.com/akolomiets/k-open-pdf): a Kotlin DSL over OpenPDF to create PDF documents.
 
 ---
 
-### Example Usage
+## Example usage
 
 ### Make a PDF file using Kotlin code
 

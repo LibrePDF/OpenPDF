@@ -10,7 +10,7 @@ import org.openpdf.text.pdf.PdfWriter
 import org.openpdf.text.pdf.TextField
 import java.io.ByteArrayOutputStream
 
-class PdfKotlinTest {
+internal class PdfKotlinTest {
 
   @Test
   fun `builds a document with text, a list, a table and a link`() {

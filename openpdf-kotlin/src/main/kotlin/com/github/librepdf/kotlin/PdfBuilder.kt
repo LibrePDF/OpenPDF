@@ -126,52 +126,6 @@ class PdfBuilder @JvmOverloads constructor(
   }
 
   /**
-   * Adds a link to a web address.
-   *
-   * @param text The text that is shown.
-   * @param url The address the link opens.
-   * @param font The font of the text (default: blue and underlined).
-   */
-  fun link(text: String, url: String, font: Font = Font(Font.HELVETICA, 12f, Font.UNDERLINE, java.awt.Color.BLUE)) {
-    val anchor = Anchor(text, font)
-    anchor.reference = url
-    document.add(Paragraph(anchor))
-  }
-
-  /**
-   * Adds a bulleted or numbered list.
-   *
-   * @param items The text of the list items.
-   * @param numbered Whether the items are numbered instead of bulleted (default: false).
-   */
-  fun list(items: Iterable<String>, numbered: Boolean = false) {
-    val list = PdfList(numbered)
-    items.forEach { list.add(it) }
-    document.add(list)
-  }
-
-  /**
-   * Adds a table.
-   *
-   * @param columns The number of columns.
-   * @param widths The relative widths of the columns, or null for equal widths.
-   * @param widthPercentage The width of the table in percent of the space between the margins (default: 100).
-   * @param content A lambda that adds the header and the rows with [TableBuilder] methods.
-   */
-  fun table(
-    columns: Int,
-    widths: FloatArray? = null,
-    widthPercentage: Float = 100f,
-    content: TableBuilder.() -> Unit,
-  ) {
-    val table = PdfPTable(columns)
-    widths?.let { table.setWidths(it) }
-    table.widthPercentage = widthPercentage
-    TableBuilder(table).content()
-    document.add(table)
-  }
-
-  /**
    * Starts a new page.
    */
   fun newPage() {
@@ -192,7 +146,57 @@ class PdfBuilder @JvmOverloads constructor(
 }
 
 /**
- * Adds the header and the rows of a table that [PdfBuilder.table] creates.
+ * Adds a link to a web address.
+ *
+ * @param text The text that is shown.
+ * @param url The address the link opens.
+ * @param font The font of the text (default: blue and underlined).
+ */
+fun PdfBuilder.link(
+  text: String,
+  url: String,
+  font: Font = Font(Font.HELVETICA, 12f, Font.UNDERLINE, java.awt.Color.BLUE),
+) {
+  val anchor = Anchor(text, font)
+  anchor.reference = url
+  add(Paragraph(anchor))
+}
+
+/**
+ * Adds a bulleted or numbered list.
+ *
+ * @param items The text of the list items.
+ * @param numbered Whether the items are numbered instead of bulleted (default: false).
+ */
+fun PdfBuilder.list(items: Iterable<String>, numbered: Boolean = false) {
+  val list = PdfList(numbered)
+  items.forEach { list.add(it) }
+  add(list)
+}
+
+/**
+ * Adds a table.
+ *
+ * @param columns The number of columns.
+ * @param widths The relative widths of the columns, or null for equal widths.
+ * @param widthPercentage The width of the table in percent of the space between the margins (default: 100).
+ * @param content A lambda that adds the header and the rows with [TableBuilder] methods.
+ */
+fun PdfBuilder.table(
+  columns: Int,
+  widths: FloatArray? = null,
+  widthPercentage: Float = 100f,
+  content: TableBuilder.() -> Unit,
+) {
+  val table = PdfPTable(columns)
+  widths?.let { table.setWidths(it) }
+  table.widthPercentage = widthPercentage
+  TableBuilder(table).content()
+  add(table)
+}
+
+/**
+ * Adds the header and the rows of a table that [table] creates.
  */
 class TableBuilder internal constructor(private val table: PdfPTable) {
 
