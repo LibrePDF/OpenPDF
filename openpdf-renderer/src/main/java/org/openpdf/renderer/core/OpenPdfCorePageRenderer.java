@@ -20,9 +20,11 @@ import java.awt.RenderingHints;
 import java.awt.Shape;
 import java.awt.TexturePaint;
 import java.awt.color.ColorSpace;
+import java.awt.font.GlyphVector;
 import java.awt.geom.AffineTransform;
 import java.awt.geom.NoninvertibleTransformException;
 import java.awt.geom.Path2D;
+import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
 import java.awt.image.DataBufferByte;
@@ -132,6 +134,13 @@ import org.openpdf.text.pdf.PdfString;
  * loading it fails), the renderer falls back to a generic Java2D family
  * picked by PostScript-name heuristics &mdash; correct shape only by
  * accident, but the glyph widths from the PDF font are still respected.</p>
+ *
+ * <p>A Type 0 font with the {@code Identity-H} CMap is shown code by code: each
+ * two-byte code is a CID, its glyph is placed by the width the PDF font gives
+ * it, and for a {@code CIDFontType2} font the glyph is drawn by its index in the
+ * embedded TrueType program, found through the {@code CIDToGIDMap}. The tables
+ * that a subset leaves out and that Java needs to load the program are added
+ * first by {@link TrueTypeTables}.</p>
  *
  * <h2>Coordinates</h2>
  * <p>The PDF user space has its origin at the bottom-left and Y growing up;
@@ -336,6 +345,10 @@ final class OpenPdfCorePageRenderer {
          * The Type 3 fonts by object number, {@code null} for a font of another type.
          */
         private final Map<Integer, Type3Font> type3Fonts = new HashMap<>();
+        /**
+         * The Type 0 fonts with the Identity-H CMap by object number, {@code null} for a font of another kind.
+         */
+        private final Map<Integer, CidFont> cidFonts = new HashMap<>();
         /**
          * The cells of the coloured tiling patterns that have been drawn.
          */
@@ -1023,6 +1036,7 @@ final class OpenPdfCorePageRenderer {
                     String fontKey = name.toString().substring(1); // strip leading '/'
                     state.type3Font = lookupType3Font(name);
                     state.font = state.type3Font == null ? lookupFont(fontKey) : null;
+                    state.cidFont = state.font == null ? null : lookupCidFont(name);
                 }
                 state.fontSize = num(operands, 1);
             }
@@ -2268,14 +2282,7 @@ final class OpenPdfCorePageRenderer {
         if (!isInvisibleRenderMode(state.renderMode)) {
             AffineTransform saved = g2.getTransform();
             try {
-                // Text matrix maps text-space to user space; we then need a Y-flip
-                // because Graphics2D's font baseline is drawn in image-Y orientation.
-                g2.transform(textMatrix);
-                g2.scale(state.horizontalScaling, 1.0);
-                if (state.textRise != 0f) {
-                    g2.translate(0, state.textRise);
-                }
-                g2.scale(1, -1);
+                enterTextSpace();
                 drawGlyphs(text);
             } finally {
                 g2.setTransform(saved);
@@ -2290,6 +2297,20 @@ final class OpenPdfCorePageRenderer {
     }
 
     /**
+     * Moves the graphics to the start of the next glyph in text space. The text matrix maps
+     * text space to user space; the Y-flip is needed because Graphics2D's font baseline is drawn
+     * in image-Y orientation.
+     */
+    private void enterTextSpace() {
+        g2.transform(textMatrix);
+        g2.scale(state.horizontalScaling, 1.0);
+        if (state.textRise != 0f) {
+            g2.translate(0, state.textRise);
+        }
+        g2.scale(1, -1);
+    }
+
+    /**
      * Draws {@code text} at the origin of the (already positioned) current transform,
      * honoring the active PDF §9.3.3 text rendering mode ({@code Tr}).
      *
@@ -2300,16 +2321,43 @@ final class OpenPdfCorePageRenderer {
      * their non-clipping counterpart since text clipping isn't implemented.</p>
      */
     private void drawGlyphs(String text) {
-        boolean fill = fillsRenderMode(state.renderMode);
-        boolean stroke = strokesRenderMode(state.renderMode);
         Font awtFont = mapFont(state.font, state.fontSize);
-        if (fill && !stroke && state.fillPattern == null) {
+        if (fillsOnly()) {
             g2.setFont(awtFont);
             g2.setColor(state.fillColor);
             g2.drawString(text, 0f, 0f);
             return;
         }
-        Shape outline = awtFont.createGlyphVector(g2.getFontRenderContext(), text).getOutline(0f, 0f);
+        paintGlyphOutline(awtFont.createGlyphVector(g2.getFontRenderContext(), text).getOutline(0f, 0f));
+    }
+
+    /**
+     * Draws glyphs that are already placed, honoring the text rendering mode like
+     * {@link #drawGlyphs(String)}.
+     *
+     * @param glyphs the glyphs
+     * @param x      where the glyphs start on the baseline
+     */
+    private void paintGlyphs(GlyphVector glyphs, float x) {
+        if (fillsOnly()) {
+            g2.setColor(state.fillColor);
+            g2.drawGlyphVector(glyphs, x, 0f);
+            return;
+        }
+        paintGlyphOutline(glyphs.getOutline(x, 0f));
+    }
+
+    /**
+     * Whether the text rendering mode only fills the glyphs, with a plain colour.
+     */
+    private boolean fillsOnly() {
+        return fillsRenderMode(state.renderMode) && !strokesRenderMode(state.renderMode)
+                && state.fillPattern == null;
+    }
+
+    private void paintGlyphOutline(Shape outline) {
+        boolean fill = fillsRenderMode(state.renderMode);
+        boolean stroke = strokesRenderMode(state.renderMode);
         if (fill) {
             fillShape(outline);
         }
@@ -2335,8 +2383,83 @@ final class OpenPdfCorePageRenderer {
     private void showString(PdfString string) {
         if (state.type3Font != null) {
             showType3Text(string.getBytes());
+        } else if (state.cidFont != null) {
+            showCidText(string.getBytes());
         } else {
             showText(decodeString(string));
+        }
+    }
+
+    /**
+     * Shows a string of a Type 0 font with the {@code Identity-H} CMap. Every two bytes are a
+     * CID; each glyph is placed by the width that the PDF font gives its CID, as PDF 32000-1,
+     * section 9.4.4 says, so the text lines up whatever font draws it.
+     */
+    private void showCidText(byte[] codes) {
+        int count = codes.length / 2;
+        if (!inTextObject || count == 0) {
+            return;
+        }
+        int[] cids = new int[count];
+        float[] positions = new float[count];
+        float position = 0f;
+        for (int i = 0; i < count; i++) {
+            cids[i] = ((codes[2 * i] & 0xff) << 8) | (codes[2 * i + 1] & 0xff);
+            positions[i] = position;
+            position += state.font.getWidthOfCode(cids[i]) / 1000f * state.fontSize + state.charSpacing;
+        }
+        if (!isInvisibleRenderMode(state.renderMode)) {
+            AffineTransform saved = g2.getTransform();
+            try {
+                enterTextSpace();
+                drawCidGlyphs(codes, cids, positions);
+            } finally {
+                g2.setTransform(saved);
+            }
+        }
+        AffineTransform advanced = new AffineTransform(textMatrix);
+        advanced.translate(position * state.horizontalScaling, 0);
+        textMatrix = advanced;
+    }
+
+    /**
+     * Draws the glyphs of CIDs at their positions on the baseline: by glyph index from the
+     * embedded TrueType program of a {@code CIDFontType2} font, and otherwise by the Unicode
+     * text of each code in the font that {@link #mapFont} picks.
+     */
+    private void drawCidGlyphs(byte[] codes, int[] cids, float[] positions) {
+        float pointSize = Math.max(state.fontSize, 0.1f);
+        Font program = state.cidFont.isTrueType() ? embeddedFontFor(state.cidFont.descriptor(), true) : null;
+        if (program != null) {
+            Font font = program.deriveFont(pointSize);
+            int glyphCount = font.getNumGlyphs();
+            int[] glyphs = new int[cids.length];
+            for (int i = 0; i < cids.length; i++) {
+                int glyph = state.cidFont.glyphIndex(cids[i]);
+                glyphs[i] = glyph < glyphCount ? glyph : 0;
+            }
+            GlyphVector vector = font.createGlyphVector(g2.getFontRenderContext(), glyphs);
+            for (int i = 0; i < glyphs.length; i++) {
+                vector.setGlyphPosition(i, new Point2D.Float(positions[i], 0f));
+            }
+            paintGlyphs(vector, 0f);
+            return;
+        }
+        Font font = state.cidFont.isTrueType() ? mapFontByName(state.font).deriveFont(pointSize)
+                : mapFont(state.cidFont.descriptor(), state.font, state.fontSize);
+        for (int i = 0; i < cids.length; i++) {
+            String text = decodeCode(codes, 2 * i);
+            if (!text.isEmpty()) {
+                paintGlyphs(font.createGlyphVector(g2.getFontRenderContext(), text), positions[i]);
+            }
+        }
+    }
+
+    private String decodeCode(byte[] codes, int offset) {
+        try {
+            return state.font.decode(codes, offset, 2);
+        } catch (RuntimeException _) {
+            return "";
         }
     }
 
@@ -2395,6 +2518,23 @@ final class OpenPdfCorePageRenderer {
                     font instanceof PdfDictionary dictionary ? Type3Font.of(dictionary) : null);
         }
         return page.type3Fonts.get(reference.getNumber());
+    }
+
+    private CidFont lookupCidFont(PdfName name) {
+        PdfDictionary fonts = resources == null ? null : resources.getAsDict(PdfName.FONT);
+        if (fonts == null) {
+            return null;
+        }
+        PdfObject entry = fonts.get(name);
+        if (!(entry instanceof PRIndirectReference reference)) {
+            return entry instanceof PdfDictionary direct ? CidFont.of(direct) : null;
+        }
+        if (!page.cidFonts.containsKey(reference.getNumber())) {
+            PdfObject font = PdfReader.getPdfObject(reference);
+            page.cidFonts.put(reference.getNumber(),
+                    font instanceof PdfDictionary dictionary ? CidFont.of(dictionary) : null);
+        }
+        return page.cidFonts.get(reference.getNumber());
     }
 
     /**
@@ -2461,8 +2601,12 @@ final class OpenPdfCorePageRenderer {
     }
 
     private Font mapFont(CMapAwareDocumentFont docFont, float size) {
+        return mapFont(docFont == null ? null : docFont.getFontDescriptor(), docFont, size);
+    }
+
+    private Font mapFont(PdfDictionary descriptor, CMapAwareDocumentFont docFont, float size) {
         float pointSize = Math.max(size, 0.1f);
-        Font embedded = embeddedFontFor(docFont);
+        Font embedded = embeddedFontFor(descriptor, false);
         if (embedded != null) {
             return embedded.deriveFont(pointSize);
         }
@@ -2474,12 +2618,12 @@ final class OpenPdfCorePageRenderer {
      * {@link Font}. Returns {@code null} for fonts that don't embed a TrueType / OpenType
      * program, or for which the program fails to parse &mdash; callers should fall back
      * to {@link #mapFontByName(CMapAwareDocumentFont)}.
+     *
+     * @param descriptor   the font descriptor that holds the program
+     * @param byGlyphIndex whether the font is drawn by glyph index, so that a TrueType program
+     *                     without a {@code cmap} table can be used
      */
-    private Font embeddedFontFor(CMapAwareDocumentFont docFont) {
-        if (docFont == null) {
-            return null;
-        }
-        PdfDictionary descriptor = docFont.getFontDescriptor();
+    private Font embeddedFontFor(PdfDictionary descriptor, boolean byGlyphIndex) {
         if (descriptor == null) {
             return null;
         }
@@ -2502,7 +2646,10 @@ final class OpenPdfCorePageRenderer {
                         length2 == null ? 0 : length2.intValue());
                 font = Font.createFont(Font.TYPE1_FONT, new ByteArrayInputStream(pfb));
             } else {
-                font = Font.createFont(Font.TRUETYPE_FONT, new ByteArrayInputStream(bytes));
+                PdfName fontName = descriptor.getAsName(PdfName.FONTNAME);
+                byte[] complete = TrueTypeTables.complete(bytes, fontName == null ? null : fontName.toString(),
+                        byGlyphIndex);
+                font = Font.createFont(Font.TRUETYPE_FONT, new ByteArrayInputStream(complete));
             }
             awtFontCache.put(descriptor, font);
             return font;
@@ -2966,6 +3113,8 @@ final class OpenPdfCorePageRenderer {
         CMapAwareDocumentFont font;
         // Set instead of font when the current font is a Type 3 font.
         Type3Font type3Font;
+        // Set with font when the current font is a Type 0 font with the Identity-H CMap.
+        CidFont cidFont;
         float fontSize;
         float charSpacing;
         float wordSpacing;
@@ -3001,6 +3150,7 @@ final class OpenPdfCorePageRenderer {
             this.strokePattern = other.strokePattern;
             this.font = other.font;
             this.type3Font = other.type3Font;
+            this.cidFont = other.cidFont;
             this.fontSize = other.fontSize;
             this.charSpacing = other.charSpacing;
             this.wordSpacing = other.wordSpacing;
