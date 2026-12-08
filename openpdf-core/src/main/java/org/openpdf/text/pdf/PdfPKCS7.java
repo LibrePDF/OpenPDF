@@ -48,6 +48,7 @@ package org.openpdf.text.pdf;
 
 import static org.bouncycastle.asn1.x509.Extension.authorityInfoAccess;
 
+import org.openpdf.bouncycastle.BouncyCastleHelper;
 import org.openpdf.text.ExceptionConverter;
 import org.openpdf.text.error_messages.MessageLocalization;
 import java.io.ByteArrayInputStream;
@@ -70,6 +71,7 @@ import java.security.cert.CRL;
 import java.security.cert.CertPathBuilder;
 import java.security.cert.CertPathBuilderException;
 import java.security.cert.CertStore;
+import java.security.cert.CertificateFactory;
 import java.security.cert.Certificate;
 import java.security.cert.CollectionCertStoreParameters;
 import java.security.cert.PKIXBuilderParameters;
@@ -124,8 +126,6 @@ import org.bouncycastle.cert.jcajce.JcaX509CertificateHolder;
 import org.bouncycastle.cert.ocsp.BasicOCSPResp;
 import org.bouncycastle.cert.ocsp.CertificateID;
 import org.bouncycastle.cert.ocsp.SingleResp;
-import org.bouncycastle.jcajce.provider.asymmetric.x509.CertificateFactory;
-import org.bouncycastle.jce.provider.X509CRLParser;
 import org.bouncycastle.operator.DigestCalculatorProvider;
 import org.bouncycastle.operator.jcajce.JcaDigestCalculatorProviderBuilder;
 import org.bouncycastle.tsp.TimeStampToken;
@@ -317,10 +317,8 @@ public class PdfPKCS7 {
     public PdfPKCS7(byte[] contentsKey, byte[] certsKey, String provider) {
         try {
             this.provider = provider;
-            CertificateFactory certificateFactory = new CertificateFactory();
-            Collection<Certificate> certificates = certificateFactory.engineGenerateCertificates(
-                    new ByteArrayInputStream(certsKey));
-            certs = new ArrayList<>(certificates);
+            CertificateFactory certificateFactory = certificateFactory();
+            certs = new ArrayList<>(certificateFactory.generateCertificates(new ByteArrayInputStream(certsKey)));
             signCerts = certs;
             signCert = (X509Certificate) certs.iterator().next();
             crls = new ArrayList<>();
@@ -371,8 +369,7 @@ public class PdfPKCS7 {
                         MessageLocalization
                                 .getComposedMessage("not.a.valid.pkcs.7.object.not.signed.data"));
             }
-            ASN1Sequence content = (ASN1Sequence) ((ASN1TaggedObject) signedData.getObjectAt(
-                    1)).getBaseObject();            // the positions that we care are:
+            ASN1Sequence content = ASN1Sequence.getInstance((ASN1TaggedObject) signedData.getObjectAt(1), true);            // the positions that we care are:
             // the positions that we care are:
             // 0 - version
             // 1 - digestAlgorithms
@@ -393,19 +390,16 @@ public class PdfPKCS7 {
             }
 
             // the certificates and crls
-            CertificateFactory certificateFactory = new CertificateFactory();
-            Collection<Certificate> certificates = certificateFactory.engineGenerateCertificates(
-                    new ByteArrayInputStream(contentsKey));
-            this.certs = new ArrayList<>(certificates);
-            X509CRLParser cl = new X509CRLParser();
-            cl.engineInit(new ByteArrayInputStream(contentsKey));
-            crls = (List<CRL>) cl.engineReadAll();
+            CertificateFactory certificateFactory = certificateFactory();
+            this.certs = new ArrayList<>(certificateFactory.generateCertificates(
+                    new ByteArrayInputStream(contentsKey)));
+            crls = new ArrayList<>(certificateFactory.generateCRLs(new ByteArrayInputStream(contentsKey)));
 
             // the possible ID_PKCS7_DATA
             ASN1Sequence rsaData = (ASN1Sequence) content.getObjectAt(2);
             if (rsaData.size() > 1) {
-                ASN1OctetString rsaDataContent = (ASN1OctetString) ((ASN1TaggedObject) rsaData.getObjectAt(
-                        1)).getBaseObject();
+                ASN1OctetString rsaDataContent = ASN1OctetString.getInstance(
+                        (ASN1TaggedObject) rsaData.getObjectAt(1), true);
                 RSAdata = rsaDataContent.getOctets();
             }
 
@@ -474,7 +468,7 @@ public class PdfPKCS7 {
                             if (tg.getTagNo() != 1) {
                                 continue;
                             }
-                            ASN1Sequence seqin = (ASN1Sequence) tg.getBaseObject();
+                            ASN1Sequence seqin = ASN1Sequence.getInstance(tg, true);
                             findOcsp(seqin);
                         }
                     }
@@ -1058,6 +1052,27 @@ public class PdfPKCS7 {
         return basicResp;
     }
 
+    /**
+     * Creates the X.509 certificate factory of BouncyCastle, regular or FIPS, which also reads the certificates and
+     * CRLs of a PKCS#7 signed data structure.
+     */
+    private static CertificateFactory certificateFactory() throws GeneralSecurityException {
+        return CertificateFactory.getInstance("X.509", BouncyCastleHelper.getProvider());
+    }
+
+    /**
+     * Tells if an explicitly tagged object holds a sequence, with the API that regular BouncyCastle and BouncyCastle
+     * FIPS have in common.
+     */
+    private static boolean isSequence(ASN1TaggedObject tag) {
+        try {
+            ASN1Sequence.getInstance(tag, true);
+            return true;
+        } catch (IllegalArgumentException | IllegalStateException _) {
+            return false;
+        }
+    }
+
     private void findOcsp(ASN1Sequence seq) throws IOException {
         basicResp = null;
         while ((!(seq.getObjectAt(0) instanceof ASN1ObjectIdentifier))
@@ -1073,8 +1088,8 @@ public class PdfPKCS7 {
                 }
                 if (seq.getObjectAt(k) instanceof ASN1TaggedObject) {
                     ASN1TaggedObject tag = (ASN1TaggedObject) seq.getObjectAt(k);
-                    if (tag.getBaseObject() instanceof ASN1Sequence) {
-                        seq = (ASN1Sequence) tag.getBaseObject();
+                    if (isSequence(tag)) {
+                        seq = ASN1Sequence.getInstance(tag, true);
                         ret = false;
                         break;
                     } else {
@@ -1556,7 +1571,8 @@ public class PdfPKCS7 {
 
             // Add the signerInfo version
             //
-            signerinfo.add(new ASN1Integer(signerversion));
+            // the long constructor of ASN1Integer is the one that BouncyCastle FIPS has too
+            signerinfo.add(new ASN1Integer((long) signerversion));
 
             v = new ASN1EncodableVector();
             v.add(getIssuer(signCert.getTBSCertificate()));
@@ -1592,7 +1608,7 @@ public class PdfPKCS7 {
 
             // Finally build the body out of all the components above
             ASN1EncodableVector body = new ASN1EncodableVector();
-            body.add(new ASN1Integer(version));
+            body.add(new ASN1Integer((long) version));
             body.add(new DERSet(digestAlgorithms));
             body.add(contentinfo);
             body.add(new DERTaggedObject(false, 0, dercertificates));

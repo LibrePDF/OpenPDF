@@ -7,6 +7,7 @@ import java.io.IOException;
 import java.security.Key;
 import java.security.PrivateKey;
 import java.security.Provider;
+import java.security.Security;
 import java.security.cert.Certificate;
 import java.security.cert.CertificateEncodingException;
 import java.util.Collection;
@@ -18,26 +19,58 @@ import org.bouncycastle.cms.Recipient;
 import org.bouncycastle.cms.RecipientInformation;
 import org.bouncycastle.cms.jcajce.JceKEMEnvelopedRecipient;
 import org.bouncycastle.cms.jcajce.JceKeyTransEnvelopedRecipient;
-import org.bouncycastle.jce.provider.BouncyCastleProvider;
 
 public class BouncyCastleHelper {
 
     /**
-     * The Bouncy Castle provider of the post-quantum key encapsulation, created when it is first used. It is not
-     * registered with {@link java.security.Security}, so that the providers of the application stay as they are.
+     * The classes of the Bouncy Castle providers: BouncyCastle FIPS (bc-fips) and regular BouncyCastle (bcprov).
+     * Only one of them is on the class path.
+     */
+    private static final String[] PROVIDER_CLASSES = {
+            "org.bouncycastle.jcajce.provider.BouncyCastleFipsProvider",
+            "org.bouncycastle.jce.provider.BouncyCastleProvider"};
+
+    /**
+     * The Bouncy Castle provider, found when it is first used.
      */
     private static final class ProviderHolder {
 
-        private static final Provider PROVIDER = new BouncyCastleProvider();
+        private static final Provider PROVIDER = findProvider();
     }
 
     /**
-     * Returns the Bouncy Castle provider, which implements the ML-KEM key wrapping of CMS.
+     * Returns the Bouncy Castle provider of the BouncyCastle on the class path, FIPS or regular: the instance that is
+     * registered with {@link Security}, or else a new instance, which is not registered, so that the providers of the
+     * application stay as they are. A registered provider of another class loader is not used, because it does not
+     * work with the BouncyCastle classes of OpenPDF. It reads certificates and implements the ML-KEM key wrapping of
+     * CMS.
      *
      * @return the Bouncy Castle provider
      */
     public static Provider getProvider() {
         return ProviderHolder.PROVIDER;
+    }
+
+    static Provider findProvider() {
+        for (String className : PROVIDER_CLASSES) {
+            Class<?> type;
+            try {
+                type = Class.forName(className);
+            } catch (ClassNotFoundException | LinkageError _) {
+                continue; // this Bouncy Castle is not on the class path
+            }
+            for (Provider registered : Security.getProviders()) {
+                if (registered.getClass() == type) {
+                    return registered;
+                }
+            }
+            try {
+                return (Provider) type.getDeclaredConstructor().newInstance();
+            } catch (ReflectiveOperationException e) {
+                throw new IllegalStateException("The provider " + className + " cannot be created.", e);
+            }
+        }
+        throw new IllegalStateException("Neither BouncyCastle (bcprov) nor BouncyCastle FIPS (bc-fips) was found.");
     }
 
     public static void checkCertificateEncodingOrThrowException(Certificate certificate) {

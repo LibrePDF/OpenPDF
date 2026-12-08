@@ -271,7 +271,9 @@ public class PdfPublicKeySecurityHandler {
             CMSEnvelopedDataGenerator generator = new CMSEnvelopedDataGenerator();
             generator.addRecipientInfoGenerator(createRecipientInfoGenerator(cert));
             CMSEnvelopedData envelopedData = generator.generate(new CMSProcessableByteArray(in),
-                    new JceCMSContentEncryptorBuilder(CMSAlgorithm.AES256_CBC).build());
+                    // BouncyCastle FIPS has no default source of randomness, so it is given one
+                    new JceCMSContentEncryptorBuilder(CMSAlgorithm.AES256_CBC).setSecureRandom(new SecureRandom())
+                            .build());
             return envelopedData.toASN1Structure().toASN1Primitive();
         } catch (CMSException e) {
             throw new GeneralSecurityException(e);
