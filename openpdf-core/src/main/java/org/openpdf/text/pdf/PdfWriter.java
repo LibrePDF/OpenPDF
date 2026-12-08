@@ -74,6 +74,7 @@ import org.openpdf.text.pdf.interfaces.PdfXConformance;
 import org.openpdf.text.pdf.internal.PdfVersionImp;
 import org.openpdf.text.pdf.internal.PdfXConformanceImp;
 import org.openpdf.text.xml.xmp.PdfAExtensionSchema;
+import org.openpdf.text.xml.xmp.PdfUASchema;
 import org.openpdf.text.xml.xmp.XmpSchema;
 import org.openpdf.text.xml.xmp.XmpWriter;
 import java.awt.Color;
@@ -426,6 +427,16 @@ public class PdfWriter extends DocWriter implements
      */
     public static final int PDFX4 = 11;
     /**
+     * No PDF/UA conformance.
+     */
+    public static final int PDFUANONE = 0;
+    /**
+     * PDF/UA-1 (ISO 14289-1), universally accessible PDF for users of assistive technology such as screen readers.
+     *
+     * @see #setPDFUAConformance(int)
+     */
+    public static final int PDFUA1 = 1;
+    /**
      * No encryption
      */
     public static final int ENCRYPTION_NONE = -1;
@@ -594,6 +605,16 @@ public class PdfWriter extends DocWriter implements
      * The PDF/A extension schemas that describe {@link #additionalXmpSchemas}.
      */
     private final PdfAExtensionSchema pdfAExtensionSchema = new PdfAExtensionSchema();
+
+    /**
+     * The part of PDF/UA the document conforms to, {@link #PDFUANONE} or {@link #PDFUA1}.
+     */
+    private int pdfUAConformance = PDFUANONE;
+
+    /**
+     * The natural language of the document, written as the {@code /Lang} entry of the catalog.
+     */
+    private String language;
     /**
      * The root of the page tree.
      */
@@ -1106,6 +1127,9 @@ public class PdfWriter extends DocWriter implements
             }
             catalog.put(PdfName.MARKINFO, mi);
         }
+        if (language != null) {
+            catalog.put(PdfName.LANG, new PdfString(language, PdfObject.TEXT_UNICODE));
+        }
         // [F13] OCG
         if (!documentOCG.isEmpty()) {
             fillOCProperties(false);
@@ -1360,14 +1384,17 @@ public class PdfWriter extends DocWriter implements
                         " was requested but the document has only " + (currentPageNumber - 1) + " pages.");
             }
 
+            if (isPdfUA()) {
+                completePdfUA();
+            }
             try {
                 addSharedObjectsToBody();
                 // add the root to the body
                 PdfIndirectReference rootRef = root.writePageTree();
                 // make the catalog-object and add it to the body
                 PdfDictionary catalog = getCatalog(rootRef);
-                // PDF/X-4 requires XMP metadata with its identification
-                if (xmpMetadata == null && isPdfX4()) {
+                // PDF/X-4 and PDF/UA require XMP metadata with their identification
+                if (xmpMetadata == null && (isPdfX4() || isPdfUA())) {
                     createXmpMetadata();
                 }
                 // [C9] if there is XMP data to add: add it
@@ -1919,6 +1946,12 @@ public class PdfWriter extends DocWriter implements
             for (XmpSchema schema : additionalXmpSchemas) {
                 xmp.addRdfDescription(schema);
             }
+            if (isPdfUA()) {
+                xmp.addRdfDescription(new PdfUASchema(pdfUAConformance));
+                if (isPdfA()) {
+                    pdfAExtensionSchema.addSchema(PdfUASchema.getPdfAExtensionSchema());
+                }
+            }
             if (!pdfAExtensionSchema.isEmpty()) {
                 xmp.addRdfDescription(pdfAExtensionSchema);
             }
@@ -2014,6 +2047,123 @@ public class PdfWriter extends DocWriter implements
      */
     public boolean isPdfA() {
         return pdfxConformance.isPdfA();
+    }
+
+    /**
+     * Makes the document conform to PDF/UA (ISO 14289), the standard for universally accessible PDF documents that
+     * assistive technology such as screen readers can read. It can be combined with PDF/A, for example PDF/A-2A, see
+     * {@link #setPDFXConformance(int)}. It must be set before the document is opened.
+     * <p>
+     * For {@link #PDFUA1} OpenPDF
+     * <ul>
+     *     <li>marks the document as tagged, see {@link #setTagged()}, and writes PDF 1.7, the version PDF/UA-1 is
+     *     based on, unless PDF/A-1 is set,</li>
+     *     <li>makes viewers display the document title instead of the file name,</li>
+     *     <li>writes the PDF/UA identification {@code pdfuaid:part} in the XMP metadata of
+     *     {@link #createXmpMetadata()}, which is created when the document is closed unless it was set before,</li>
+     *     <li>throws a {@link PdfUAConformanceException} when the document is closed without a title, see
+     *     {@link org.openpdf.text.Document#addTitle(String)}, without a language, see {@link #setLanguage(String)},
+     *     or with encryption that does not allow screen readers to extract the content, see
+     *     {@link #ALLOW_SCREENREADERS}.</li>
+     * </ul>
+     * <p>
+     * The content of the document must be tagged by the application: real content with marked content sequences of
+     * structure elements, see {@link PdfContentByte#beginMarkedContentSequence(PdfStructureElement)} and
+     * {@link #getStructureTreeRoot()}, images and figures with alternative text in the {@code /Alt} entry of their
+     * structure element, and all fonts must be embedded. Content added with
+     * {@link org.openpdf.text.Document#add(org.openpdf.text.Element)} is not tagged yet.
+     *
+     * @param pdfUAConformance {@link #PDFUA1}, or {@link #PDFUANONE} for no PDF/UA conformance
+     * @throws IllegalArgumentException  if the conformance is not {@link #PDFUANONE} or {@link #PDFUA1}
+     * @throws PdfUAConformanceException if the document is already open
+     */
+    public void setPDFUAConformance(int pdfUAConformance) {
+        if (pdfUAConformance != PDFUANONE && pdfUAConformance != PDFUA1) {
+            throw new IllegalArgumentException("Unsupported PDF/UA conformance: " + pdfUAConformance);
+        }
+        if (this.pdfUAConformance == pdfUAConformance) {
+            return;
+        }
+        if (open) {
+            throw new PdfUAConformanceException("PDF/UA conformance can only be set before opening the document.");
+        }
+        this.pdfUAConformance = pdfUAConformance;
+        if (pdfUAConformance == PDFUA1) {
+            setTagged();
+            // PDF/UA-1 is based on PDF 1.7 (ISO 32000-1), PDF/A-1 on PDF 1.4
+            if (!isPdfA1()) {
+                setPdfVersion(VERSION_1_7);
+            }
+        }
+    }
+
+    /**
+     * Gets the part of PDF/UA the document conforms to.
+     *
+     * @return {@link #PDFUA1}, or {@link #PDFUANONE} for no PDF/UA conformance
+     * @see #setPDFUAConformance(int)
+     */
+    public int getPDFUAConformance() {
+        return pdfUAConformance;
+    }
+
+    /**
+     * Checks if the document has to conform to PDF/UA.
+     *
+     * @return true if the document has to conform to PDF/UA
+     * @see #setPDFUAConformance(int)
+     */
+    public boolean isPdfUA() {
+        return pdfUAConformance != PDFUANONE;
+    }
+
+    /**
+     * Sets the natural language of the text of the document, written as the {@code /Lang} entry of the catalog.
+     * Screen readers use it to pronounce the text, and PDF/UA and PDF/A level A require it. The language is a language
+     * tag as defined in BCP 47 (RFC 5646), for example "en-US", "de-DE" or "nb".
+     * <p>
+     * This is not the OpenType language tag of {@link org.openpdf.text.Document#setDocumentLanguage(String)}, which
+     * selects glyphs of a font.
+     *
+     * @param language the language tag, or {@code null} to write no language
+     * @throws IllegalArgumentException if the language is empty or blank
+     */
+    public void setLanguage(String language) {
+        if (language != null && language.isBlank()) {
+            throw new IllegalArgumentException("The language must not be blank.");
+        }
+        this.language = language;
+    }
+
+    /**
+     * Gets the natural language of the text of the document.
+     *
+     * @return the language tag, or {@code null} if none is set
+     * @see #setLanguage(String)
+     */
+    public String getLanguage() {
+        return language;
+    }
+
+    /**
+     * Checks the requirements of PDF/UA that OpenPDF can check and completes the document-level entries PDF/UA
+     * requires, before the catalog is written.
+     */
+    private void completePdfUA() {
+        PdfObject title = getInfo().get(PdfName.TITLE);
+        if (!(title instanceof PdfString string) || string.toUnicodeString().isBlank()) {
+            throw new PdfUAConformanceException(
+                    "A PDF/UA document needs a title. Add it with Document.addTitle(String) before opening it.");
+        }
+        if (language == null && (extraCatalog == null || extraCatalog.get(PdfName.LANG) == null)) {
+            throw new PdfUAConformanceException(
+                    "A PDF/UA document needs a language. Set it with PdfWriter.setLanguage(String).");
+        }
+        if (crypto != null && !crypto.allowsScreenReaders()) {
+            throw new PdfUAConformanceException("The encryption of a PDF/UA document must allow screen readers to "
+                    + "extract the content, add PdfWriter.ALLOW_SCREENREADERS to the permissions.");
+        }
+        addViewerPreference(PdfName.DISPLAYDOCTITLE, PdfBoolean.PDFTRUE);
     }
 
     /**
