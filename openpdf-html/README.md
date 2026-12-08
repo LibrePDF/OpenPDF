@@ -37,6 +37,7 @@ This project is licensed under the **GNU Lesser General Public License (LGPL)**.
 - Modular architecture for easier maintenance and extension
 - API compatible with Flying Saucer, except that the package names are `org.openpdf` instead of `org.xhtmlrenderer`.
 - Written in modern Java, with a hand-written CSS tokenizer that handles malformed style sheets in linear time.
+- SVG images, inline `<svg>` or in `<img>`, drawn as vector graphics without extra dependencies, see [SVG](#svg).
 - Support of glyph layout for [DIN 91379](https://en.wikipedia.org/wiki/DIN_91379) and complex scripts, see [Wiki](https://github.com/LibrePDF/OpenPDF/wiki/Accents,-DIN-91379,-non-Latin-scripts).
 
 ### htmlunit-neko Parser Integration
@@ -134,6 +135,25 @@ public class HelloWorldPdf {
     }
 }
 ```
+
+## SVG
+
+Inline `<svg>` elements and SVG files in `<img src="...">`, including `data:image/svg+xml` URIs, are drawn as vector
+graphics in the PDF. The renderer is part of openpdf-html and needs no other library.
+
+```html
+<p>Logo: <img src="logo.svg" style="width: 120px"/></p>
+<svg width="200" height="100" viewBox="0 0 200 100">
+  <rect x="10" y="10" width="80" height="40" rx="5" fill="steelblue"/>
+  <text x="100" y="80" font-size="16">Vector text</text>
+</svg>
+```
+
+Supported are the basic shapes, `path`, `g`, `svg`, `use`, `symbol`, `text`, transforms, `viewBox`, fill, stroke,
+opacity and dashes, set with attributes or `style`, linear and radial gradients, clipping paths, masks and markers.
+Text uses the fonts of the document. Gradients on strokes and text are drawn in one color, the average of their stops.
+Patterns, filters, `image` and CSS style sheets inside SVG are not supported yet. Filters such as blurs work on pixels,
+which PDF can't draw, so elements with a filter are drawn without it.
 
 ## Logging
 

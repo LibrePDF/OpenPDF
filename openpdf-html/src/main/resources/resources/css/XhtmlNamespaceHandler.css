@@ -68,6 +68,10 @@ a:link, a:visited { text-decoration: underline }
 /* Flying Saucer overrides, usually compensate for unimplemented stuff */
 
 /* don't handle all replaced things yet, besides xml should do this via entities!*/
+svg {
+    display: inline-block;
+}
+
 img {
     display: inline-block;
     border-width: 1px 1px 1px 1px;
