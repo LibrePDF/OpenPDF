@@ -236,7 +236,9 @@ An optional dependency is not pulled in transitively. Add it to your project if 
 
 On a JVM in FIPS mode, encrypt with AES-256 (`PdfWriter.ENCRYPTION_AES_256_V3`). OpenPDF takes AES and the
 message digests from the security providers of the JVM, and only uses MD5 for RC4 and AES-128 encryption, which
-the PDF specification defines with MD5. Signing and encryption for certificates use BouncyCastle.
+the PDF specification defines with MD5. Signing and encryption for certificates use BouncyCastle: either the
+regular BouncyCastle (`bcprov-jdk18on` and `bcpkix-jdk18on`) or BouncyCastle FIPS (`org.bouncycastle:bc-fips`,
+`bcpkix-fips` and `bcutil-fips`). Both are optional; add one of them, not both.
 
 OpenPDF 4.0 no longer uses ICU4J, dom4j, JFreeChart, JCommon, Apache FOP and the Jakarta Servlet API. The
 [changelog](changelogs/4.0.0.md) has the details.
