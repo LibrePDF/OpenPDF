@@ -23,10 +23,12 @@ class XRLogTest {
 
         @Override
         public void flush() {
+            // the records are kept in memory
         }
 
         @Override
         public void close() {
+            // the records are kept in memory
         }
     };
     private final Logger logger = Logger.getLogger(XRLog.LOAD);
