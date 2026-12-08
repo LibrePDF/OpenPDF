@@ -42,6 +42,7 @@ import org.openpdf.render.BlockBox;
 import org.openpdf.render.PageBox;
 import org.openpdf.render.RenderingContext;
 import org.openpdf.render.ViewportBox;
+import org.openpdf.resource.HtmlParserConfig;
 import org.openpdf.resource.XMLResource;
 import org.openpdf.simple.extend.XhtmlNamespaceHandler;
 import org.openpdf.util.Configuration;
@@ -223,6 +224,17 @@ public class ITextRenderer {
 
     public final void setDocumentFromString(String content, @Nullable String baseUrl) {
         setDocument(parse(content), baseUrl);
+    }
+
+    /**
+     * Sets the document to render from a string, parsed by the HTML parser of htmlunit-neko configured as given.
+     *
+     * @param content the HTML document
+     * @param baseUrl the URL that relative URLs in the document are resolved against, or null
+     * @param config the configuration of the HTML parser
+     */
+    public final void setDocumentFromString(String content, @Nullable String baseUrl, HtmlParserConfig config) {
+        setDocument(XMLResource.load(content, config).getDocument(), baseUrl);
     }
 
     private Document parse(String content) {

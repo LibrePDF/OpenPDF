@@ -21,8 +21,12 @@ package org.openpdf.resource;
 
 import com.google.errorprone.annotations.CheckReturnValue;
 import javax.xml.transform.TransformerException;
+import org.htmlunit.cyberneko.parsers.DOMParser;
+import org.htmlunit.cyberneko.xerces.dom.DocumentImpl;
 import org.jspecify.annotations.Nullable;
 import org.w3c.dom.Document;
+import org.w3c.dom.Element;
+import org.w3c.dom.Node;
 import org.openpdf.util.Configuration;
 import org.openpdf.util.InputSources;
 import org.openpdf.util.XRLog;
@@ -55,6 +59,8 @@ import java.io.StringReader;
 import java.lang.ref.Reference;
 import java.lang.ref.SoftReference;
 import java.net.URL;
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.Queue;
 import java.util.Set;
 import java.util.concurrent.ArrayBlockingQueue;
@@ -67,6 +73,25 @@ import java.util.logging.Level;
 public class XMLResource extends AbstractResource {
     private static final String EXTERNAL_GENERAL_ENTITIES = "http://xml.org/sax/features/external-general-entities";
     private static final String DISALLOW_DOCTYPE_DECL = "http://apache.org/xml/features/disallow-doctype-decl";
+    private static final String NAMESPACES = "http://xml.org/sax/features/namespaces";
+
+    /** Logs the problems that the parsers report. */
+    private static final ErrorHandler LOGGING_ERROR_HANDLER = new ErrorHandler() {
+        @Override
+        public void error(SAXParseException ex) {
+            XRLog.load(ex.getMessage());
+        }
+
+        @Override
+        public void fatalError(SAXParseException ex) {
+            XRLog.load(ex.getMessage());
+        }
+
+        @Override
+        public void warning(SAXParseException ex) {
+            XRLog.load(ex.getMessage());
+        }
+    };
     private static final XMLResourceBuilder XML_RESOURCE_BUILDER = new XMLResourceBuilder();
     /** The configured parser classes that could not be created, so that they are not tried again. */
     private static final Set<String> failedXMLReaderClasses = ConcurrentHashMap.newKeySet();
@@ -80,20 +105,56 @@ public class XMLResource extends AbstractResource {
         this.elapsedLoadTime = elapsedLoadTime;
     }
 
+    /**
+     * Loads the document at the URL. The stream to the URL is closed when the document is loaded.
+     *
+     * @param source the URL of the document
+     * @return the loaded document
+     */
     public static XMLResource load(URL source) {
-        return load(InputSources.fromURL(source));
+        try (InputStream stream = source.openStream()) {
+            InputSource inputSource = new InputSource(stream);
+            inputSource.setSystemId(source.toString());
+            return load(inputSource);
+        } catch (IOException e) {
+            throw new XRRuntimeException("Can't load the resource " + source + ". " + e.getMessage(), e);
+        }
     }
 
     public static XMLResource load(InputStream stream) {
-        return XML_RESOURCE_BUILDER.createXMLResource(InputSources.fromStream(stream));
+        return load(InputSources.fromStream(stream));
     }
 
     public static XMLResource load(InputSource source) {
-        return XML_RESOURCE_BUILDER.createXMLResource(source);
+        return XML_RESOURCE_BUILDER.createXMLResource(source, HtmlParserConfig.defaults());
+    }
+
+    /**
+     * Loads an HTML document with the HTML parser of htmlunit-neko configured as given. The configuration is not
+     * used when another parser is configured in {@code xr.load.xml-reader}.
+     *
+     * @param source the document
+     * @param config the configuration of the HTML parser
+     * @return the loaded document
+     */
+    public static XMLResource load(InputSource source, HtmlParserConfig config) {
+        return XML_RESOURCE_BUILDER.createXMLResource(source, config);
+    }
+
+    /**
+     * Loads an HTML document from a string with the HTML parser of htmlunit-neko configured as given.
+     *
+     * @param html the document
+     * @param config the configuration of the HTML parser
+     * @return the loaded document
+     * @see #load(InputSource, HtmlParserConfig)
+     */
+    public static XMLResource load(String html, HtmlParserConfig config) {
+        return load(new InputSource(new StringReader(html)), config);
     }
 
     public static XMLResource load(Reader reader) {
-        return XML_RESOURCE_BUILDER.createXMLResource(new InputSource(reader));
+        return load(new InputSource(reader));
     }
 
     public static XMLResource load(String xml) {
@@ -171,6 +232,77 @@ public class XMLResource extends AbstractResource {
     }
 
     /**
+     * Parses a document with the SAX parser of {@link #newXMLReader()} and copies its events into a DOM, the way
+     * documents are parsed when a parser is configured in {@code xr.load.xml-reader}.
+     *
+     * @param source the document
+     * @return the parsed document
+     */
+    static Document parseWithXMLReader(InputSource source) {
+        return XML_RESOURCE_BUILDER.parse(source);
+    }
+
+    /**
+     * Parses an HTML document directly into a DOM with the DOMParser of htmlunit-neko. The document is namespace
+     * aware, like the one the SAX parser and a transformer built before: HTML elements are in the XHTML namespace when
+     * the document declares it, and every element has a local name.
+     *
+     * @param source the document
+     * @param config the configuration of the HTML parser
+     * @return the parsed document
+     */
+    static Document parseHtml(InputSource source, HtmlParserConfig config) {
+        DOMParser parser = new DOMParser(DocumentImpl.class);
+        try {
+            parser.setFeature(NAMESPACES, true);
+            HtmlResource.configureParser(parser, config);
+            parser.setErrorHandler(LOGGING_ERROR_HANDLER);
+            parser.parse(source);
+        } catch (SAXException | IOException e) {
+            throw new XRRuntimeException("Can't load the HTML resource. " + e.getMessage(), e);
+        }
+        Document document = parser.getDocument();
+        if (document.getDocumentURI() == null && source.getSystemId() != null) {
+            document.setDocumentURI(source.getSystemId());
+        }
+        inheritDefaultNamespace(document);
+        return document;
+    }
+
+    /**
+     * Puts the elements without a namespace into the namespace of their closest ancestor without a prefix, as XML
+     * namespace scoping does. The HTML parser puts the {@code html}, {@code head} and {@code body} elements that it
+     * inserts into the XHTML namespace, but leaves the elements inside them without a namespace. The document is
+     * walked without recursion, so deeply nested elements cannot overflow the stack.
+     */
+    private static void inheritDefaultNamespace(Document document) {
+        record ScopedElement(Node element, String defaultNamespace) {
+        }
+
+        Element root = document.getDocumentElement();
+        if (root == null) {
+            return;
+        }
+        Deque<ScopedElement> pending = new ArrayDeque<>();
+        pending.push(new ScopedElement(root, ""));
+        while (!pending.isEmpty()) {
+            ScopedElement scoped = pending.pop();
+            Node node = scoped.element();
+            String inherited = scoped.defaultNamespace();
+            if (node.getNamespaceURI() == null && node.getPrefix() == null && !inherited.isEmpty()) {
+                node = document.renameNode(node, inherited, node.getNodeName());
+            }
+            String defaultNamespace = node.getPrefix() == null && node.getNamespaceURI() != null
+                    ? node.getNamespaceURI() : inherited;
+            for (Node child = node.getFirstChild(); child != null; child = child.getNextSibling()) {
+                if (child.getNodeType() == Node.ELEMENT_NODE) {
+                    pending.push(new ScopedElement(child, defaultNamespace));
+                }
+            }
+        }
+    }
+
+    /**
      * Creates the JDK default reader, which is only used when no HTML parser can be loaded. Unlike the HTML
      * parser it would process document type declarations, so it refuses a document that has one. It is also
      * configured not to read external general entities and not to open external DTDs.
@@ -208,15 +340,26 @@ public class XMLResource extends AbstractResource {
         private final XMLReaderPool parserPool = new XMLReaderPool();
         private final IdentityTransformerPool transformerPool = new IdentityTransformerPool();
 
-        private XMLResource createXMLResource(InputSource inputSource) {
+        private XMLResource createXMLResource(InputSource inputSource, HtmlParserConfig config) {
             long start = System.currentTimeMillis();
-            Document document = parse(inputSource);
+            Document document = isXMLReaderConfigured() ? parse(inputSource) : parseHtml(inputSource, config);
             long elapsedLoadTime = System.currentTimeMillis() - start;
             XRLog.load("Loaded document in " + elapsedLoadTime + "ms");
 
             return new XMLResource(inputSource, document, elapsedLoadTime);
         }
 
+        /**
+         * Whether a parser other than htmlunit-neko is configured in {@code xr.load.xml-reader}.
+         */
+        private static boolean isXMLReaderConfigured() {
+            String xmlReaderClass = Configuration.valueFor("xr.load.xml-reader");
+            return xmlReaderClass != null && !xmlReaderClass.isBlank() && !xmlReaderClass.equalsIgnoreCase("default");
+        }
+
+        /**
+         * Parses with the configured SAX parser and copies its events into a DOM.
+         */
         private Document parse(InputSource inputSource) {
             XMLReader xmlReader = parserPool.get();
             try {
@@ -301,23 +444,7 @@ public class XMLResource extends AbstractResource {
         private void addHandlers(XMLReader xmlReader) {
             // add our own entity resolver
             xmlReader.setEntityResolver(FSEntityResolver.instance());
-            xmlReader.setErrorHandler(new ErrorHandler() {
-
-                @Override
-                public void error(SAXParseException ex) {
-                    XRLog.load(ex.getMessage());
-                }
-
-                @Override
-                public void fatalError(SAXParseException ex) {
-                    XRLog.load(ex.getMessage());
-                }
-
-                @Override
-                public void warning(SAXParseException ex) {
-                    XRLog.load(ex.getMessage());
-                }
-            });
+            xmlReader.setErrorHandler(LOGGING_ERROR_HANDLER);
         }
 
         /**
