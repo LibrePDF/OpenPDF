@@ -49,9 +49,9 @@ class GlyphSubstitutionTest {
     }
 
     @Test
-    void glyphSubstitutionIsDisabledByDefault() {
-        assertThat(new TextRenderingOptions().isGlyphSubstitutionEnabled()).isFalse();
-        assertThat(new Document().isGlyphSubstitutionEnabled()).isFalse();
+    void glyphSubstitutionIsEnabledByDefault() {
+        assertThat(new TextRenderingOptions().isGlyphSubstitutionEnabled()).isTrue();
+        assertThat(new Document().isGlyphSubstitutionEnabled()).isTrue();
     }
 
     @Test

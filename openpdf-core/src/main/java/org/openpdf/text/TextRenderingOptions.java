@@ -21,11 +21,11 @@ public class TextRenderingOptions {
     private boolean glyphSubstitutionEnabled;
 
     /**
-     * Creates a text rendering options instance with the default options: glyph substitution disabled and "dflt" as
+     * Creates a text rendering options instance with the default options: glyph substitution enabled and "dflt" as
      * document language.
      */
     public TextRenderingOptions() {
-        this(DOCUMENT_LANGUAGE_DEFAULT, false);
+        this(DOCUMENT_LANGUAGE_DEFAULT, true);
     }
 
     /**

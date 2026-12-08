@@ -1057,7 +1057,7 @@ public class Document implements DocListener {
 
     /**
      * Set a flag that determines whether the glyphs of TrueType and OpenType fonts with Identity-H encoding are
-     * substituted with the GSUB table of the font, for example to use ligatures. Glyph substitution is disabled by
+     * substituted with the GSUB table of the font, for example to use ligatures. Glyph substitution is enabled by
      * default.
      *
      * @param glyphSubstitutionEnabled the glyph substitution enabled flag
