@@ -54,3 +54,18 @@ class HtmlPdfBuilder(private val outputStream: OutputStream) {
     renderer.createPDF(outputStream)
   }
 }
+
+/**
+ * Converts HTML to a PDF document with openpdf-html and returns its bytes.
+ *
+ * @param html the HTML or XHTML document
+ * @param baseUrl the URL that relative links to images and style sheets are resolved against, or null
+ */
+fun htmlToPdf(html: String, baseUrl: String? = null): ByteArray {
+  val output = java.io.ByteArrayOutputStream()
+  HtmlPdfBuilder(output).apply {
+    html(html, baseUrl)
+    build()
+  }
+  return output.toByteArray()
+}
