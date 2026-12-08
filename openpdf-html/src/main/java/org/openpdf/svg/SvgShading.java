@@ -1,5 +1,7 @@
 package org.openpdf.svg;
 
+import java.util.ArrayList;
+import java.util.List;
 import org.openpdf.text.pdf.PdfArray;
 import org.openpdf.text.pdf.PdfBoolean;
 import org.openpdf.text.pdf.PdfDictionary;
@@ -43,31 +45,37 @@ final class SvgShading extends PdfShading {
         if (last == 1 && offsets[0] == 0 && offsets[1] == 1) {
             return interpolation(colors[0], colors[1]);
         }
-        // The stops before the first and after the last offset have the color of the first and the last stop.
-        int count = last + 1 + (offsets[0] > 0 ? 1 : 0) + (offsets[last] < 1 ? 1 : 0);
-        double[] positions = new double[count];
-        int[][] stopColors = new int[count][];
-        int j = 0;
+        // Before the first and after the last stop, the gradient has the color of that stop.
+        List<Double> positions = new ArrayList<>();
+        List<int[]> stopColors = new ArrayList<>();
         if (offsets[0] > 0) {
-            stopColors[j++] = colors[0];
+            positions.add(0.0);
+            stopColors.add(colors[0]);
         }
         for (int i = 0; i <= last; i++) {
-            positions[j] = offsets[i];
-            stopColors[j++] = colors[i];
+            positions.add(offsets[i]);
+            stopColors.add(colors[i]);
         }
         if (offsets[last] < 1) {
-            positions[j] = 1;
-            stopColors[j] = colors[last];
+            positions.add(1.0);
+            stopColors.add(colors[last]);
         }
+        return stitching(positions, stopColors);
+    }
+
+    /**
+     * Returns a stitching function with an interpolation between each pair of stops.
+     */
+    private static PdfDictionary stitching(List<Double> positions, List<int[]> colors) {
         PdfArray functions = new PdfArray();
         PdfArray encode = new PdfArray();
-        float[] bounds = new float[count - 2];
-        for (int i = 0; i < count - 1; i++) {
-            functions.add(interpolation(stopColors[i], stopColors[i + 1]));
+        float[] bounds = new float[positions.size() - 2];
+        for (int i = 0; i < positions.size() - 1; i++) {
+            functions.add(interpolation(colors.get(i), colors.get(i + 1)));
             encode.add(new PdfNumber(0));
             encode.add(new PdfNumber(1));
             if (i > 0) {
-                bounds[i - 1] = (float) positions[i];
+                bounds[i - 1] = positions.get(i).floatValue();
             }
         }
         PdfDictionary function = new PdfDictionary();

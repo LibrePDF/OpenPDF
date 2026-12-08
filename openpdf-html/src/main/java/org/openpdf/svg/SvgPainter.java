@@ -289,7 +289,7 @@ public final class SvgPainter {
         try {
             double[] box = SvgValues.numbers(value);
             return box.length == 4 && box[2] > 0 && box[3] > 0 ? box : null;
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException _) {
             return null;
         }
     }
@@ -309,11 +309,21 @@ public final class SvgPainter {
             scaleY = scale;
             double extraX = width - viewBox[2] * scale;
             double extraY = height - viewBox[3] * scale;
-            offsetX = align.contains("xMid") ? extraX / 2 : align.contains("xMax") ? extraX : 0;
-            offsetY = align.contains("YMid") ? extraY / 2 : align.contains("YMax") ? extraY : 0;
+            offsetX = alignOffset(align, "xMid", "xMax", extraX);
+            offsetY = alignOffset(align, "YMid", "YMax", extraY);
         }
         return new double[] {scaleX, 0, 0, scaleY,
                 x + offsetX - viewBox[0] * scaleX, y + offsetY - viewBox[1] * scaleY};
+    }
+
+    /**
+     * Returns the offset of a view box in its viewport for one axis of {@code preserveAspectRatio}.
+     */
+    private static double alignOffset(String align, String middle, String end, double extra) {
+        if (align.contains(middle)) {
+            return extra / 2;
+        }
+        return align.contains(end) ? extra : 0;
     }
 
     private void paintShape(Element element, String name, SvgStyle style) {
@@ -496,22 +506,27 @@ public final class SvgPainter {
         }
         boolean boxUnits = !"userSpaceOnUse".equals(SvgStyle.attribute(mask, "maskUnits"));
         boolean boxContent = "objectBoundingBox".equals(SvgStyle.attribute(mask, "maskContentUnits"));
-        double[] box = boxUnits || boxContent ? objectBounds(element, name, style) : null;
-        if ((boxUnits || boxContent) && !hasArea(box)) {
+        boolean needsBox = boxUnits || boxContent;
+        double[] box = needsBox ? objectBounds(element, name, style) : null;
+        if (needsBox && !hasArea(box)) {
             return false;
         }
         double[] region = maskRegion(mask, style, boxUnits ? box : null);
         if (!hasArea(region)) {
             return false;
         }
-        PdfTemplate group = paintMaskGroup(mask, region, boxContent ? box : null, style, depth);
+        setSoftMask(paintMaskGroup(mask, region, boxContent ? box : null, style, depth));
+        return true;
+    }
+
+    /** Sets a group as the luminosity soft mask of what is painted next. */
+    private void setSoftMask(PdfTemplate group) {
         PdfDictionary softMask = new PdfDictionary(PdfName.MASK);
         softMask.put(PdfName.S, LUMINOSITY);
         softMask.put(GROUP, group.getIndirectReference());
         PdfGState state = new PdfGState();
         state.put(PdfName.SMASK, softMask);
         content.setGState(state);
-        return true;
     }
 
     /**
@@ -582,12 +597,22 @@ public final class SvgPainter {
         List<VertexSink.Vertex> vertices = sink.vertices();
         int last = vertices.size() - 1;
         for (int i = 0; i <= last && painted < MAX_ELEMENTS; i++) {
-            String id = i == 0 ? style.markerStart : i == last ? style.markerEnd : style.markerMid;
+            String id = markerAt(style, i, last);
             Element marker = id == null ? null : ids.get(id);
             if (marker != null && SvgStyle.localName(marker).equals("marker")) {
                 paintMarker(marker, vertices.get(i), i == 0, style, depth);
             }
         }
+    }
+
+    /**
+     * Returns the {@code id} of the marker of a vertex: the start, end or middle marker.
+     */
+    private static @Nullable String markerAt(SvgStyle style, int index, int last) {
+        if (index == 0) {
+            return style.markerStart;
+        }
+        return index == last ? style.markerEnd : style.markerMid;
     }
 
     private void paintMarker(Element marker, VertexSink.Vertex vertex, boolean start, SvgStyle style, int depth) {
@@ -657,7 +682,7 @@ public final class SvgPainter {
         try {
             double degrees = Double.parseDouble(value.endsWith("deg") ? value.substring(0, value.length() - 3) : value);
             return Double.isFinite(degrees) ? Math.toRadians(degrees) : 0;
-        } catch (NumberFormatException e) {
+        } catch (NumberFormatException _) {
             return 0;
         }
     }
@@ -770,7 +795,9 @@ public final class SvgPainter {
         }
         double rx = style.length(SvgStyle.attribute(element, "rx"), style.viewportWidth, Double.NaN);
         double ry = style.length(SvgStyle.attribute(element, "ry"), style.viewportHeight, Double.NaN);
-        rx = Double.isNaN(rx) ? (Double.isNaN(ry) ? 0 : ry) : rx;
+        if (Double.isNaN(rx)) {
+            rx = Double.isNaN(ry) ? 0 : ry;
+        }
         ry = Double.isNaN(ry) ? rx : ry;
         rx = Math.clamp(rx, 0, width / 2);
         ry = Math.clamp(ry, 0, height / 2);
@@ -821,7 +848,7 @@ public final class SvgPainter {
         double[] numbers;
         try {
             numbers = SvgValues.numbers(value);
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException _) {
             return;
         }
         if (numbers.length < 4) {

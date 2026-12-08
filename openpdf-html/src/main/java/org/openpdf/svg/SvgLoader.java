@@ -70,7 +70,7 @@ public final class SvgLoader {
             }
             return URLDecoder.decode(data.replace("+", "%2B"), StandardCharsets.UTF_8)
                     .getBytes(StandardCharsets.UTF_8);
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException _) {
             return null;
         }
     }
@@ -88,7 +88,7 @@ public final class SvgLoader {
                     new ByteArrayInputStream(new byte[0])));
             Element root = builder.parse(new ByteArrayInputStream(svg)).getDocumentElement();
             return root != null && SvgStyle.localName(root).equals("svg") ? root : null;
-        } catch (ParserConfigurationException | SAXException | IOException e) {
+        } catch (ParserConfigurationException | SAXException | IOException _) {
             return null;
         }
     }

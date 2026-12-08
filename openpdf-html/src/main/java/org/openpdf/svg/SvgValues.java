@@ -125,7 +125,7 @@ final class SvgValues {
             double[] args;
             try {
                 args = numbers(m.group(2));
-            } catch (IllegalArgumentException e) {
+            } catch (IllegalArgumentException _) {
                 return Matrix.IDENTITY.clone();
             }
             double[] step = switch (m.group(1)) {

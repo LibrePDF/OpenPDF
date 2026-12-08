@@ -36,7 +36,7 @@ final class PathData {
         PathData path = new PathData(sink);
         try {
             path.parse(new NumberScanner(data));
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException _) {
             // Invalid path data: SVG renders the path up to the error.
         }
         return path.segments;

@@ -178,6 +178,7 @@ final class SvgStyle {
             case "visibility" -> visible = lower.equals("visible");
             case "display" -> displayed = !lower.equals("none");
             default -> {
+                // The other properties are read where they are used.
             }
         }
     }

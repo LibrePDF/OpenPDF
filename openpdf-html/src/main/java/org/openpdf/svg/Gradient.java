@@ -13,23 +13,72 @@ import org.w3c.dom.Node;
  *
  * <p>The gradient is painted with {@code spreadMethod="pad"}; {@code reflect} and {@code repeat} are painted as
  * {@code pad}. The opacity of the stops is averaged into one opacity for the whole gradient.
- *
- * @param radial            whether the gradient is radial
- * @param objectBoundingBox whether the coordinates are fractions of the bounding box of the painted shape
- * @param transform         the {@code gradientTransform}
- * @param coords            {@code x1 y1 x2 y2} of a linear gradient, or {@code fx fy fr cx cy r} of a radial gradient
- * @param offsets           the offsets of the stops, from 0 to 1, in increasing order
- * @param colors            the RGB colors of the stops, from 0 to 255
- * @param opacity           the average opacity of the stops
  */
-record Gradient(boolean radial, boolean objectBoundingBox, double[] transform, double[] coords, double[] offsets,
-        int[][] colors, double opacity) {
+final class Gradient {
 
     /**
      * The most gradients that are followed through {@code href}.
      */
     private static final int MAX_REFERENCES = 8;
     private static final int MAX_STOPS = 1_000;
+
+    private final boolean radial;
+    private final boolean objectBoundingBox;
+    private final double[] transform;
+    private final double[] coords;
+    private final double[] offsets;
+    private final int[][] colors;
+    private final double opacity;
+
+    private Gradient(boolean radial, boolean objectBoundingBox, double[] transform, double[] coords,
+            double[] offsets, int[][] colors, double opacity) {
+        this.radial = radial;
+        this.objectBoundingBox = objectBoundingBox;
+        this.transform = transform;
+        this.coords = coords;
+        this.offsets = offsets;
+        this.colors = colors;
+        this.opacity = opacity;
+    }
+
+    /** Tells whether the gradient is radial. */
+    boolean radial() {
+        return radial;
+    }
+
+    /** Tells whether the coordinates are fractions of the bounding box of the painted shape. */
+    boolean objectBoundingBox() {
+        return objectBoundingBox;
+    }
+
+    /**
+     * Returns the {@code gradientTransform}.
+     */
+    double[] transform() {
+        return transform.clone();
+    }
+
+    /**
+     * Returns {@code x1 y1 x2 y2} of a linear gradient, or {@code fx fy fr cx cy r} of a radial gradient.
+     */
+    double[] coords() {
+        return coords.clone();
+    }
+
+    /** Returns the offsets of the stops, from 0 to 1, in increasing order. */
+    double[] offsets() {
+        return offsets.clone();
+    }
+
+    /** Returns the RGB colors of the stops, from 0 to 255. */
+    int[][] colors() {
+        return colors.clone();
+    }
+
+    /** Returns the average opacity of the stops. */
+    double opacity() {
+        return opacity;
+    }
 
     /**
      * Reads a gradient.
@@ -169,7 +218,7 @@ record Gradient(boolean radial, boolean objectBoundingBox, double[] transform, d
 
     private static boolean isDegenerate(boolean radial, double[] coords) {
         if (radial) {
-            return !(coords[5] > 0);
+            return coords[5] <= 0 || Double.isNaN(coords[5]);
         }
         return coords[0] == coords[2] && coords[1] == coords[3];
     }

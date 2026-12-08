@@ -20,8 +20,8 @@ class SvgEffectsTest {
         PdfDictionary function = SvgShading.function(new double[] {0, 1}, new int[][] {RED, BLUE});
 
         assertThat(function.getAsNumber(PdfName.FUNCTIONTYPE).intValue()).isEqualTo(2);
-        assertThat(function.getAsArray(PdfName.C0).toString()).isEqualTo("[1, 0, 0]");
-        assertThat(function.getAsArray(PdfName.C1).toString()).isEqualTo("[0, 0, 1]");
+        assertThat(function.getAsArray(PdfName.C0)).hasToString("[1, 0, 0]");
+        assertThat(function.getAsArray(PdfName.C1)).hasToString("[0, 0, 1]");
     }
 
     @Test
@@ -30,17 +30,17 @@ class SvgEffectsTest {
 
         assertThat(function.getAsNumber(PdfName.FUNCTIONTYPE).intValue()).isEqualTo(3);
         assertThat(function.getAsArray(PdfName.FUNCTIONS).size()).isEqualTo(3);
-        assertThat(function.getAsArray(PdfName.BOUNDS).toString()).isEqualTo("[0.25, 0.75]");
+        assertThat(function.getAsArray(PdfName.BOUNDS)).hasToString("[0.25, 0.75]");
         PdfArray functions = function.getAsArray(PdfName.FUNCTIONS);
-        assertThat(functions.getAsDict(0).getAsArray(PdfName.C1).toString()).isEqualTo("[1, 0, 0]");
-        assertThat(functions.getAsDict(2).getAsArray(PdfName.C0).toString()).isEqualTo("[0, 0, 1]");
+        assertThat(functions.getAsDict(0).getAsArray(PdfName.C1)).hasToString("[1, 0, 0]");
+        assertThat(functions.getAsDict(2).getAsArray(PdfName.C0)).hasToString("[0, 0, 1]");
     }
 
     @Test
     void oneStopIsOneColor() {
         PdfDictionary function = SvgShading.function(new double[] {0.5}, new int[][] {RED});
 
-        assertThat(function.getAsArray(PdfName.C0).toString()).isEqualTo(function.getAsArray(PdfName.C1).toString());
+        assertThat(function.getAsArray(PdfName.C0)).hasToString(function.getAsArray(PdfName.C1).toString());
         assertThat(function.getAsNumber(PdfName.N)).isEqualTo(new PdfNumber(1));
     }
 
