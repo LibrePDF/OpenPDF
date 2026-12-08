@@ -78,6 +78,19 @@ class SvgValuesTest {
         assertThat(SvgValues.transform("rotate(x)")).containsExactly(1, 0, 0, 1, 0, 0);
     }
 
+    @ParameterizedTest
+    @CsvSource(textBlock = """
+            sans-serif,          false, false, Helvetica
+            'Arial, sans-serif', true,  false, Helvetica-Bold
+            serif,               false, true,  Times-Italic
+            Times New Roman,     true,  true,  Times-BoldItalic
+            monospace,           false, false, Courier
+            Courier New,         true,  true,  Courier-BoldOblique
+            """)
+    void standardFontsForTheGenericFamilies(String family, boolean bold, boolean italic, String font) {
+        assertThat(SvgPainter.defaultFont(family, bold, italic).getPostscriptFontName()).isEqualTo(font);
+    }
+
     @Test
     void viewBoxIsCenteredAndScaledToFit() {
         double[] m = SvgPainter.viewBoxTransform(new double[] {0, 0, 10, 20}, null, 0, 0, 100, 100);

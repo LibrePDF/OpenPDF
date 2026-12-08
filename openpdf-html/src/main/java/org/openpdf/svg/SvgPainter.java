@@ -46,6 +46,11 @@ public final class SvgPainter {
     private static final int MAX_ELEMENTS = 100_000;
     private static final int MAX_DEPTH = 64;
     private static final double KAPPA = 0.5522847498307936;
+    /** The standard fonts of PDF for sans-serif, serif and monospace text: regular, bold, italic, bold italic. */
+    private static final String[][] STANDARD_FONTS = {
+        {BaseFont.HELVETICA, BaseFont.HELVETICA_BOLD, BaseFont.HELVETICA_OBLIQUE, BaseFont.HELVETICA_BOLDOBLIQUE},
+        {BaseFont.TIMES_ROMAN, BaseFont.TIMES_BOLD, BaseFont.TIMES_ITALIC, BaseFont.TIMES_BOLDITALIC},
+        {BaseFont.COURIER, BaseFont.COURIER_BOLD, BaseFont.COURIER_OBLIQUE, BaseFont.COURIER_BOLDOBLIQUE}};
     private static final Set<String> SHAPES = Set.of(
             "rect", "circle", "ellipse", "line", "polyline", "polygon", "path");
 
@@ -489,23 +494,24 @@ public final class SvgPainter {
 
     /** Returns one of the standard fonts of PDF, which every reader has, for the generic font families. */
     static BaseFont defaultFont(String family, boolean bold, boolean italic) {
-        String lower = family.toLowerCase(Locale.ROOT);
-        String name;
-        if (lower.contains("mono") || lower.contains("courier")) {
-            name = bold ? (italic ? BaseFont.COURIER_BOLDOBLIQUE : BaseFont.COURIER_BOLD)
-                    : (italic ? BaseFont.COURIER_OBLIQUE : BaseFont.COURIER);
-        } else if ((lower.contains("serif") && !lower.contains("sans")) || lower.contains("times")) {
-            name = bold ? (italic ? BaseFont.TIMES_BOLDITALIC : BaseFont.TIMES_BOLD)
-                    : (italic ? BaseFont.TIMES_ITALIC : BaseFont.TIMES_ROMAN);
-        } else {
-            name = bold ? (italic ? BaseFont.HELVETICA_BOLDOBLIQUE : BaseFont.HELVETICA_BOLD)
-                    : (italic ? BaseFont.HELVETICA_OBLIQUE : BaseFont.HELVETICA);
-        }
+        String name = STANDARD_FONTS[genericFamily(family)][(bold ? 1 : 0) + (italic ? 2 : 0)];
         try {
             return BaseFont.createFont(name, BaseFont.WINANSI, BaseFont.NOT_EMBEDDED);
         } catch (DocumentException | IOException e) {
             throw new IllegalStateException("Can't create the standard font " + name, e);
         }
+    }
+
+    /**
+     * Returns the row of {@link #STANDARD_FONTS} for a font family: sans-serif, serif or monospace.
+     */
+    private static int genericFamily(String family) {
+        String lower = family.toLowerCase(Locale.ROOT);
+        if (lower.contains("mono") || lower.contains("courier")) {
+            return 2;
+        }
+        boolean serif = (lower.contains("serif") && !lower.contains("sans")) || lower.contains("times");
+        return serif ? 1 : 0;
     }
 
     private void concat(double[] m) {
