@@ -329,16 +329,31 @@ final class CssTokenizer {
         }
         char c = input.charAt(i + 1);
         if (HexFormat.isHexDigit(c)) {
-            int pos = i + 1;
-            while (pos < input.length() && pos - i <= 6 && HexFormat.isHexDigit(input.charAt(pos))) {
-                pos++;
-            }
-            if (startsWith(pos, "\r\n")) {
-                return pos + 2;
-            }
-            return pos < input.length() && isWhitespace(input.charAt(pos)) ? pos + 1 : pos;
+            return afterEscapeWhitespace(hexDigitsEnd(i + 1));
         }
         return c == '\r' || c == '\n' || c == '\f' ? -1 : i + 2;
+    }
+
+    /**
+     * The end of the up to six hexadecimal digits of an escape that start at {@code first}.
+     */
+    private int hexDigitsEnd(int first) {
+        int pos = first;
+        while (pos < input.length() && pos - first < 6 && HexFormat.isHexDigit(input.charAt(pos))) {
+            pos++;
+        }
+        return pos;
+    }
+
+    /**
+     * The position after the one whitespace character, or the <code>\r\n</code>, that may follow a
+     * hexadecimal escape at {@code pos}.
+     */
+    private int afterEscapeWhitespace(int pos) {
+        if (startsWith(pos, "\r\n")) {
+            return pos + 2;
+        }
+        return pos < input.length() && isWhitespace(input.charAt(pos)) ? pos + 1 : pos;
     }
 
     private Token hash() {
@@ -431,25 +446,29 @@ final class CssTokenizer {
         if (pos >= limit) {
             return false;
         }
-        char letter = unit.charAt(index);
         char c = input.charAt(pos);
-        if (asciiLowerCase(c) == letter) {
+        if (asciiLowerCase(c) == unit.charAt(index)) {
             return matchesUnit(unit, index + 1, pos + 1, limit);
         }
-        if (c != '\\' || pos + 1 >= limit) {
-            return false;
-        }
-        if (!HexFormat.isHexDigit(letter) && asciiLowerCase(input.charAt(pos + 1)) == letter
-                && matchesUnit(unit, index + 1, pos + 2, limit)) {
+        return c == '\\' && pos + 1 < limit && matchesEscapedLetter(unit, index, pos + 1, limit);
+    }
+
+    /**
+     * Whether the letter of the unit at {@code index} is escaped by the backslash before {@code pos}, and the rest of
+     * the unit follows.
+     */
+    private boolean matchesEscapedLetter(String unit, int index, int pos, int limit) {
+        char letter = unit.charAt(index);
+        if (!HexFormat.isHexDigit(letter) && asciiLowerCase(input.charAt(pos)) == letter
+                && matchesUnit(unit, index + 1, pos + 1, limit)) {
             return true;
         }
-        int codeStart = pos + 1;
-        for (int zeros = 0; zeros <= 4 && codeStart + zeros + 2 <= limit; zeros++) {
-            if (zeros > 0 && input.charAt(codeStart + zeros - 1) != '0') {
-                break;
+        for (int zeros = 0; zeros <= 4 && pos + zeros + 2 <= limit; zeros++) {
+            if (zeros > 0 && input.charAt(pos + zeros - 1) != '0') {
+                return false;
             }
-            int codeEnd = codeStart + zeros + 2;
-            if (isCodeOf(letter, input.substring(codeStart + zeros, codeEnd))
+            int codeEnd = pos + zeros + 2;
+            if (isCodeOf(letter, input.substring(pos + zeros, codeEnd))
                     && matchesRestOfUnit(unit, index + 1, codeEnd, limit)) {
                 return true;
             }
