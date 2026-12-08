@@ -33,7 +33,10 @@ import java.util.logging.LogRecord;
  * with no origin class name and no date/time.
  *
  * @author Patrick Wright
+ * @deprecated Only used by {@link JDKXRLogger}. Use the formatters of {@code java.util.logging}, such as
+ *         {@link java.util.logging.SimpleFormatter}, or of another logging framework.
  */
+@Deprecated(since = "4.0.1", forRemoval = true)
 public class XRSimpleLogFormatter extends Formatter {
 
     private static final String MSG_FMT;

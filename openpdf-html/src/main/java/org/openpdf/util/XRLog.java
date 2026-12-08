@@ -32,9 +32,13 @@ import static java.util.Objects.requireNonNull;
 
 
 /**
- * Utility class for using the java.util.logging package. Relies on the standard
- * configuration for logging, but gives easier access to the various logs
- * (plumbing.load, .init, .render)
+ * Logs the messages of openpdf-html. Gives easy access to the various logs (plumbing.load, .init, .render).
+ * <p>
+ * By default the messages go to the {@link System.Logger} of the JDK, with the logger names in this class, for
+ * example {@value #LOAD}. The JDK sends them to {@code java.util.logging}, unless another logging framework is
+ * installed as {@link System.LoggerFinder}, for example SLF4J with {@code slf4j-jdk-platform-logging}. Configure the
+ * levels and the output there. Logging is turned off by default; turn it on with {@link #setLoggingEnabled(boolean)}
+ * or the configuration property {@code xr.util-logging.loggingEnabled}.
  *
  * @author empty
  */
@@ -54,8 +58,12 @@ public class XRLog {
     public static final String LAYOUT = registerLoggerByName("org.openpdf.layout");
     public static final String RENDER = registerLoggerByName("org.openpdf.render");
 
-    private static XRLogger loggerImpl = new JDKXRLogger();
+    private static XRLogger loggerImpl = new SystemXRLogger();
     private static boolean loggingEnabled = Configuration.isTrue("xr.util-logging.loggingEnabled", true);
+
+    static {
+        Configuration.setConfigLogger(java.util.logging.Logger.getLogger(CONFIG));
+    }
 
     private static String registerLoggerByName(final String loggerName) {
         LOGGER_NAMES.add(loggerName);
@@ -215,6 +223,13 @@ public class XRLog {
         }
     }
 
+    /**
+     * Sets the level of a logger of {@code java.util.logging}. This has no effect when another logging framework
+     * receives the messages; configure the levels there.
+     *
+     * @param log   the name of the logger, for example {@value #LOAD}
+     * @param level the level
+     */
     public static void setLevel(String log, Level level) {
         loggerImpl.setLevel(log, level);
     }
@@ -247,7 +262,54 @@ public class XRLog {
         return loggerImpl;
     }
 
+    /**
+     * Replaces the logger that receives the messages. The default sends them to {@link System.Logger}.
+     *
+     * @param loggerImpl the logger
+     */
     public static void setLoggerImpl(XRLogger loggerImpl) {
         XRLog.loggerImpl = requireNonNull(loggerImpl);
+    }
+
+    /**
+     * Converts a level of {@code java.util.logging} to the level of {@link System.Logger}, as the JDK maps them.
+     */
+    static System.Logger.Level toSystemLevel(Level level) {
+        int value = level.intValue();
+        if (value == Level.OFF.intValue()) {
+            return System.Logger.Level.OFF;
+        } else if (value >= Level.SEVERE.intValue()) {
+            return System.Logger.Level.ERROR;
+        } else if (value >= Level.WARNING.intValue()) {
+            return System.Logger.Level.WARNING;
+        } else if (value >= Level.INFO.intValue()) {
+            return System.Logger.Level.INFO;
+        } else if (value >= Level.FINE.intValue()) {
+            return System.Logger.Level.DEBUG;
+        } else if (value == Level.ALL.intValue()) {
+            return System.Logger.Level.ALL;
+        }
+        return System.Logger.Level.TRACE;
+    }
+
+    /**
+     * Sends the messages to the {@link System.Logger} of the JDK.
+     */
+    private static final class SystemXRLogger implements XRLogger {
+
+        @Override
+        public void log(String where, Level level, String msg) {
+            System.getLogger(where).log(toSystemLevel(level), msg);
+        }
+
+        @Override
+        public void log(String where, Level level, String msg, @Nullable Throwable th) {
+            System.getLogger(where).log(toSystemLevel(level), msg, th);
+        }
+
+        @Override
+        public void setLevel(String logger, Level level) {
+            java.util.logging.Logger.getLogger(logger).setLevel(level);
+        }
     }
 }

@@ -10,7 +10,6 @@ import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.MalformedURLException;
-import java.net.URL;
 import java.net.URLConnection;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -47,7 +46,7 @@ public class IOUtil {
     @Nullable
     public static InputStream openStreamAtUrl(String uri) {
         try {
-            URLConnection uc = new URL(uri).openConnection();
+            URLConnection uc = UrlUtil.toURL(uri).openConnection();
             uc.setConnectTimeout(10 * 1000);
             uc.setReadTimeout(30 * 1000);
             uc.setRequestProperty("Accept", "*/*");
@@ -77,7 +76,7 @@ public class IOUtil {
             return null;
         }
         try {
-            return new BufferedInputStream(new URL(uri).openStream());
+            return new BufferedInputStream(UrlUtil.toURL(uri).openStream());
         } catch (MalformedURLException e) {
             XRLog.exception("bad URL given: " + uri, e);
         } catch (FileNotFoundException e) {

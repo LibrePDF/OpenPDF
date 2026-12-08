@@ -19,6 +19,12 @@
  */
 package org.openpdf.util;
 
+/**
+ * Logs debug messages.
+ *
+ * @deprecated Use {@link XRLog}.
+ */
+@Deprecated(since = "4.0.1", forRemoval = true)
 public class Uu {
     public static void p(String message) {
         if (XRLog.isLoggingEnabled()) {

@@ -303,7 +303,7 @@ public class Configuration {
             }
         } else {
             try {
-                URL url = new URL(uri);
+                URL url = UrlUtil.toURL(uri);
                 try (InputStream in = new BufferedInputStream(url.openStream())) {
                     info("Found config override URI " + uri);
                     temp.load(in);

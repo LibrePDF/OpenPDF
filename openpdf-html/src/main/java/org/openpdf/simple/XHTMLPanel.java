@@ -47,7 +47,7 @@ import java.net.URL;
  * import org.openpdf.simple.*;
  *
  * // set up the xhtml panel XHTMLPanel xhtml = new XHTMLPanel();
- * xhtml.setDocument(new URL("http://myserver.com/page.xhtml"));
+ * xhtml.setDocument(URI.create("http://myserver.com/page.xhtml").toURL());
  *
  * JScrollPane scroll = new JScrollPane(xhtml);
  * JFrame frame = new JFrame("Demo");

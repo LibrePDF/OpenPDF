@@ -37,6 +37,7 @@ import org.openpdf.css.sheet.RulesetContainer;
 import org.openpdf.css.sheet.Stylesheet;
 import org.openpdf.css.sheet.StylesheetInfo;
 import org.openpdf.css.sheet.StylesheetInfo.Origin;
+import org.openpdf.util.UrlUtil;
 
 import java.io.IOException;
 import java.io.Reader;
@@ -44,7 +45,6 @@ import java.io.StringReader;
 import java.net.MalformedURLException;
 import java.net.URI;
 import java.net.URISyntaxException;
-import java.net.URL;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -259,7 +259,7 @@ public class CSSParser {
                     case STRING, URI -> {
                         // first see if we can set URI via URL
                         try {
-                            uri = new URL(new URL(stylesheet.getURI()), getTokenValue(t)).toString();
+                            uri = UrlUtil.resolve(stylesheet.getURI(), getTokenValue(t)).toString();
                         } catch (MalformedURLException _) {
                             // not a valid URL, may be a custom protocol which the user expects to handle
                             // in the user agent

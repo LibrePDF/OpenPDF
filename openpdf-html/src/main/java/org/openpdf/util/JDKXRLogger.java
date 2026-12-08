@@ -39,8 +39,14 @@ import java.util.logging.Logger;
 import static java.lang.Boolean.parseBoolean;
 
 /**
- * An {@link XRLogger} interface that uses {@code java.util.logging}.
+ * An {@link XRLogger} interface that uses {@code java.util.logging}, configured with the {@code xr.util-logging.*}
+ * properties of {@link Configuration}.
+ *
+ * @deprecated {@link XRLog} sends the messages to {@link System.Logger} by default. Configure the levels, handlers
+ *         and formatters of {@code java.util.logging} or of another logging framework instead. To keep the old
+ *         behaviour until this class is removed, call {@code XRLog.setLoggerImpl(new JDKXRLogger())}.
  */
+@Deprecated(since = "4.0.1", forRemoval = true)
 public class JDKXRLogger implements XRLogger {
 
     @Override

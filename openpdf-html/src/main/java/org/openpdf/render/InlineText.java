@@ -27,7 +27,7 @@ import org.openpdf.extend.FSGlyphVector;
 import org.openpdf.layout.FunctionData;
 import org.openpdf.layout.LayoutContext;
 import org.openpdf.layout.WhitespaceStripper;
-import org.openpdf.util.Uu;
+import org.openpdf.util.XRLog;
 
 import java.awt.*;
 
@@ -97,7 +97,7 @@ public class InlineText {
         _width = width;
 
         if (end < start) {
-            Uu.p("setting substring to: " + start + " " + end);
+            XRLog.general("setting substring to: " + start + " " + end);
             throw new RuntimeException("end is less than start (%s < %s) for element %s".formatted(end, start, this));
         } else if (end < 0 || start < 0) {
             throw new RuntimeException("Trying to set negative index to inline box (start: %s, end: %s)".formatted(start, end));

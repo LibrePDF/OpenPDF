@@ -30,17 +30,10 @@ import java.util.logging.Level;
 public class LoggerUtil {
     
     static Level parseLogLevel(String val, Level defaultLogLevel) {
-        return switch (val) {
-            case "ALL" -> Level.ALL;
-            case "CONFIG" -> Level.CONFIG;
-            case "FINE" -> Level.FINE;
-            case "FINER" -> Level.FINER;
-            case "FINEST" -> Level.FINEST;
-            case "INFO" -> Level.INFO;
-            case "OFF" -> Level.OFF;
-            case "SEVERE" -> Level.SEVERE;
-            case "WARNING" -> Level.WARNING;
-            default -> defaultLogLevel;
-        };
+        try {
+            return Level.parse(val);
+        } catch (IllegalArgumentException _) {
+            return defaultLogLevel;
+        }
     }
 }
