@@ -44,6 +44,29 @@ final class CssTokenizer {
             "namespace", Token.TK_NAMESPACE_SYM,
             "font-face", Token.TK_FONT_FACE_SYM);
 
+    /** The attribute selector operators, which are the character followed by <code>=</code>. */
+    private static final Map<Character, Token> ATTRIBUTE_MATCHES = Map.of(
+            '~', Token.TK_INCLUDES,
+            '|', Token.TK_DASHMATCH,
+            '^', Token.TK_PREFIXMATCH,
+            '$', Token.TK_SUFFIXMATCH,
+            '*', Token.TK_SUBSTRINGMATCH);
+
+    private static final Map<Character, Token> SINGLE_CHARACTER_TOKENS = Map.ofEntries(
+            Map.entry('{', Token.TK_LBRACE),
+            Map.entry('}', Token.TK_RBRACE),
+            Map.entry('+', Token.TK_PLUS),
+            Map.entry('>', Token.TK_GREATER),
+            Map.entry(',', Token.TK_COMMA),
+            Map.entry(';', Token.TK_SEMICOLON),
+            Map.entry(':', Token.TK_COLON),
+            Map.entry(')', Token.TK_RPAREN),
+            Map.entry('[', Token.TK_LBRACKET),
+            Map.entry(']', Token.TK_RBRACKET),
+            Map.entry('=', Token.TK_EQUALS),
+            Map.entry('|', Token.TK_VERTICAL_BAR),
+            Map.entry('*', Token.TK_ASTERISK));
+
     /** The units in the order of the grammar, which decides which token a number gets. */
     private static final List<Unit> UNITS = List.of(
             new Unit("em", Token.TK_EMS),
@@ -157,27 +180,19 @@ final class CssTokenizer {
     @Nullable
     private Token scan() {
         char c = input.charAt(start);
+        Token attributeMatch = ATTRIBUTE_MATCHES.get(c);
+        if (attributeMatch != null && start + 1 < input.length() && input.charAt(start + 1) == '=') {
+            return token(2, attributeMatch);
+        }
+        Token singleCharacter = SINGLE_CHARACTER_TOKENS.get(c);
+        if (singleCharacter != null) {
+            return token(1, singleCharacter);
+        }
         return switch (c) {
             case ' ', '\t', '\r', '\n', '\f' -> whitespace();
             case '/' -> comment();
             case '<' -> startsWith(start, "<!--") ? token(4, Token.TK_CDO) : other();
             case '-' -> minus();
-            case '~' -> followedByEquals() ? token(2, Token.TK_INCLUDES) : other();
-            case '|' -> followedByEquals() ? token(2, Token.TK_DASHMATCH) : token(1, Token.TK_VERTICAL_BAR);
-            case '^' -> followedByEquals() ? token(2, Token.TK_PREFIXMATCH) : other();
-            case '$' -> followedByEquals() ? token(2, Token.TK_SUFFIXMATCH) : other();
-            case '*' -> followedByEquals() ? token(2, Token.TK_SUBSTRINGMATCH) : token(1, Token.TK_ASTERISK);
-            case '{' -> token(1, Token.TK_LBRACE);
-            case '+' -> token(1, Token.TK_PLUS);
-            case '>' -> token(1, Token.TK_GREATER);
-            case ',' -> token(1, Token.TK_COMMA);
-            case '}' -> token(1, Token.TK_RBRACE);
-            case ';' -> token(1, Token.TK_SEMICOLON);
-            case ':' -> token(1, Token.TK_COLON);
-            case ')' -> token(1, Token.TK_RPAREN);
-            case '[' -> token(1, Token.TK_LBRACKET);
-            case ']' -> token(1, Token.TK_RBRACKET);
-            case '=' -> token(1, Token.TK_EQUALS);
             case '"', '\'' -> string();
             case '#' -> hash();
             case '@' -> atKeyword();
@@ -250,10 +265,6 @@ final class CssTokenizer {
             return token(3, Token.TK_CDC);
         }
         return identEnd(start) >= 0 ? identOrFunction() : token(1, Token.TK_MINUS);
-    }
-
-    private boolean followedByEquals() {
-        return start + 1 < input.length() && input.charAt(start + 1) == '=';
     }
 
     /** A string in quotes, or an unclosed string. */
@@ -438,18 +449,28 @@ final class CssTokenizer {
                 break;
             }
             int codeEnd = codeStart + zeros + 2;
-            String code = asciiLowerCase(input.substring(codeStart + zeros, codeEnd));
-            if (code.equals(HexFormat.of().toHexDigits((byte) letter))
-                    || code.equals(HexFormat.of().toHexDigits((byte) Character.toUpperCase(letter)))) {
-                if (matchesUnit(unit, index + 1, codeEnd, limit)
-                        || startsWith(codeEnd, "\r\n") && matchesUnit(unit, index + 1, codeEnd + 2, limit)
-                        || codeEnd < limit && isWhitespace(input.charAt(codeEnd))
-                                && matchesUnit(unit, index + 1, codeEnd + 1, limit)) {
-                    return true;
-                }
+            if (isCodeOf(letter, input.substring(codeStart + zeros, codeEnd))
+                    && matchesRestOfUnit(unit, index + 1, codeEnd, limit)) {
+                return true;
             }
         }
         return false;
+    }
+
+    /** Whether the two hexadecimal digits are the code of the lower or upper case letter. */
+    private static boolean isCodeOf(char letter, String hexDigits) {
+        String code = asciiLowerCase(hexDigits);
+        return code.equals(HexFormat.of().toHexDigits((byte) letter))
+                || code.equals(HexFormat.of().toHexDigits((byte) Character.toUpperCase(letter)));
+    }
+
+    /**
+     * Whether the rest of the unit follows an escaped letter that ends at {@code pos}, with its optional space.
+     */
+    private boolean matchesRestOfUnit(String unit, int index, int pos, int limit) {
+        return matchesUnit(unit, index, pos, limit)
+                || startsWith(pos, "\r\n") && matchesUnit(unit, index, pos + 2, limit)
+                || pos < limit && isWhitespace(input.charAt(pos)) && matchesUnit(unit, index, pos + 1, limit);
     }
 
     /**
