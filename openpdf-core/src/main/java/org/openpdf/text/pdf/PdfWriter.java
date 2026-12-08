@@ -437,6 +437,13 @@ public class PdfWriter extends DocWriter implements
      */
     public static final int PDFUA1 = 1;
     /**
+     * PDF/UA-2 (ISO 14289-2:2024), universally accessible PDF 2.0 for users of assistive technology such as screen
+     * readers.
+     *
+     * @see #setPDFUAConformance(int)
+     */
+    public static final int PDFUA2 = 2;
+    /**
      * No encryption
      */
     public static final int ENCRYPTION_NONE = -1;
@@ -607,7 +614,7 @@ public class PdfWriter extends DocWriter implements
     private final PdfAExtensionSchema pdfAExtensionSchema = new PdfAExtensionSchema();
 
     /**
-     * The part of PDF/UA the document conforms to, {@link #PDFUANONE} or {@link #PDFUA1}.
+     * The part of PDF/UA the document conforms to, {@link #PDFUANONE}, {@link #PDFUA1} or {@link #PDFUA2}.
      */
     private int pdfUAConformance = PDFUANONE;
 
@@ -1982,6 +1989,10 @@ public class PdfWriter extends DocWriter implements
             throw new PdfXConformanceException(
                     MessageLocalization.getComposedMessage("a.pdfx.conforming.document.cannot.be.encrypted"));
         }
+        if (pdfUAConformance == PDFUA2 && pdfx != PDFXNONE) {
+            throw new PdfXConformanceException(
+                    "PDF/A-1, PDF/A-2, PDF/A-3 and PDF/X cannot be combined with PDF/UA-2, which is based on PDF 2.0.");
+        }
         if (pdfx == PDFA1A || pdfx == PDFA1B) {
             setPdfVersion(VERSION_1_4);
         } else if (pdfx == PDFA2A || pdfx == PDFA2B || pdfx == PDFA2U
@@ -2046,42 +2057,49 @@ public class PdfWriter extends DocWriter implements
 
     /**
      * Makes the document conform to PDF/UA (ISO 14289), the standard for universally accessible PDF documents that
-     * assistive technology such as screen readers can read. It can be combined with PDF/A, for example PDF/A-2A, see
-     * {@link #setPDFXConformance(int)}. It must be set before the document is opened.
+     * assistive technology such as screen readers can read. It must be set before the document is opened.
      * <p>
-     * For {@link #PDFUA1} OpenPDF
+     * For {@link #PDFUA1} (ISO 14289-1) and {@link #PDFUA2} (ISO 14289-2:2024) OpenPDF
      * <ul>
-     *     <li>marks the document as tagged, see {@link #setTagged()}, and writes PDF 1.7, the version PDF/UA-1 is
-     *     based on, unless PDF/A-1 is set,</li>
+     *     <li>marks the document as tagged, see {@link #setTagged()},</li>
      *     <li>makes viewers display the document title instead of the file name,</li>
-     *     <li>writes the PDF/UA identification {@code pdfuaid:part} in the XMP metadata of
-     *     {@link #createXmpMetadata()}, which is created when the document is closed unless it was set before,</li>
+     *     <li>writes the PDF/UA identification {@code pdfuaid:part}, and {@code pdfuaid:rev} for PDF/UA-2, in the
+     *     XMP metadata of {@link #createXmpMetadata()}, which is created when the document is closed unless it was
+     *     set before,</li>
      *     <li>throws a {@link PdfUAConformanceException} when the document is closed without a title, see
-     *     {@link org.openpdf.text.Document#addTitle(String)}, without a language, see {@link #setLanguage(String)},
-     *     or with encryption that does not allow screen readers to extract the content, see
-     *     {@link #ALLOW_SCREENREADERS}.</li>
+     *     {@link org.openpdf.text.Document#addTitle(String)}, or without a language, see
+     *     {@link #setLanguage(String)}.</li>
      * </ul>
+     * <p>
+     * PDF/UA-1 is based on PDF 1.7. OpenPDF writes PDF 1.7, unless PDF/A-1 is set, and throws a
+     * {@link PdfUAConformanceException} when the document is closed with encryption that does not allow screen readers
+     * to extract the content, see {@link #ALLOW_SCREENREADERS}. PDF/UA-1 can be combined with PDF/A, for example
+     * PDF/A-2A, see {@link #setPDFXConformance(int)}.
+     * <p>
+     * PDF/UA-2 is based on PDF 2.0. OpenPDF writes PDF 2.0 and puts a {@code Document} structure element at the root
+     * of the structure tree in the standard structure namespace of PDF 2.0, as PDF/UA-2 requires, unless the element
+     * has a namespace, see {@link PdfStructureElement#setNamespace(PdfStructureNamespace)}. PDF/UA-2 cannot be
+     * combined with PDF/A-1, PDF/A-2, PDF/A-3 or PDF/X, which are based on earlier PDF versions.
      * <p>
      * The content of the document must be tagged by the application: real content with marked content sequences of
      * structure elements, see {@link PdfContentByte#beginMarkedContentSequence(PdfStructureElement)} and
-     * {@link #getStructureTreeRoot()}, images and figures with alternative text in the {@code /Alt} entry of their
-     * structure element, and all fonts must be embedded. Content added with
-     * {@link org.openpdf.text.Document#add(org.openpdf.text.Element)} is not tagged yet.
+     * {@link #getStructureTreeRoot()}, with a single {@code Document} element at the root, images and figures with
+     * alternative text in the {@code /Alt} entry of their structure element, and all fonts must be embedded. Content
+     * added with {@link org.openpdf.text.Document#add(org.openpdf.text.Element)} is not tagged yet.
      *
-     * @param pdfUAConformance {@link #PDFUA1}, or {@link #PDFUANONE} for no PDF/UA conformance
-     * @throws IllegalArgumentException  if the conformance is not {@link #PDFUANONE} or {@link #PDFUA1}
-     * @throws PdfUAConformanceException if the document is already open
+     * @param pdfUAConformance {@link #PDFUA1}, {@link #PDFUA2}, or {@link #PDFUANONE} for no PDF/UA conformance
+     * @throws IllegalArgumentException  if the conformance is not {@link #PDFUANONE}, {@link #PDFUA1} or
+     *                                   {@link #PDFUA2}
+     * @throws PdfUAConformanceException if the document is already open, or for PDF/UA-2 if PDF/A or PDF/X is set
      */
     public void setPDFUAConformance(int pdfUAConformance) {
-        if (pdfUAConformance != PDFUANONE && pdfUAConformance != PDFUA1) {
+        if (pdfUAConformance < PDFUANONE || pdfUAConformance > PDFUA2) {
             throw new IllegalArgumentException("Unsupported PDF/UA conformance: " + pdfUAConformance);
         }
         if (this.pdfUAConformance == pdfUAConformance) {
             return;
         }
-        if (open) {
-            throw new PdfUAConformanceException("PDF/UA conformance can only be set before opening the document.");
-        }
+        checkPdfUAConformanceCanBeSet(pdfUAConformance);
         this.pdfUAConformance = pdfUAConformance;
         if (pdfUAConformance == PDFUA1) {
             setTagged();
@@ -2089,13 +2107,27 @@ public class PdfWriter extends DocWriter implements
             if (!isPdfA1()) {
                 setPdfVersion(VERSION_1_7);
             }
+        } else if (pdfUAConformance == PDFUA2) {
+            setTagged();
+            // PDF/UA-2 is based on PDF 2.0 (ISO 32000-2)
+            setPdfVersion(VERSION_2_0);
+        }
+    }
+
+    private void checkPdfUAConformanceCanBeSet(int pdfUAConformance) {
+        if (open) {
+            throw new PdfUAConformanceException("PDF/UA conformance can only be set before opening the document.");
+        }
+        if (pdfUAConformance == PDFUA2 && isPdfX()) {
+            throw new PdfUAConformanceException(
+                    "PDF/UA-2 is based on PDF 2.0 and cannot be combined with PDF/A-1, PDF/A-2, PDF/A-3 or PDF/X.");
         }
     }
 
     /**
      * Gets the part of PDF/UA the document conforms to.
      *
-     * @return {@link #PDFUA1}, or {@link #PDFUANONE} for no PDF/UA conformance
+     * @return {@link #PDFUA1}, {@link #PDFUA2}, or {@link #PDFUANONE} for no PDF/UA conformance
      * @see #setPDFUAConformance(int)
      */
     public int getPDFUAConformance() {
@@ -2166,11 +2198,32 @@ public class PdfWriter extends DocWriter implements
             throw new PdfUAConformanceException(
                     "A PDF/UA document needs a language. Set it with PdfWriter.setLanguage(String).");
         }
-        if (crypto != null && !crypto.allowsScreenReaders()) {
+        // PDF 2.0 deprecates the permission for screen readers and always grants it
+        if (pdfUAConformance == PDFUA1 && crypto != null && !crypto.allowsScreenReaders()) {
             throw new PdfUAConformanceException("The encryption of a PDF/UA document must allow screen readers to "
                     + "extract the content, add PdfWriter.ALLOW_SCREENREADERS to the permissions.");
         }
         addViewerPreference(PdfName.DISPLAYDOCTITLE, PdfBoolean.PDFTRUE);
+        if (pdfUAConformance == PDFUA2) {
+            setPdf2NamespaceOfDocumentElement();
+        }
+    }
+
+    /**
+     * Puts the {@code Document} elements at the root of the structure tree that have no namespace in the standard
+     * structure namespace of PDF 2.0, as PDF/UA-2 requires.
+     */
+    private void setPdf2NamespaceOfDocumentElement() {
+        PdfStructureTreeRoot treeRoot = getStructureTreeRoot();
+        if (!(treeRoot.get(PdfName.K) instanceof PdfArray kids)) {
+            return;
+        }
+        for (PdfObject kid : kids.getElements()) {
+            if (kid instanceof PdfStructureElement element && PdfName.DOCUMENT.equals(element.get(PdfName.S))
+                    && element.get(PdfName.NS) == null) {
+                element.setNamespace(treeRoot.getNamespace(PdfStructureNamespace.PDF_2_0));
+            }
+        }
     }
 
     /**

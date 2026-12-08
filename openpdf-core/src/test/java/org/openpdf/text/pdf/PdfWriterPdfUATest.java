@@ -56,6 +56,107 @@ class PdfWriterPdfUATest {
     }
 
     @Test
+    void pdfUA2WritesPdf20AndTheRevision() throws Exception {
+        byte[] pdf = createPdf(writer -> {
+            writer.setPDFUAConformance(PdfWriter.PDFUA2);
+            writer.setLanguage("en");
+        }, "PDF/UA-2");
+
+        try (PdfReader reader = new PdfReader(pdf)) {
+            PdfDictionary catalog = reader.getCatalog();
+            assertThat(reader.getPdfVersion()).isEqualTo("2.0");
+            assertThat(catalog.getAsDict(PdfName.MARKINFO).get(PdfName.MARKED)).isEqualTo(PdfBoolean.PDFTRUE);
+            assertThat(catalog.getAsDict(PdfName.VIEWERPREFERENCES).get(PdfName.DISPLAYDOCTITLE))
+                    .isEqualTo(PdfBoolean.PDFTRUE);
+
+            String xmp = new String(reader.getMetadata(), StandardCharsets.UTF_8);
+            assertThat(xmp).contains("<pdfuaid:part>2</pdfuaid:part>").contains("<pdfuaid:rev>2024</pdfuaid:rev>");
+        }
+    }
+
+    @Test
+    void pdfUA2PutsTheDocumentElementInThePdf20Namespace() throws Exception {
+        byte[] pdf = createPdf(writer -> {
+            writer.setPDFUAConformance(PdfWriter.PDFUA2);
+            writer.setLanguage("en");
+        }, "PDF/UA-2");
+
+        try (PdfReader reader = new PdfReader(pdf)) {
+            PdfDictionary structTreeRoot = reader.getCatalog().getAsDict(PdfName.STRUCTTREEROOT);
+            PdfArray namespaces = structTreeRoot.getAsArray(PdfName.NAMESPACES);
+            assertThat(namespaces.size()).isEqualTo(1);
+            PdfDictionary namespace = namespaces.getAsDict(0);
+            assertThat(namespace.getAsName(PdfName.TYPE)).isEqualTo(PdfName.NAMESPACE);
+            assertThat(namespace.getAsString(PdfName.NS).toUnicodeString()).isEqualTo(PdfStructureNamespace.PDF_2_0);
+
+            PdfDictionary document = structTreeRoot.getAsArray(PdfName.K).getAsDict(0);
+            assertThat(document.getAsName(PdfName.S)).isEqualTo(PdfName.DOCUMENT);
+            assertThat(document.getAsDict(PdfName.NS)).isEqualTo(namespace);
+            // the paragraph keeps the default namespace of PDF 1.7
+            assertThat(document.getAsArray(PdfName.K).getAsDict(0).get(PdfName.NS)).isNull();
+        }
+    }
+
+    @Test
+    void namespaceSetByTheApplicationIsKept() throws Exception {
+        byte[] pdf = createPdf(writer -> {
+            writer.setPDFUAConformance(PdfWriter.PDFUA2);
+            writer.setLanguage("en");
+        }, "PDF/UA-2", treeRoot -> treeRoot.getNamespace("http://example.com/ns"));
+
+        try (PdfReader reader = new PdfReader(pdf)) {
+            PdfDictionary structTreeRoot = reader.getCatalog().getAsDict(PdfName.STRUCTTREEROOT);
+            assertThat(structTreeRoot.getAsArray(PdfName.NAMESPACES).size()).isEqualTo(1);
+            PdfDictionary document = structTreeRoot.getAsArray(PdfName.K).getAsDict(0);
+            assertThat(document.getAsDict(PdfName.NS).getAsString(PdfName.NS).toUnicodeString())
+                    .isEqualTo("http://example.com/ns");
+        }
+    }
+
+    @Test
+    void namespaceOfAnotherStructureTreeIsRejected() throws Exception {
+        Document firstDocument = new Document();
+        PdfWriter first = PdfWriter.getInstance(firstDocument, new ByteArrayOutputStream());
+        first.setTagged();
+        firstDocument.open();
+        Document secondDocument = new Document();
+        PdfWriter second = PdfWriter.getInstance(secondDocument, new ByteArrayOutputStream());
+        second.setTagged();
+        secondDocument.open();
+        PdfStructureElement element = new PdfStructureElement(second.getStructureTreeRoot(), PdfName.DOCUMENT);
+        PdfStructureNamespace namespace = first.getStructureTreeRoot().getNamespace(PdfStructureNamespace.PDF_2_0);
+
+        assertThatThrownBy(() -> element.setNamespace(namespace)).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void pdfUA2CannotBeCombinedWithPdfA() throws Exception {
+        PdfWriter pdfAFirst = PdfWriter.getInstance(new Document(), new ByteArrayOutputStream());
+        pdfAFirst.setPDFXConformance(PdfWriter.PDFA2A);
+        PdfWriter pdfUAFirst = PdfWriter.getInstance(new Document(), new ByteArrayOutputStream());
+        pdfUAFirst.setPDFUAConformance(PdfWriter.PDFUA2);
+
+        assertThatThrownBy(() -> pdfAFirst.setPDFUAConformance(PdfWriter.PDFUA2))
+                .isInstanceOf(PdfUAConformanceException.class);
+        assertThatThrownBy(() -> pdfUAFirst.setPDFXConformance(PdfWriter.PDFA3A))
+                .isInstanceOf(PdfXConformanceException.class);
+    }
+
+    @Test
+    void pdfUA2AcceptsEncryptionWithoutTheScreenReaderPermission() throws Exception {
+        byte[] pdf = createPdf(writer -> {
+            writer.setPDFUAConformance(PdfWriter.PDFUA2);
+            writer.setLanguage("en");
+            writer.setEncryption(null, "owner".getBytes(StandardCharsets.UTF_8), PdfWriter.ALLOW_PRINTING,
+                    PdfWriter.ENCRYPTION_AES_256_V3);
+        }, "Title");
+
+        try (PdfReader reader = new PdfReader(pdf)) {
+            assertThat(reader.isEncrypted()).isTrue();
+        }
+    }
+
+    @Test
     void xmpMetadataSetByTheApplicationIsKept() throws Exception {
         byte[] custom = "<x:xmpmeta xmlns:x=\"adobe:ns:meta/\"></x:xmpmeta>".getBytes(StandardCharsets.UTF_8);
         byte[] pdf = createPdf(writer -> {
@@ -113,7 +214,7 @@ class PdfWriterPdfUATest {
     void unsupportedConformanceIsRejected() throws Exception {
         PdfWriter writer = PdfWriter.getInstance(new Document(), new ByteArrayOutputStream());
 
-        assertThatThrownBy(() -> writer.setPDFUAConformance(2)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> writer.setPDFUAConformance(3)).isInstanceOf(IllegalArgumentException.class);
         assertThat(writer.isPdfUA()).isFalse();
     }
 
@@ -168,6 +269,11 @@ class PdfWriterPdfUATest {
     }
 
     private static byte[] createPdf(WriterSetup setup, String title) throws Exception {
+        return createPdf(setup, title, null);
+    }
+
+    private static byte[] createPdf(WriterSetup setup, String title, NamespaceSetup documentNamespace)
+            throws Exception {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         Document document = new Document(PageSize.A4);
         PdfWriter writer = PdfWriter.getInstance(document, out);
@@ -178,7 +284,12 @@ class PdfWriterPdfUATest {
         document.open();
         PdfContentByte cb = writer.getDirectContent();
         if (writer.isTagged()) {
-            PdfStructureElement paragraph = new PdfStructureElement(writer.getStructureTreeRoot(), PdfName.P);
+            PdfStructureTreeRoot treeRoot = writer.getStructureTreeRoot();
+            PdfStructureElement root = new PdfStructureElement(treeRoot, PdfName.DOCUMENT);
+            if (documentNamespace != null) {
+                root.setNamespace(documentNamespace.get(treeRoot));
+            }
+            PdfStructureElement paragraph = new PdfStructureElement(root, PdfName.P);
             cb.beginMarkedContentSequence(paragraph);
             cb.endMarkedContentSequence();
         }
@@ -186,6 +297,12 @@ class PdfWriterPdfUATest {
         cb.stroke();
         document.close();
         return out.toByteArray();
+    }
+
+    @FunctionalInterface
+    private interface NamespaceSetup {
+
+        PdfStructureNamespace get(PdfStructureTreeRoot treeRoot);
     }
 
     @FunctionalInterface

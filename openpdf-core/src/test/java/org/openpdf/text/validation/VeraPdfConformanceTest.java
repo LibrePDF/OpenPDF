@@ -139,6 +139,25 @@ class VeraPdfConformanceTest {
     }
 
     @Test
+    void pdfUa2WithPdfUAConformance() throws Exception {
+        String title = "OpenPDF PDF/UA-2 test";
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        try (Document document = new Document(PageSize.A4)) {
+            PdfWriter writer = PdfWriter.getInstance(document, out);
+            writer.setPDFUAConformance(PdfWriter.PDFUA2);
+            writer.setLanguage("en-US");
+            document.addTitle(title);
+            document.open();
+            writeTaggedContent(writer, title);
+        }
+        byte[] pdf = out.toByteArray();
+
+        assertCompliant(pdf, PDFAFlavour.PDFUA_2);
+        // the same document is not PDF/UA-1, which is based on PDF 1.7
+        assertThat(validate(pdf, PDFAFlavour.PDFUA_1)).isNotEmpty();
+    }
+
+    @Test
     void pdfUa1WithoutPdfUAConformanceIsNotCompliant() throws Exception {
         String title = "Tagged, but not identified as PDF/UA";
         ByteArrayOutputStream out = new ByteArrayOutputStream();
