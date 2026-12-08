@@ -50,8 +50,27 @@ final class TrueTypeTables {
     private TrueTypeTables() {
     }
 
-    private record Table(int tag, byte[] data) {
+    /**
+     * A table of a font program: its tag and its bytes. A class rather than a record, because a record would compare
+     * the bytes by reference.
+     */
+    private static final class Table {
 
+        private final int tag;
+        private final byte[] data;
+
+        Table(int tag, byte[] data) {
+            this.tag = tag;
+            this.data = data;
+        }
+
+        int tag() {
+            return tag;
+        }
+
+        byte[] data() {
+            return data;
+        }
     }
 
     /**
@@ -100,10 +119,10 @@ final class TrueTypeTables {
         }
         List<Table> tables = new ArrayList<>(count + 2);
         for (int i = 0; i < count; i++) {
-            int record = HEADER_SIZE + i * RECORD_SIZE;
-            int tag = readInt(program, record);
-            long offset = Integer.toUnsignedLong(readInt(program, record + 8));
-            long length = Integer.toUnsignedLong(readInt(program, record + 12));
+            int entry = HEADER_SIZE + i * RECORD_SIZE;
+            int tag = readInt(program, entry);
+            long offset = Integer.toUnsignedLong(readInt(program, entry + 8));
+            long length = Integer.toUnsignedLong(readInt(program, entry + 12));
             if (offset + length > program.length) {
                 return null;
             }
@@ -138,11 +157,11 @@ final class TrueTypeTables {
                 writeInt(data, CHECKSUM_ADJUSTMENT_OFFSET, 0);
                 head = offset;
             }
-            int record = HEADER_SIZE + i * RECORD_SIZE;
-            writeInt(font, record, table.tag());
-            writeInt(font, record + 4, checksum(data, 0, data.length));
-            writeInt(font, record + 8, offset);
-            writeInt(font, record + 12, data.length);
+            int entry = HEADER_SIZE + i * RECORD_SIZE;
+            writeInt(font, entry, table.tag());
+            writeInt(font, entry + 4, checksum(data, 0, data.length));
+            writeInt(font, entry + 8, offset);
+            writeInt(font, entry + 12, data.length);
             System.arraycopy(data, 0, font, offset, data.length);
             offset += padded(data.length);
         }

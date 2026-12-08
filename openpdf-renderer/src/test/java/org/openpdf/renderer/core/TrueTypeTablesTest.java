@@ -96,12 +96,12 @@ class TrueTypeTablesTest {
         List<String> tags = tags(complete);
         assertThat(tags).isSorted();
         for (int i = 0; i < count; i++) {
-            int record = 12 + i * 16;
-            int offset = readInt(complete, record + 8);
-            int length = readInt(complete, record + 12);
+            int entry = 12 + i * 16;
+            int offset = readInt(complete, entry + 8);
+            int length = readInt(complete, entry + 12);
             assertThat(offset % 4).isZero();
             if (!tags.get(i).equals("head")) {
-                assertThat(readInt(complete, record + 4)).isEqualTo(checksum(complete, offset, length));
+                assertThat(readInt(complete, entry + 4)).isEqualTo(checksum(complete, offset, length));
             }
         }
         assertThat(checksum(complete, 0, complete.length)).isEqualTo(0xB1B0AFBA);
@@ -218,10 +218,10 @@ class TrueTypeTablesTest {
 
     private static byte[] table(byte[] program, String tag) {
         for (int i = 0; i < readShort(program, 4); i++) {
-            int record = 12 + i * 16;
-            if (new String(program, record, 4, StandardCharsets.US_ASCII).equals(tag)) {
-                int offset = readInt(program, record + 8);
-                return Arrays.copyOfRange(program, offset, offset + readInt(program, record + 12));
+            int entry = 12 + i * 16;
+            if (new String(program, entry, 4, StandardCharsets.US_ASCII).equals(tag)) {
+                int offset = readInt(program, entry + 8);
+                return Arrays.copyOfRange(program, offset, offset + readInt(program, entry + 12));
             }
         }
         return null;
