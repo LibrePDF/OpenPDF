@@ -41,6 +41,6 @@ public class ITextFSFont implements FSFont {
 
     @Override
     public String toString() {
-        return String.format("%s:%s", _font, _size);
+        return "%s:%s".formatted(_font, _size);
     }
 }

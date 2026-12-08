@@ -28,7 +28,6 @@ import org.openpdf.render.Box;
 import org.openpdf.render.RenderingContext;
 
 import java.util.ArrayList;
-import java.util.Iterator;
 import java.util.List;
 
 public class TableSectionBox extends BlockBox {
@@ -72,13 +71,14 @@ public class TableSectionBox extends BlockBox {
         int cRow = 0;
         _grid.clear();
         ensureChildren(c);
-        for (Iterator<Box> i = getChildren().iterator(); i.hasNext(); cRow++) {
-            TableRowBox row = (TableRowBox) i.next();
+        for (Box rowBox : getChildren()) {
+            TableRowBox row = (TableRowBox) rowBox;
             row.ensureChildren(c);
             for (Box box : row.getChildren()) {
                 TableCellBox cell = (TableCellBox) box;
                 addCell(cell, cRow);
             }
+            cRow++;
         }
     }
 

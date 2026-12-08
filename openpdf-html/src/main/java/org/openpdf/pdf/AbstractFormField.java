@@ -176,22 +176,26 @@ public abstract class AbstractFormField implements ITextReplacedElement {
     }
 
     protected void setStrokeColor(PdfTemplate template, FSColor color) {
-        if (color instanceof FSRGBColor rgb) {
-            template.setRGBColorStroke(rgb.getRed(), rgb.getGreen(), rgb.getBlue());
-        } else if (color instanceof FSCMYKColor cmyk) {
-            template.setCMYKColorStroke(
+        switch (color) {
+            case FSRGBColor rgb -> template.setRGBColorStroke(rgb.getRed(), rgb.getGreen(), rgb.getBlue());
+            case FSCMYKColor cmyk -> template.setCMYKColorStroke(
                     (int) (cmyk.getCyan() * 255), (int) (cmyk.getMagenta() * 255),
                     (int) (cmyk.getYellow() * 255), (int) (cmyk.getBlack() * 255));
+            case null, default -> {
+                // other colors are not written
+            }
         }
     }
 
     protected void setFillColor(PdfTemplate template, FSColor color) {
-        if (color instanceof FSRGBColor rgb) {
-            template.setRGBColorFill(rgb.getRed(), rgb.getGreen(), rgb.getBlue());
-        } else if (color instanceof FSCMYKColor cmyk) {
-            template.setCMYKColorFill(
+        switch (color) {
+            case FSRGBColor rgb -> template.setRGBColorFill(rgb.getRed(), rgb.getGreen(), rgb.getBlue());
+            case FSCMYKColor cmyk -> template.setCMYKColorFill(
                     (int) (cmyk.getCyan() * 255), (int) (cmyk.getMagenta() * 255),
                     (int) (cmyk.getYellow() * 255), (int) (cmyk.getBlack() * 255));
+            case null, default -> {
+                // other colors are not written
+            }
         }
     }
 }

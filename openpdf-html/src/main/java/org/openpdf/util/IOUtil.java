@@ -4,22 +4,19 @@ import com.google.errorprone.annotations.CheckReturnValue;
 import org.jspecify.annotations.Nullable;
 
 import java.io.BufferedInputStream;
-import java.io.BufferedOutputStream;
-import java.io.ByteArrayOutputStream;
 import java.io.Closeable;
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.OutputStream;
 import java.net.MalformedURLException;
-import java.net.URL;
 import java.net.URLConnection;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.logging.Level;
 
 import static java.nio.file.Files.newInputStream;
-import static java.nio.file.Files.newOutputStream;
 
 /**
  * @author patrick
@@ -27,21 +24,7 @@ import static java.nio.file.Files.newOutputStream;
 public class IOUtil {
     public static void copyFile(File page, File outputDir) throws IOException {
         File outputFile = new File(outputDir, page.getName());
-
-        try (OutputStream out = new BufferedOutputStream(newOutputStream(outputFile.toPath()))) {
-            try (InputStream in = new BufferedInputStream(newInputStream(page.toPath()))) {
-                copyBytes(in, out);
-            }
-            out.flush();
-        }
-    }
-
-    private static void copyBytes(InputStream in, OutputStream out) throws IOException {
-        byte[] buf = new byte[1024];
-        int len;
-        while ((len = in.read(buf)) >= 0) {
-            out.write(buf, 0, len);
-        }
+        Files.copy(page.toPath(), outputFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
     }
 
     public static void deleteAllFiles(final File dir) throws IOException {
@@ -63,7 +46,7 @@ public class IOUtil {
     @Nullable
     public static InputStream openStreamAtUrl(String uri) {
         try {
-            URLConnection uc = new URL(uri).openConnection();
+            URLConnection uc = UrlUtil.toURL(uri).openConnection();
             uc.setConnectTimeout(10 * 1000);
             uc.setReadTimeout(30 * 1000);
             uc.setRequestProperty("Accept", "*/*");
@@ -93,7 +76,7 @@ public class IOUtil {
             return null;
         }
         try {
-            return new BufferedInputStream(new URL(uri).openStream());
+            return new BufferedInputStream(UrlUtil.toURL(uri).openStream());
         } catch (MalformedURLException e) {
             XRLog.exception("bad URL given: " + uri, e);
         } catch (FileNotFoundException e) {
@@ -126,9 +109,7 @@ public class IOUtil {
 
     @CheckReturnValue
     public static byte[] readBytes(InputStream is) throws IOException {
-        ByteArrayOutputStream result = new ByteArrayOutputStream(is.available());
-        copyBytes(is, result);
-        return result.toByteArray();
+        return is.readAllBytes();
     }
 
     /**
@@ -140,7 +121,7 @@ public class IOUtil {
         if (in != null) {
             try {
                 in.close();
-            } catch (IOException ignore) {
+            } catch (IOException _) {
             }
         }
     }

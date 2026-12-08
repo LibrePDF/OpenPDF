@@ -22,7 +22,6 @@ package org.openpdf.test;
 import org.w3c.dom.Document;
 import org.openpdf.render.Box;
 import org.openpdf.simple.Graphics2DRenderer;
-import org.openpdf.util.Uu;
 import org.openpdf.util.XMLUtil;
 import org.openpdf.util.XRLog;
 
@@ -43,7 +42,7 @@ import static org.openpdf.util.ImageUtil.withGraphics;
 public class DocumentDiffTest {
 
     public static void generateTestFile(String test, String diff, int width, int height) throws Exception {
-        Uu.p("test = " + test);
+        XRLog.general("test = " + test);
         String out = xhtmlToDiff(test, width, height);
         string_to_file(out, new File(diff));
     }

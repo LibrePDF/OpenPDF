@@ -23,7 +23,6 @@ package org.openpdf.css.constants;
 import org.jspecify.annotations.Nullable;
 import org.w3c.dom.css.CSSPrimitiveValue;
 import org.w3c.dom.css.CSSValue;
-import org.openpdf.util.GeneralUtil;
 import org.openpdf.util.XRLog;
 import org.openpdf.util.XRRuntimeException;
 
@@ -171,7 +170,7 @@ public final class ValueConstants {
             case CSSPrimitiveValue.CSS_UNKNOWN:
                 XRLog.cascade(Level.WARNING, "Asked whether type was absolute, given CSS_UNKNOWN as the type. " +
                         "Might be one of those funny values like background-position.");
-                GeneralUtil.dumpShortException(new Exception("Taking a thread dump..."));
+                XRLog.cascade(Level.FINE, "Stack trace of the call with CSS_UNKNOWN", new Exception("Stack trace"));
                 // fall-through
             default:
                 return false;
@@ -279,41 +278,27 @@ public final class ValueConstants {
     }
 
     private static short guessTypeByFont(String value, String hmm) {
-        switch (hmm) {
-            case "pt" -> {
-                return CSSPrimitiveValue.CSS_PT;
-            }
-            case "px" -> {
-                return CSSPrimitiveValue.CSS_PX;
-            }
-            case "em" -> {
-                return CSSPrimitiveValue.CSS_EMS;
-            }
-            case "ex" -> {
-                return CSSPrimitiveValue.CSS_EXS;
-            }
-            case "in" -> {
-                return CSSPrimitiveValue.CSS_IN;
-            }
-            case "cm" -> {
-                return CSSPrimitiveValue.CSS_CM;
-            }
-            case "mm" -> {
-                return CSSPrimitiveValue.CSS_MM;
-            }
+        return switch (hmm) {
+            case "pt" -> CSSPrimitiveValue.CSS_PT;
+            case "px" -> CSSPrimitiveValue.CSS_PX;
+            case "em" -> CSSPrimitiveValue.CSS_EMS;
+            case "ex" -> CSSPrimitiveValue.CSS_EXS;
+            case "in" -> CSSPrimitiveValue.CSS_IN;
+            case "cm" -> CSSPrimitiveValue.CSS_CM;
+            case "mm" -> CSSPrimitiveValue.CSS_MM;
             default -> {
                 if (Character.isDigit(value.charAt(value.length() - 1))) {
                     try {
                         parseFloat(value);
-                        return CSSPrimitiveValue.CSS_NUMBER;
+                        yield CSSPrimitiveValue.CSS_NUMBER;
                     } catch (NumberFormatException _) {
-                        return CSSPrimitiveValue.CSS_STRING;
+                        yield CSSPrimitiveValue.CSS_STRING;
                     }
                 } else {
-                    return CSSPrimitiveValue.CSS_STRING;
+                    yield CSSPrimitiveValue.CSS_STRING;
                 }
             }
-        }
+        };
     }
 }
 

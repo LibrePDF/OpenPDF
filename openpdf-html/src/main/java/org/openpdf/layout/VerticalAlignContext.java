@@ -140,11 +140,11 @@ public class VerticalAlignContext {
     }
 
     public InlineBoxMeasurements getParentMeasurements() {
-        return _measurements.get(_measurements.size() - 1);
+        return _measurements.getLast();
     }
 
     public void popMeasurements() {
-        _measurements.remove(_measurements.size() - 1);
+        _measurements.removeLast();
     }
 
     public int getPaintingBottom() {
@@ -157,7 +157,7 @@ public class VerticalAlignContext {
 
     public VerticalAlignContext createChild(Box root) {
         VerticalAlignContext vaRoot = getRoot();
-        InlineBoxMeasurements initial = vaRoot._measurements.get(0);
+        InlineBoxMeasurements initial = vaRoot._measurements.getFirst();
 
         VerticalAlignContext result = new VerticalAlignContext(vaRoot);
         result.pushMeasurements(initial);
@@ -218,8 +218,8 @@ public class VerticalAlignContext {
                 if (box instanceof InlineLayoutBox ib) {
                     for (int i = 0; i < ib.getInlineChildCount(); i++) {
                         Object child = ib.getInlineChild(i);
-                        if (child instanceof Box) {
-                            moveInlineContents((Box) child, ty);
+                        if (child instanceof Box childBox) {
+                            moveInlineContents(childBox, ty);
                         }
                     }
                 }

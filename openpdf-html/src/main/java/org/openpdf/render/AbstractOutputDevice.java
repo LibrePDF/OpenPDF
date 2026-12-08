@@ -38,7 +38,7 @@ import org.openpdf.css.value.FontSpecification;
 import org.openpdf.extend.FSImage;
 import org.openpdf.extend.OutputDevice;
 import org.openpdf.util.Configuration;
-import org.openpdf.util.Uu;
+import org.openpdf.util.XRLog;
 
 import java.awt.*;
 import java.awt.geom.Area;
@@ -189,7 +189,7 @@ public abstract class AbstractOutputDevice implements OutputDevice {
             try {
                 return c.getUac().getImageResource(uri).getImage();
             } catch (Exception ex) {
-                Uu.p(ex);
+                XRLog.exception(ex.getMessage(), ex);
             }
         }
         return null;

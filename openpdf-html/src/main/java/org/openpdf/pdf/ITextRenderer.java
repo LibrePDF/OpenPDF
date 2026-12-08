@@ -338,7 +338,7 @@ public class ITextRenderer {
         List<PageBox> pages = _root.getLayer().getPages();
 
         RenderingContext c = newRenderingContext(initialPageNo);
-        PageBox firstPage = pages.get(0);
+        PageBox firstPage = pages.getFirst();
         org.openpdf.text.Rectangle firstPageSize =
                 new org.openpdf.text.Rectangle(0, 0, firstPage.getWidth(c) / _dotsPerPoint,
                         firstPage.getHeight(c) / _dotsPerPoint);
@@ -371,7 +371,7 @@ public class ITextRenderer {
 
         RenderingContext c = newRenderingContext(initialPageNo);
 
-        PageBox firstPage = pages.get(0);
+        PageBox firstPage = pages.getFirst();
 
         int pageWidth = calculateWidth(c, firstPage);
 

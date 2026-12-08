@@ -41,7 +41,7 @@ public class SizePropertyBuilder extends AbstractPropertyBuilder {
         assertFoundUpToValues(cssName, values, 3);
 
         if (values.size() == 1) {
-            PropertyValue value = (PropertyValue) values.get(0);
+            PropertyValue value = (PropertyValue) values.getFirst();
 
             checkInheritAllowed(value, inheritAllowed);
 
@@ -96,7 +96,7 @@ public class SizePropertyBuilder extends AbstractPropertyBuilder {
                 throw new CSSParseException("Value for " + cssName + " must be a length or identifier", -1);
             }
         } else if (values.size() == 2) {
-            PropertyValue value1 = (PropertyValue) values.get(0);
+            PropertyValue value1 = (PropertyValue) values.getFirst();
             PropertyValue value2 = (PropertyValue) values.get(1);
 
             checkInheritAllowed(value2, false);
@@ -149,7 +149,7 @@ public class SizePropertyBuilder extends AbstractPropertyBuilder {
                 throw new CSSParseException("Invalid value for size property", -1);
             }
         }  else if (values.size() == 3) {
-            PropertyValue value1 = (PropertyValue) values.get(0);
+            PropertyValue value1 = (PropertyValue) values.getFirst();
             PropertyValue value2 = (PropertyValue) values.get(1);
             PropertyValue value3 = (PropertyValue) values.get(2);
 

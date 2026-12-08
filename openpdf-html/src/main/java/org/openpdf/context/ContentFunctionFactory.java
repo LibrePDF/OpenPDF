@@ -101,7 +101,7 @@ public class ContentFunctionFactory {
             if (function.is("counter")) {
                 List<PropertyValue> parameters = function.getParameters();
                 if (parameters.size() == 1 || parameters.size() == 2) {
-                    PropertyValue param = parameters.get(0);
+                    PropertyValue param = parameters.getFirst();
                     if (param.getPrimitiveType() != CSS_IDENT ||
                             !Objects.equals(param.getStringValue(), counterName)) {
                         return false;
@@ -186,11 +186,11 @@ public class ContentFunctionFactory {
             if (c.isPrint() && function.is("target-counter")) {
                 List<PropertyValue> parameters = function.getParameters();
                 if (parameters.size() == 2 || parameters.size() == 3) {
-                    FSFunction f = parameters.get(0).getFunction();
+                    FSFunction f = parameters.getFirst().getFunction();
                     if (f == null ||
                             f.getParameters().size() != 1 ||
-                            f.getParameters().get(0).getPrimitiveType() != CSS_IDENT ||
-                            ! "href".equals(f.getParameters().get(0).getStringValue())) {
+                            f.getParameters().getFirst().getPrimitiveType() != CSS_IDENT ||
+                            ! "href".equals(f.getParameters().getFirst().getStringValue())) {
                         return false;
                     }
 
@@ -264,7 +264,7 @@ public class ContentFunctionFactory {
         @Nullable
         @CheckReturnValue
         private String getLeaderValue(FSFunction function) {
-            final PropertyValue param = function.getParameters().get(0);
+            final PropertyValue param = function.getParameters().getFirst();
             final String value = param.getStringValue();
             if (param.getPrimitiveType() == CSS_IDENT) {
                 return switch (value) {
@@ -295,7 +295,7 @@ public class ContentFunctionFactory {
             if (c.isPrint() && function.is("leader")) {
                 List<PropertyValue> parameters = function.getParameters();
                 if (parameters.size() == 1) {
-                    PropertyValue param = parameters.get(0);
+                    PropertyValue param = parameters.getFirst();
                     return param.getPrimitiveType() == CSS_STRING ||
                             (param.getPrimitiveType() == CSS_IDENT &&
                                     ("dotted".equals(param.getStringValue()) ||

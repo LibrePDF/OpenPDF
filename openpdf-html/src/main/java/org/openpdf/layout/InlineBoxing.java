@@ -277,7 +277,7 @@ public class InlineBoxing {
                     pendingRightMBP -= rightMBP;
                     remainingWidth -= rightMBP;
 
-                    openInlineBoxes.remove(openInlineBoxes.size() - 1);
+                    openInlineBoxes.removeLast();
 
                     if (currentIB.isPending()) {
                         currentIB.unmarkPending(c);
@@ -425,10 +425,9 @@ public class InlineBoxing {
 
         for (int i = 0; i < current.getChildCount(); i++) {
             Box b = current.getChild(i);
-            if (b instanceof InlineLayoutBox) {
-                InlineLayoutBox iB = (InlineLayoutBox) current.getChild(i);
-                iB.setX(x);
-                x += positionHorizontally(c, iB, x);
+            if (b instanceof InlineLayoutBox inlineBox) {
+                inlineBox.setX(x);
+                x += positionHorizontally(c, inlineBox, x);
             } else {
                 b.setX(x);
                 x += b.getWidth();
@@ -565,8 +564,8 @@ public class InlineBoxing {
     private static void moveInlineContents(InlineLayoutBox box, int ty) {
         for (int i = 0; i < box.getInlineChildCount(); i++) {
             Object obj = box.getInlineChild(i);
-            if (obj instanceof Box) {
-                ((Box) obj).setY(((Box) obj).getY() + ty);
+            if (obj instanceof Box b) {
+                b.setY(b.getY() + ty);
 
                 if (obj instanceof InlineLayoutBox inlineLayoutBox) {
                     moveInlineContents(inlineLayoutBox, ty);
@@ -723,8 +722,8 @@ public class InlineBoxing {
                                                VerticalAlignContext vaContext) {
         for (int i = 0; i < current.getInlineChildCount(); i++) {
             Object child = current.getInlineChild(i);
-            if (child instanceof Box) {
-                positionInlineContentVertically(c, vaContext, (Box) child);
+            if (child instanceof Box childBox) {
+                positionInlineContentVertically(c, vaContext, childBox);
             }
         }
     }

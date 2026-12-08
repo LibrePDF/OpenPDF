@@ -22,8 +22,6 @@ package org.openpdf.layout;
 
 import com.google.errorprone.annotations.CheckReturnValue;
 import org.jspecify.annotations.Nullable;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 import org.w3c.dom.EntityReference;
@@ -87,7 +85,7 @@ import static org.openpdf.layout.BoxBuilder.MarginDirection.VERTICAL;
  * the kind of content contained in a given block box.
  */
 public class BoxBuilder {
-    private static final Logger log = LoggerFactory.getLogger(BoxBuilder.class);
+    private static final System.Logger log = System.getLogger(BoxBuilder.class.getName());
 
     public enum MarginDirection {
         VERTICAL,
@@ -331,7 +329,7 @@ public class BoxBuilder {
                 childrenForAnonymous.add(styleable);
             } else {
                 if (!childrenForAnonymous.isEmpty()) {
-                    createAnonymousTableContent(c, (BlockBox) childrenForAnonymous.get(0), nextUp,
+                    createAnonymousTableContent(c, (BlockBox) childrenForAnonymous.getFirst(), nextUp,
                             childrenForAnonymous, childrenWithAnonymous);
 
                     childrenForAnonymous = new ArrayList<>();
@@ -341,7 +339,7 @@ public class BoxBuilder {
         }
 
         if (!childrenForAnonymous.isEmpty()) {
-            createAnonymousTableContent(c, (BlockBox) childrenForAnonymous.get(0), nextUp,
+            createAnonymousTableContent(c, (BlockBox) childrenForAnonymous.getFirst(), nextUp,
                     childrenForAnonymous, childrenWithAnonymous);
         }
 
@@ -655,7 +653,7 @@ public class BoxBuilder {
         if (function.is("attr")) {
             List<PropertyValue> params = function.getParameters();
             if (params.size() == 1) {
-                PropertyValue value = params.get(0);
+                PropertyValue value = params.getFirst();
                 return value.getPrimitiveType() == CSSPrimitiveValue.CSS_IDENT;
             }
         }
@@ -669,7 +667,7 @@ public class BoxBuilder {
             if (params.isEmpty() || params.size() > 2) {
                 return false;
             }
-            PropertyValue value1 = params.get(0);
+            PropertyValue value1 = params.getFirst();
             boolean ok = value1.getPrimitiveType() == CSSPrimitiveValue.CSS_IDENT;
             if (ok && params.size() == 2) {
                 PropertyValue value2 = params.get(1);
@@ -690,7 +688,7 @@ public class BoxBuilder {
                 return null;
             }
 
-            PropertyValue value = params.get(0);
+            PropertyValue value = params.getFirst();
             if (value.getPrimitiveType() != CSSPrimitiveValue.CSS_IDENT) {
                 return null;
             }
@@ -725,7 +723,7 @@ public class BoxBuilder {
                 return null;
             }
 
-            PropertyValue value = params.get(0);
+            PropertyValue value = params.getFirst();
             if (value.getPrimitiveType() != CSSPrimitiveValue.CSS_IDENT) {
                 return null;
             }
@@ -762,7 +760,7 @@ public class BoxBuilder {
     }
 
     private static String getAttributeValue(FSFunction attrFunc, Element e) {
-        PropertyValue value = attrFunc.getParameters().get(0);
+        PropertyValue value = attrFunc.getParameters().getFirst();
         return e.getAttribute(value.getStringValue());
     }
 
@@ -850,7 +848,7 @@ public class BoxBuilder {
     @CheckReturnValue
     public static BlockBox getRunningBlock(LayoutContext c, PropertyValue value) {
         List<PropertyValue> params = value.getFunction().getParameters();
-        String ident = params.get(0).getStringValue();
+        String ident = params.getFirst().getStringValue();
         PageElementPosition position = null;
         if (params.size() == 2) {
             position = PageElementPosition.byIdent(params.get(1).getStringValue());
@@ -1204,7 +1202,8 @@ public class BoxBuilder {
             try {
                 return parseInt(attributeValue) - 1;
             } catch (NumberFormatException e) {
-                log.debug("Invalid attribute {}=\"{}\": {}", attributeName, attributeValue, e.toString());
+                log.log(System.Logger.Level.DEBUG,
+                        () -> "Invalid attribute %s=\"%s\": %s".formatted(attributeName, attributeValue, e));
             }
         }
         return null;

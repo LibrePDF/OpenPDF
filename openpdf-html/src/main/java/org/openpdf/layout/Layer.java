@@ -747,7 +747,7 @@ public final class Layer {
     }
 
     public boolean isLastPage(PageBox pageBox) {
-        return _pages.get(_pages.size() - 1) == pageBox;
+        return _pages.getLast() == pageBox;
     }
 
     public void addPage(CssContext c) {
@@ -771,7 +771,7 @@ public final class Layer {
     }
 
     public void removeLastPage() {
-        PageBox pageBox = _pages.remove(_pages.size() - 1);
+        PageBox pageBox = _pages.removeLast();
         if (pageBox == getLastRequestedPage()) {
             setLastRequestedPage(null);
         }
@@ -826,7 +826,7 @@ public final class Layer {
                     return lastRequested;
                 }
             }
-            PageBox last = pages.get(pages.size() - 1);
+            PageBox last = pages.getLast();
             if (yOffset < last.getBottom()) {
                 // The page we're looking for is probably at the end of the
                 // document so do a linear search for the first few pages
@@ -861,7 +861,7 @@ public final class Layer {
                 }
             } else {
                 addPagesUntilPosition(c, yOffset);
-                PageBox result = pages.get(pages.size() - 1);
+                PageBox result = pages.getLast();
                 setLastRequestedPage(result);
                 return result;
             }
@@ -872,10 +872,10 @@ public final class Layer {
 
     private void addPagesUntilPosition(CssContext c, int position) {
         List<PageBox> pages = getPages();
-        PageBox last = pages.get(pages.size() - 1);
+        PageBox last = pages.getLast();
         while (position >= last.getBottom()) {
             addPage(c);
-            last = pages.get(pages.size() - 1);
+            last = pages.getLast();
         }
     }
 
@@ -898,7 +898,7 @@ public final class Layer {
 
     public void trimPageCount(int newPageCount) {
         while (_pages.size() > newPageCount) {
-            PageBox pageBox = _pages.remove(_pages.size() - 1);
+            PageBox pageBox = _pages.removeLast();
             if (pageBox == getLastRequestedPage()) {
                 setLastRequestedPage(null);
             }

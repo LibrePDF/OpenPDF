@@ -91,9 +91,9 @@ public class FSScrollPane extends JScrollPane {
     @Override
     public void setViewportView(Component view) {
         setPreferredSize(new Dimension((int) view.getSize().getWidth(), (int) view.getSize().getHeight()));
-        if (view instanceof JComponent) {
-            setDefaultInputMap((JComponent) view);
-            setDefaultActionMap((JComponent) view);
+        if (view instanceof JComponent component) {
+            setDefaultInputMap(component);
+            setDefaultActionMap(component);
         }
         addResizeListener(view);
         super.setViewportView(view);

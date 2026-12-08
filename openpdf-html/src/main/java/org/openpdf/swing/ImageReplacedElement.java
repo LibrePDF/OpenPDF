@@ -66,8 +66,8 @@ public class ImageReplacedElement implements ReplacedElement {
             }
 
             if (w != newW || h != newH) {
-                if (image instanceof BufferedImage) {
-                    image = ImageUtil.getScaledInstance((BufferedImage) image, newW, newH);
+                if (image instanceof BufferedImage bufferedImage) {
+                    image = ImageUtil.getScaledInstance(bufferedImage, newW, newH);
                 } else {
                    String scalingType = Configuration.valueFor("xr.image.scale", "HIGH").trim();
 

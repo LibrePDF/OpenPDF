@@ -47,14 +47,14 @@ public class FSRGBColor implements FSColor {
 
     private int validateColor(String name, int color) {
         if (color < 0 || color > 255) {
-            throw new IllegalArgumentException(String.format("%s %s is out of range [0, 255]", name, color));
+            throw new IllegalArgumentException("%s %s is out of range [0, 255]".formatted(name, color));
         }
         return color;
     }
 
     private float validateAlpha(float alpha) {
         if (alpha < 0 || alpha > 1) {
-            throw new IllegalArgumentException(String.format("alpha %s is out of range [0, 1]", alpha));
+            throw new IllegalArgumentException("alpha %s is out of range [0, 1]".formatted(alpha));
         }
         return alpha;
     }
@@ -90,7 +90,7 @@ public class FSRGBColor implements FSColor {
     }
 
     private String toString(int color) {
-        return String.format("%02x", color);
+        return "%02x".formatted(color);
     }
 
     @Override

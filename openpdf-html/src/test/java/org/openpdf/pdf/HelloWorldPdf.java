@@ -95,6 +95,6 @@ public class HelloWorldPdf {
             renderer.createPDF(outputStream);
         }
 
-        System.out.println("PDF created: flying-saucer-hello.pdf");
+        System.out.println("PDF created: openpdf-html-hello.pdf");
     }
 }

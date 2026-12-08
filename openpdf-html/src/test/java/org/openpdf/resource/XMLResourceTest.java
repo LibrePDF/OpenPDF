@@ -6,6 +6,7 @@ import org.xml.sax.InputSource;
 import org.xml.sax.SAXParseException;
 import org.xml.sax.XMLReader;
 import org.xml.sax.helpers.DefaultHandler;
+import org.xml.sax.helpers.XMLFilterImpl;
 
 import java.io.StringReader;
 import java.nio.file.Files;
@@ -19,6 +20,30 @@ class XMLResourceTest {
 
     @TempDir
     Path tempDir;
+
+    @Test
+    void readerIsTheHtmlParserOfHtmlunitNekoByDefault() {
+        assertThat(XMLResource.newXMLReader()).isInstanceOf(org.htmlunit.cyberneko.parsers.SAXParser.class);
+    }
+
+    @Test
+    void noConfiguredReaderForDefaultOrNoValue() {
+        assertThat(XMLResource.newConfiguredXMLReader(null)).isNull();
+        assertThat(XMLResource.newConfiguredXMLReader("")).isNull();
+        assertThat(XMLResource.newConfiguredXMLReader("default")).isNull();
+        assertThat(XMLResource.newConfiguredXMLReader("DEFAULT")).isNull();
+    }
+
+    @Test
+    void configuredReaderClassIsUsed() {
+        assertThat(XMLResource.newConfiguredXMLReader(XMLFilterImpl.class.getName())).isInstanceOf(XMLFilterImpl.class);
+    }
+
+    @Test
+    void configuredReaderThatCannotBeCreatedIsSkipped() {
+        assertThat(XMLResource.newConfiguredXMLReader("org.example.NoSuchParser")).isNull();
+        assertThat(XMLResource.newConfiguredXMLReader(String.class.getName())).isNull();
+    }
 
     @Test
     void defaultReaderDoesNotReadExternalGeneralEntity() throws Exception {

@@ -33,10 +33,12 @@ class TextUtilTest {
     }
 
     @Test
+    @SuppressWarnings("deprecation")
     void replace() {
         assertThat(Util.replace("", "a", "b")).isEqualTo("");
         assertThat(Util.replace("Hello, World", "Hello", "Goodbye")).isEqualTo("Goodbye, World");
         assertThat(Util.replace("abababab", "ab", "c")).isEqualTo("cccc");
         assertThat(Util.replace("Foo Zoo", "o", "oo")).isEqualTo("Foooo Zoooo");
+        assertThat(Util.replace("ab", "", "-")).isEqualTo("-a-b-");
     }
 }

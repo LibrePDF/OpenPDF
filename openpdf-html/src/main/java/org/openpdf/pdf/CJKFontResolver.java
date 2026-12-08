@@ -21,8 +21,6 @@ package org.openpdf.pdf;
 
 import org.openpdf.text.DocumentException;
 import org.openpdf.text.pdf.BaseFont;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.openpdf.css.constants.IdentValue;
 
 import java.io.IOException;
@@ -33,7 +31,7 @@ import java.util.Map;
  * Use this class if you need to load iTextAsian fonts in addition to default fonts loaded by {@link ITextRenderer}
  */
 public class CJKFontResolver extends ITextFontResolver {
-    private static final Logger log = LoggerFactory.getLogger(CJKFontResolver.class);
+    private static final System.Logger log = System.getLogger(CJKFontResolver.class.getName());
     
     @Override
     protected Map<String, FontFamily> loadFonts() {
@@ -83,7 +81,8 @@ public class CJKFontResolver extends ITextFontResolver {
                 FontFamily fontFamily = addCJKFont(fontFamilyName, fontName, encoding);
                 fontFamilyMap.put(fontFamilyName, fontFamily);
             } catch (DocumentException | IOException e) {
-                log.error("Failed to load font {} {} {}: {}", fontFamilyName, fontName, encoding, e.toString());
+                log.log(System.Logger.Level.ERROR,
+                        () -> "Failed to load font %s %s %s: %s".formatted(fontFamilyName, fontName, encoding, e));
             }
         }
         return fontFamilyMap;

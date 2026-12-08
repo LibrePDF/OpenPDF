@@ -48,7 +48,7 @@ public class BorderSpacingPropertyBuilder extends AbstractPropertyBuilder {
         PropertyDeclaration verticalSpacing;
 
         if (values.size() == 1) {
-            PropertyValue value = (PropertyValue) values.get(0);
+            PropertyValue value = (PropertyValue) values.getFirst();
             checkLengthType(cssName, value);
             if (value.getFloatValue() < 0.0f) {
                 throw new CSSParseException("border-spacing may not be negative", -1);
@@ -58,7 +58,7 @@ public class BorderSpacingPropertyBuilder extends AbstractPropertyBuilder {
             verticalSpacing = new PropertyDeclaration(
                     CSSName.FS_BORDER_SPACING_VERTICAL, value, important, origin);
         } else { /* values.size() == 2 */
-            PropertyValue horizontal = (PropertyValue) values.get(0);
+            PropertyValue horizontal = (PropertyValue) values.getFirst();
             checkLengthType(cssName, horizontal);
             if (horizontal.getFloatValue() < 0.0f) {
                 throw new CSSParseException("border-spacing may not be negative", -1);

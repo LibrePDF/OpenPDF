@@ -56,10 +56,10 @@ import java.lang.ref.Reference;
 import java.lang.ref.SoftReference;
 import java.net.URL;
 import java.util.Queue;
+import java.util.Set;
 import java.util.concurrent.ArrayBlockingQueue;
-import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Level;
-import org.xml.sax.helpers.XMLReaderFactory;
 
 /**
  * @author Patrick Wright
@@ -68,17 +68,16 @@ public class XMLResource extends AbstractResource {
     private static final String EXTERNAL_GENERAL_ENTITIES = "http://xml.org/sax/features/external-general-entities";
     private static final String DISALLOW_DOCTYPE_DECL = "http://apache.org/xml/features/disallow-doctype-decl";
     private static final XMLResourceBuilder XML_RESOURCE_BUILDER = new XMLResourceBuilder();
-    private static final AtomicBoolean useConfiguredParser = new AtomicBoolean(true);
+    /** The configured parser classes that could not be created, so that they are not tried again. */
+    private static final Set<String> failedXMLReaderClasses = ConcurrentHashMap.newKeySet();
 
     private final Document document;
     private final long elapsedLoadTime;
-    private static boolean useHtmlUnitCyberNekoParser = true;
 
     private XMLResource(@Nullable InputSource source, Document document, long elapsedLoadTime) {
         super(source);
         this.document = document;
         this.elapsedLoadTime = elapsedLoadTime;
-        useHtmlUnitCyberNekoParser = true;
     }
 
     public static XMLResource load(URL source) {
@@ -114,76 +113,61 @@ public class XMLResource extends AbstractResource {
         return elapsedLoadTime;
     }
 
+    /**
+     * Creates the SAX parser that reads documents: the class named in the configuration property
+     * {@code xr.load.xml-reader} if it is set and not {@code default}, otherwise the HTML parser of htmlunit-neko.
+     * The hardened JDK XML parser is only used if htmlunit-neko is missing from the class path.
+     *
+     * @return a new parser
+     */
     public static XMLReader newXMLReader() {
-        XMLReader xmlReader = null;
-        String xmlReaderClass = Configuration.valueFor("xr.load.xml-reader");
-
-        //TODO: if it doesn't find the parser, note that in a static boolean - otherwise
-        // you get exceptions on every load
-        if (useConfiguredParser.get()) {
-            try {
-                if (xmlReaderClass != null && !xmlReaderClass.equalsIgnoreCase("default")) {
-                    try {
-                        Class<?> readerClass = Class.forName(xmlReaderClass);
-                        xmlReader = (XMLReader) readerClass.getDeclaredConstructor().newInstance();
-                    } catch (Exception ex) {
-                        useConfiguredParser.set(false);
-                        XRLog.load(Level.SEVERE, """
-                                The XMLReader class could not be found: '%s'.
-                                Caused by: %s.
-                                Falling back to JDK default xml reader.
-                                Hint: Use value 'default' in FS configuration if necessary.
-                                """.formatted(xmlReaderClass, ex));
-                    }
-                }
-            } catch (Exception ex) {
-                XRLog.load(Level.WARNING,
-                        "Could not instantiate custom XMLReader class for XML parsing: "
-                                + xmlReaderClass + ". Please check classpath. Use value 'default' in " +
-                                "FS configuration if necessary. Will now try JDK default.", ex);
-            }
-        }
-
-        xmlReaderClass = "org.htmlunit.cyberneko.parsers.SAXParser";
-        if (xmlReaderClass != null && XMLResource.useHtmlUnitCyberNekoParser) {
-            try {
-                xmlReader = XMLReaderFactory.createXMLReader(xmlReaderClass);
-            } catch (Exception _) {
-                XMLResource.useHtmlUnitCyberNekoParser = false;
-                // no need for logging here
-            }
-        }
+        XMLReader xmlReader = newConfiguredXMLReader(Configuration.valueFor("xr.load.xml-reader"));
         if (xmlReader == null) {
-            try {
-                // JDK default
-                // HACK: if
-                /*CHECK: does this code do anything?
-                if (System.getProperty("org.xml.sax.driver") == null) {
-                    String newDefault = "org.apache.crimson.parser.XMLReaderImpl";
-                    XRLog.load(Level.WARNING,
-                            "No value for system property 'org.xml.sax.driver'.");
-                }
-                */
-                xmlReader = newDefaultXMLReader();
-            } catch (Exception ex) {
-                XRLog.general(ex.getMessage());
-            }
-        }
-        if (xmlReader == null) {
-            try {
-                XRLog.load(Level.WARNING, "falling back on the default parser");
-                xmlReader = newDefaultXMLReader();
-            } catch (Exception ex) {
-                XRLog.general(Level.WARNING, ex.getMessage(), ex);
-            }
-        }
-        if (xmlReader == null) {
-            throw new XRRuntimeException("Could not instantiate any SAX 2 parser, including JDK default. " +
-                    "The name of the class to use should have been read from the org.xml.sax.driver System " +
-                    "property, which is set to: "/*CHECK: is this meaningful? + System.getProperty("org.xml.sax.driver")*/);
+            xmlReader = newHtmlParser();
         }
         XRLog.load("SAX XMLReader in use (parser): " + xmlReader.getClass().getName());
         return xmlReader;
+    }
+
+    /**
+     * Creates the parser of the given class, or returns null if no class or {@code default} is given or it cannot be
+     * created. A class that cannot be created is not tried again.
+     */
+    @Nullable
+    static XMLReader newConfiguredXMLReader(@Nullable String xmlReaderClass) {
+        if (xmlReaderClass == null || xmlReaderClass.isBlank() || xmlReaderClass.equalsIgnoreCase("default")
+                || failedXMLReaderClasses.contains(xmlReaderClass)) {
+            return null;
+        }
+        try {
+            Class<?> readerClass = Class.forName(xmlReaderClass);
+            return (XMLReader) readerClass.getDeclaredConstructor().newInstance();
+        } catch (ReflectiveOperationException | ClassCastException | LinkageError ex) {
+            failedXMLReaderClasses.add(xmlReaderClass);
+            XRLog.load(Level.WARNING, """
+                    The XMLReader class '%s' configured in xr.load.xml-reader could not be created: %s.
+                    Falling back to the HTML parser of htmlunit-neko.
+                    Hint: Use value 'default' in the configuration to use it without this warning.
+                    """.formatted(xmlReaderClass, ex));
+            return null;
+        }
+    }
+
+    /**
+     * Creates the HTML parser of htmlunit-neko, which is a dependency of openpdf-html, or the hardened JDK XML parser
+     * if it is missing from the class path.
+     */
+    private static XMLReader newHtmlParser() {
+        try {
+            return new org.htmlunit.cyberneko.parsers.SAXParser();
+        } catch (LinkageError ex) {
+            XRLog.load(Level.WARNING, "htmlunit-neko is not on the class path, using the JDK XML parser: " + ex);
+        }
+        try {
+            return newDefaultXMLReader();
+        } catch (ParserConfigurationException | SAXException ex) {
+            throw new XRRuntimeException("Could not create a SAX parser, also not the JDK default.", ex);
+        }
     }
 
     /**

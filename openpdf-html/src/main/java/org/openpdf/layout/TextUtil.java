@@ -23,7 +23,7 @@ import com.google.errorprone.annotations.CheckReturnValue;
 import org.openpdf.css.constants.CSSName;
 import org.openpdf.css.constants.IdentValue;
 import org.openpdf.css.style.CalculatedStyle;
-import org.openpdf.util.Uu;
+import org.openpdf.util.XRLog;
 
 import static java.lang.Character.END_PUNCTUATION;
 import static java.lang.Character.FINAL_QUOTE_PUNCTUATION;
@@ -120,7 +120,7 @@ public class TextUtil {
 
         String result = doCapitalizeWords(text);
         if (result.length() != text.length()) {
-            Uu.p("error! to strings arent the same length = -" + result + "-" + text + "-");
+            XRLog.general("error! to strings arent the same length = -" + result + "-" + text + "-");
         }
         return result;
     }
