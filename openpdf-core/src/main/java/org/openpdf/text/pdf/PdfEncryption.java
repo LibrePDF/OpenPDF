@@ -106,7 +106,8 @@ public class PdfEncryption {
             (byte) 255, (byte) 255};
     static long seq = System.currentTimeMillis();
     /**
-     * The public key security handler for certificate encryption
+     * The public key security handler for certificate encryption. It is created when the first recipient is added,
+     * so that encryption with a password does not need BouncyCastle, and is null until then.
      */
     protected PdfPublicKeySecurityHandler publicKeyHandler = null;
     /**
@@ -183,7 +184,7 @@ public class PdfEncryption {
     }
 
     public PdfEncryption() {
-        publicKeyHandler = new PdfPublicKeySecurityHandler();
+        // the public key security handler is created when the first recipient is added
     }
 
     public PdfEncryption(PdfEncryption enc) {
@@ -359,7 +360,7 @@ public class PdfEncryption {
      * @return false if the permissions of a password protected document do not allow screen readers
      */
     boolean allowsScreenReaders() {
-        return publicKeyHandler.getRecipientsSize() > 0 || (permissions & PdfWriter.ALLOW_SCREENREADERS) != 0;
+        return hasRecipients() || (permissions & PdfWriter.ALLOW_SCREENREADERS) != 0;
     }
 
     public boolean isMetadataEncrypted() {
@@ -497,10 +498,8 @@ public class PdfEncryption {
     // for permissions
     public void setupAllKeys(byte[] userPassword, byte[] ownerPassword,
             int permissions) {
-        if (ownerPassword == null || ownerPassword.length == 0) {
-            MessageDigest md5 = newMd5();
-            ownerPassword = md5.digest(createDocumentId());
-        }
+        // without an owner password, a random one is used, so that nobody knows it
+        byte[] owner = ownerPassword == null || ownerPassword.length == 0 ? createDocumentId() : ownerPassword;
         permissions |=
                 (revision == STANDARD_ENCRYPTION_128 || revision == AES_128 || revision == AES_256_V3) ? 0xfffff0c0
                         : 0xffffffc0;
@@ -511,7 +510,7 @@ public class PdfEncryption {
             // PDF reference 3.5.2 Standard Security Handler, Algorithm 3.3-1
             // If there is no owner password, use the user password instead.
             byte[] userPad = padPassword(userPassword);
-            byte[] ownerPad = padPassword(ownerPassword);
+            byte[] ownerPad = padPassword(owner);
 
             this.ownerKey = computeOwnerKey(userPad, ownerPad);
             setupByUserPad(this.documentID, userPad, this.ownerKey, permissions);
@@ -520,7 +519,7 @@ public class PdfEncryption {
                 key = IVGenerator.getIV(32);
                 keySize = 32;
                 computeUAndUeAlg8(userPassword);
-                computeOAndOeAlg9(ownerPassword);
+                computeOAndOeAlg9(owner);
                 computePermsAlg10(permissions);
             } catch (GeneralSecurityException e) {
                 throw new ExceptionConverter(e);
@@ -610,7 +609,7 @@ public class PdfEncryption {
     public PdfDictionary getEncryptionDictionary() {
         PdfDictionary dic = new PdfDictionary();
 
-        if (publicKeyHandler.getRecipientsSize() > 0) {
+        if (hasRecipients()) {
             PdfArray recipients = null;
 
             dic.put(PdfName.FILTER, PdfName.PUBSEC);
@@ -813,8 +812,18 @@ public class PdfEncryption {
 
     public void addRecipient(Certificate cert, int permission) {
         documentID = createDocumentId();
+        if (publicKeyHandler == null) {
+            publicKeyHandler = new PdfPublicKeySecurityHandler();
+        }
         publicKeyHandler.addRecipient(new PdfPublicKeyRecipient(cert,
                 permission));
+    }
+
+    /**
+     * Checks whether the document is encrypted for certificates.
+     */
+    private boolean hasRecipients() {
+        return publicKeyHandler != null && publicKeyHandler.getRecipientsSize() > 0;
     }
 
     public byte[] computeUserPassword(byte[] ownerPassword) {
