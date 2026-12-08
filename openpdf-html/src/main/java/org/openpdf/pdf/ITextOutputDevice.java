@@ -711,7 +711,8 @@ public class ITextOutputDevice extends AbstractOutputDevice implements OutputDev
                 case PathIterator.SEG_LINETO -> cb.lineTo(coords[0], coords[1]);
                 case PathIterator.SEG_MOVETO -> cb.moveTo(coords[0], coords[1]);
                 case PathIterator.SEG_QUADTO -> {
-                    System.out.println("Quad to " + coords[0] + " " + coords[1] + " " + coords[2] + " " + coords[3]);
+                    XRLog.render(Level.FINEST,
+                            "Quad to " + coords[0] + " " + coords[1] + " " + coords[2] + " " + coords[3]);
                     cb.curveTo(coords[0], coords[1], coords[2], coords[3]);
                 }
                 default -> {

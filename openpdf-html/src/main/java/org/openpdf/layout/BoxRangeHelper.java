@@ -24,11 +24,12 @@ import org.openpdf.extend.OutputDevice;
 import org.openpdf.render.RenderingContext;
 import org.openpdf.util.XRRuntimeException;
 
-import java.util.LinkedList;
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.List;
 
 public class BoxRangeHelper {
-    private final LinkedList<BoxRangeData> _clipRegionStack = new LinkedList<>();
+    private final Deque<BoxRangeData> _clipRegionStack = new ArrayDeque<>();
 
     private final OutputDevice _outputDevice;
     private final List<BoxRangeData> _rangeList;

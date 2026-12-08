@@ -24,11 +24,11 @@ import org.xml.sax.ContentHandler;
 import org.xml.sax.Locator;
 import org.xml.sax.SAXException;
 
-import java.util.LinkedList;
+import java.util.ArrayList;
 import java.util.List;
 
 public class SAXEventRecorder implements ContentHandler {
-    private final List<Event> _events = new LinkedList<>();
+    private final List<Event> _events = new ArrayList<>();
 
     private interface Event {
         void replay(ContentHandler handler) throws SAXException;

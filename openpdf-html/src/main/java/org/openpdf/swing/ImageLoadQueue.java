@@ -21,7 +21,8 @@ package org.openpdf.swing;
 
 import org.openpdf.util.XRLog;
 
-import java.util.LinkedList;
+import java.util.concurrent.BlockingDeque;
+import java.util.concurrent.LinkedBlockingDeque;
 import java.util.logging.Level;
 
 
@@ -36,7 +37,7 @@ class ImageLoadQueue {
     private static final ImageLoadItem KILL_SWITCH = new ImageLoadItem(null, null, null, -1, -1);
 
     // list of items to be loaded
-    private final LinkedList<ImageLoadItem> _loadQueue = new LinkedList<>();
+    private final BlockingDeque<ImageLoadItem> _loadQueue = new LinkedBlockingDeque<>();
 
     /**
      * Queues a new item to be loaded. Thread-safe.
@@ -44,40 +45,37 @@ class ImageLoadQueue {
      * @param uri URI of the item to be loaded. As there is no good way of reporting failures, you should ensure
      *            the URI is a proper URL before calling this method.
      */
-    public synchronized void addToQueue(final ImageResourceLoader imageResourceLoader, final String uri, final MutableFSImage mfsi, final int width, final int height) {
+    public void addToQueue(final ImageResourceLoader imageResourceLoader, final String uri, final MutableFSImage mfsi, final int width, final int height) {
         XRLog.general(Level.FINE, "Queueing load for image uri " + uri);
         _loadQueue.addLast(new ImageLoadItem(imageResourceLoader, uri, mfsi, width, height));
-        notifyAll();
     }
 
     /**
-     * Returns the next available task from the queue, or blocks if there are no more; items are returned in FIFO order.
-     * If none are available, the method will block until the next items is pushed into the queue.
+     * Returns the next available task from the queue; the item queued last is returned first. If none are available,
+     * the method will block until the next item is pushed into the queue. Once the queue is killed, the kill switch
+     * stays in the queue, so that every worker gets it.
      *
      * @return an ImageLoadItem
      * @throws InterruptedException if the wait (block) was interrupted externally
      */
-    public synchronized ImageLoadItem getTask() throws InterruptedException {
-        while (_loadQueue.isEmpty()) {
-            wait();
-        }
-        if (_loadQueue.getLast() == KILL_SWITCH) {
+    public ImageLoadItem getTask() throws InterruptedException {
+        ImageLoadItem item = _loadQueue.takeLast();
+        if (item == KILL_SWITCH) {
+            // put the kill switch back for the other workers
+            _loadQueue.addLast(KILL_SWITCH);
             XRLog.general(Level.FINE, "Thread " + Thread.currentThread().getName() +
                     " requested item, but queue is shutting down; returning kill switch.");
             return KILL_SWITCH;
-        } else {
-            ImageLoadItem item = _loadQueue.removeLast();
-
-            XRLog.general(Level.FINE, "Thread " + Thread.currentThread().getName() +
-                    " pulled item " + item._uri + " from queue, " + (_loadQueue.size() - 1) + " remaining");
-            return item;
         }
+        XRLog.general(Level.FINE, "Thread " + Thread.currentThread().getName() +
+                " pulled item " + item._uri + " from queue, " + _loadQueue.size() + " remaining");
+        return item;
     }
 
     /**
      * Removes all items currently in the queue.
      */
-    public synchronized void reset() {
+    public void reset() {
         _loadQueue.clear();
     }
 
@@ -85,9 +83,8 @@ class ImageLoadQueue {
      * Indicates that no more items will be added to the queue, no more items currently in the queue will be loaded,
      * and that worker threads polling this queue should shut down.
      */
-    public synchronized void kill() {
+    public void kill() {
         _loadQueue.addLast(KILL_SWITCH);
-        notifyAll();
     }
 
     /**

@@ -34,15 +34,15 @@ import javax.xml.transform.TransformerFactory;
 import javax.xml.transform.dom.DOMResult;
 import javax.xml.transform.sax.SAXTransformerFactory;
 import javax.xml.transform.sax.TransformerHandler;
+import java.util.ArrayList;
 import java.util.HashSet;
-import java.util.LinkedList;
 import java.util.List;
 import java.util.Set;
 
 public class DocumentSplitter implements ContentHandler {
     private static final String HEAD_ELEMENT_NAME = "head";
 
-    private final List<ProcessingInstruction> _processingInstructions = new LinkedList<>();
+    private final List<ProcessingInstruction> _processingInstructions = new ArrayList<>();
     private final SAXEventRecorder _head = new SAXEventRecorder();
     private boolean _inHead;
 
@@ -58,7 +58,7 @@ public class DocumentSplitter implements ContentHandler {
     private TransformerHandler _handler;
     private boolean _inDocument;
 
-    private final List<Document> _documents = new LinkedList<>();
+    private final List<Document> _documents = new ArrayList<>();
 
     private boolean _replayedHead;
 
@@ -232,7 +232,7 @@ public class DocumentSplitter implements ContentHandler {
     private static final class NamespaceScope {
         @Nullable
         private final NamespaceScope _parent;
-        private final List<Namespace> _namespaces = new LinkedList<>();
+        private final List<Namespace> _namespaces = new ArrayList<>();
 
         private NamespaceScope() {
             _parent = null;

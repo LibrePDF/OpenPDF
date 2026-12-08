@@ -1072,7 +1072,7 @@ public class CalculatedStyle {
     }
 
     private static int limitSpan(float span, int max) {
-        return Math.max(1, Math.min((int) span, max));
+        return Math.clamp((int) span, 1, max);
     }
 
     public Length asLength(CssContext c, CSSName cssName) {

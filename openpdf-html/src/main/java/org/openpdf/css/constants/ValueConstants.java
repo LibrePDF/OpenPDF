@@ -23,7 +23,6 @@ package org.openpdf.css.constants;
 import org.jspecify.annotations.Nullable;
 import org.w3c.dom.css.CSSPrimitiveValue;
 import org.w3c.dom.css.CSSValue;
-import org.openpdf.util.GeneralUtil;
 import org.openpdf.util.XRLog;
 import org.openpdf.util.XRRuntimeException;
 
@@ -171,7 +170,7 @@ public final class ValueConstants {
             case CSSPrimitiveValue.CSS_UNKNOWN:
                 XRLog.cascade(Level.WARNING, "Asked whether type was absolute, given CSS_UNKNOWN as the type. " +
                         "Might be one of those funny values like background-position.");
-                GeneralUtil.dumpShortException(new Exception("Taking a thread dump..."));
+                XRLog.cascade(Level.FINE, "Stack trace of the call with CSS_UNKNOWN", new Exception("Stack trace"));
                 // fall-through
             default:
                 return false;

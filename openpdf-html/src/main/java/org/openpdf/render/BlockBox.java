@@ -53,9 +53,9 @@ import org.openpdf.render.MarkerData.ImageMarker;
 import org.openpdf.render.MarkerData.TextMarker;
 
 import java.awt.*;
+import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.Iterator;
-import java.util.LinkedList;
 import java.util.List;
 
 import static org.openpdf.css.constants.CSSName.DISPLAY;
@@ -1764,7 +1764,7 @@ public class BlockBox extends Box implements InlinePaintable {
     // FIXME Should be expanded into generic restyle facility
     public void styleText(LayoutContext c, CalculatedStyle style) {
         if (getChildrenContentType() == ContentType.INLINE) {
-            Deque<CalculatedStyle> styles = new LinkedList<>();
+            Deque<CalculatedStyle> styles = new ArrayDeque<>();
             styles.add(style);
             for (Styleable child : _inlineContent) {
                 if (child instanceof InlineBox ib) {
