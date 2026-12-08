@@ -188,7 +188,7 @@ public abstract class AbstractPropertyBuilder implements PropertyBuilder {
     @Nullable
     protected List<PropertyDeclaration> checkInheritAll(CSSName[] all, List<? extends CSSPrimitiveValue> values, Origin origin, boolean important, boolean inheritAllowed) {
         if (values.size() == 1) {
-            CSSPrimitiveValue value = values.get(0);
+            CSSPrimitiveValue value = values.getFirst();
             checkInheritAllowed(value, inheritAllowed);
             if (value.getCssValueType() == CSS_INHERIT) {
                 List<PropertyDeclaration> result = new ArrayList<>(all.length);

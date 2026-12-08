@@ -104,7 +104,7 @@ public class CSSParser {
 
             try {
                 declaration_list(result, true, false, false);
-            } catch (CSSParseException e) {
+            } catch (CSSParseException _) {
                 // ignore, already handled
             }
 
@@ -139,7 +139,7 @@ public class CSSParser {
                         "Builder created " + props.size() + "properties, expected 1", getCurrentLine());
             }
 
-            return (PropertyValue) props.get(0).getValue();
+            return (PropertyValue) props.getFirst().getValue();
         } catch (IOException e) {
             // "Shouldn't" happen
             throw new RuntimeException(e.getMessage(), e);
@@ -814,7 +814,7 @@ public class CSSParser {
     private Selector mergeSimpleSelectors(List<Selector> selectors, List<Token> combinators) {
         int count = selectors.size();
         if (count == 1) {
-            return selectors.get(0);
+            return selectors.getFirst();
         }
 
         Axis lastDescendantOrChildAxis = DESCENDANT_AXIS;

@@ -864,10 +864,10 @@ public class TableBox extends BlockBox {
     public int calcInlineBaseline(CssContext c) {
         List<Box> children = getChildren();
         if (!children.isEmpty()) {
-            TableSectionBox section = (TableSectionBox) children.get(0);
+            TableSectionBox section = (TableSectionBox) children.getFirst();
             List<Box> sectionChildren = section.getChildren();
             if (!sectionChildren.isEmpty()) {
-                TableRowBox row = (TableRowBox) sectionChildren.get(0);
+                TableRowBox row = (TableRowBox) sectionChildren.getFirst();
                 return row.getAbsY() + row.getBaseline() - getAbsY();
             }
         }

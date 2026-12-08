@@ -343,13 +343,13 @@ public class CalculatedStyle {
         } else {
             ListValue valueList = (ListValue) value;
             List<PropertyValue> values = valueList.getValues();
-            boolean firstAuto = values.get(0).getIdentValue() == IdentValue.AUTO;
+            boolean firstAuto = values.getFirst().getIdentValue() == IdentValue.AUTO;
             boolean secondAuto = values.get(1).getIdentValue() == IdentValue.AUTO;
 
             if (firstAuto && secondAuto) {
                 return new BackgroundSize(false, false, true);
             } else {
-                return new BackgroundSize(values.get(0), values.get(1));
+                return new BackgroundSize(values.getFirst(), values.get(1));
             }
         }
 
@@ -360,7 +360,7 @@ public class CalculatedStyle {
         ListValue result = (ListValue) valueByName(CSSName.BACKGROUND_POSITION);
         List<PropertyValue> values = result.getValues();
 
-        return new BackgroundPosition(values.get(0), values.get(1));
+        return new BackgroundPosition(values.getFirst(), values.get(1));
     }
 
     @Nullable
@@ -938,7 +938,7 @@ public class CalculatedStyle {
     public String getRunningName() {
         FunctionValue value = (FunctionValue) valueByName(CSSName.POSITION);
         FSFunction function = value.getFunction();
-        PropertyValue param = function.getParameters().get(0);
+        PropertyValue param = function.getParameters().getFirst();
         return param.getStringValue();
     }
 

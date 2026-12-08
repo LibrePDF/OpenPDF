@@ -55,7 +55,7 @@ public class ITextReplacedElementFactory implements ReplacedElementFactory {
 
         String nodeName = e.getNodeName();
         switch (nodeName) {
-            case "img":
+            case "img" -> {
                 String srcAttr = e.getAttribute("src");
                 if (!srcAttr.isEmpty()) {
                     FSImage fsImage = uac.getImageResource(srcAttr).getImage();
@@ -66,30 +66,28 @@ public class ITextReplacedElementFactory implements ReplacedElementFactory {
                         return new ITextImageElement(fsImage);
                     }
                 }
-
-                break;
-            case "input":
+            }
+            case "input" -> {
                 String type = e.getAttribute("type");
-                switch (type) {
-                    case "hidden":
-                        return new EmptyReplacedElement(1, 1);
-                    case "checkbox":
-                        return new CheckboxFormField(c, box, cssWidth, cssHeight);
-                    case "radio":
+                return switch (type) {
+                    case "hidden" -> new EmptyReplacedElement(1, 1);
+                    case "checkbox" -> new CheckboxFormField(c, box, cssWidth, cssHeight);
+                    case "radio" -> {
                         RadioButtonFormField result = new RadioButtonFormField(
                                 this, c, box, cssWidth, cssHeight);
                         saveResult(e, result);
-                        return result;
-                    default:
-                        return new TextFormField(c, box, cssWidth, cssHeight);
-                }
+                        yield result;
+                    }
+                    default -> new TextFormField(c, box, cssWidth, cssHeight);
+                };
+            }
             /*
              } else if (nodeName.equals("select")) {//TODO Support select
              return new SelectFormField(c, box, cssWidth, cssHeight);
              } else if (isTextarea(e)) {//TODO Review if this is needed the textarea item prints fine currently
              return new TextAreaFormField(c, box, cssWidth, cssHeight);
              */
-            case "bookmark":
+            case "bookmark" -> {
                 // HACK Add box as named anchor and return placeholder
                 if (e.hasAttribute("name")) {
                     String name = e.getAttribute("name");
@@ -97,6 +95,7 @@ public class ITextReplacedElementFactory implements ReplacedElementFactory {
                     return new BookmarkElement(name);
                 }
                 return new BookmarkElement(null);
+            }
         }
 
         return null;

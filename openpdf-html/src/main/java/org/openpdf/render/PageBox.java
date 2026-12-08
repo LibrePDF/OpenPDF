@@ -359,7 +359,7 @@ public class PageBox {
                     PropertyValue value = (PropertyValue) decl.getValue();
                     List<PropertyValue> values = value.getValues();
                     if (values.size() == 1) {
-                        PropertyValue funcVal = values.get(0);
+                        PropertyValue funcVal = values.getFirst();
                         if (funcVal.getPropertyValueType() == VALUE_TYPE_FUNCTION) {
                             FSFunction func = funcVal.getFunction();
                             if (BoxBuilder.isElementFunction(func)) {

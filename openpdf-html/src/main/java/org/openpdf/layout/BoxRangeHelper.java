@@ -42,7 +42,7 @@ public class BoxRangeHelper {
         _rangeList = rangeList;
 
         if (!rangeList.isEmpty()) {
-            _current = rangeList.get(0);
+            _current = rangeList.getFirst();
         }
     }
 

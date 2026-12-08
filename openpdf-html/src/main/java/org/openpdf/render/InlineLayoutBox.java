@@ -431,9 +431,9 @@ public final class InlineLayoutBox extends Box implements InlinePaintable {
                 if (possibleResult) {
                     return true;
                 }
-            } else if (obj instanceof Box) {
+            } else if (obj instanceof Box box) {
                 BoxCollector collector = new BoxCollector();
-                if (collector.intersectsAny(cssCtx, clip, (Box) obj)) {
+                if (collector.intersectsAny(cssCtx, clip, box)) {
                     return true;
                 }
             }
@@ -459,8 +459,8 @@ public final class InlineLayoutBox extends Box implements InlinePaintable {
             Object child = getInlineChild(i);
             if (child instanceof InlineLayoutBox inlineLayoutBox) {
                 inlineLayoutBox.addToContentList(list);
-            } else if (child instanceof Box) {
-                list.add((Box) child);
+            } else if (child instanceof Box box) {
+                list.add(box);
             }
         }
     }
@@ -571,9 +571,9 @@ public final class InlineLayoutBox extends Box implements InlinePaintable {
     public void addAllChildren(List<Box> list, Layer layer) {
         for (int i = 0; i < getInlineChildCount(); i++) {
             Object child = getInlineChild(i);
-            if (child instanceof Box) {
-                if (((Box) child).getContainingLayer() == layer) {
-                    list.add((Box) child);
+            if (child instanceof Box box) {
+                if (box.getContainingLayer() == layer) {
+                    list.add(box);
                     if (child instanceof InlineLayoutBox inlineLayoutBox) {
                         inlineLayoutBox.addAllChildren(list, layer);
                     }
@@ -590,8 +590,8 @@ public final class InlineLayoutBox extends Box implements InlinePaintable {
     protected void resetChildren(LayoutContext c) {
         for (int i = 0; i < getInlineChildCount(); i++) {
             Object object = getInlineChild(i);
-            if (object instanceof Box) {
-                ((Box) object).reset(c);
+            if (object instanceof Box box) {
+                box.reset(c);
             }
         }
     }
@@ -617,7 +617,7 @@ public final class InlineLayoutBox extends Box implements InlinePaintable {
                     return null;
                 } else {
                     Object previous = _inlineChildren.get(i - 1);
-                    return previous instanceof Box ? (Box) previous : null;
+                    return previous instanceof Box box ? box : null;
                 }
             }
         }
@@ -633,7 +633,7 @@ public final class InlineLayoutBox extends Box implements InlinePaintable {
             Object obj = _inlineChildren.get(i);
             if (obj == child) {
                 Object next = _inlineChildren.get(i + 1);
-                return next instanceof Box ? (Box) next : null;
+                return next instanceof Box box ? box : null;
             }
         }
 
@@ -663,8 +663,8 @@ public final class InlineLayoutBox extends Box implements InlinePaintable {
         boolean changed = false;
         for (int i = 0; i < getInlineChildCount(); i++) {
             Object obj = getInlineChild(i);
-            if (obj instanceof Box) {
-                ((Box) obj).clearSelection(modified);
+            if (obj instanceof Box box) {
+                box.clearSelection(modified);
             } else {
                 changed = changed || ((InlineText) obj).clearSelection();
             }
@@ -679,8 +679,8 @@ public final class InlineLayoutBox extends Box implements InlinePaintable {
     public void selectAll() {
         for (int i = 0; i < getInlineChildCount(); i++) {
             Object obj = getInlineChild(i);
-            if (obj instanceof Box) {
-                ((Box) obj).selectAll();
+            if (obj instanceof Box box) {
+                box.selectAll();
             } else {
                 ((InlineText) obj).selectAll();
             }
@@ -692,8 +692,8 @@ public final class InlineLayoutBox extends Box implements InlinePaintable {
             CssContext c, PaintingInfo result, boolean useCache) {
         for (int i = 0; i < getInlineChildCount(); i++) {
             Object obj = getInlineChild(i);
-            if (obj instanceof Box) {
-                PaintingInfo info = ((Box) obj).calcPaintingInfo(c, useCache);
+            if (obj instanceof Box box) {
+                PaintingInfo info = box.calcPaintingInfo(c, useCache);
                 moveIfGreater(result.getOuterMarginCorner(), info.getOuterMarginCorner());
                 result.getAggregateBounds().add(info.getAggregateBounds());
             }
@@ -765,8 +765,8 @@ public final class InlineLayoutBox extends Box implements InlinePaintable {
 
         for (int i = 0; i < getInlineChildCount(); i++) {
             Object child = getInlineChild(i);
-            if (child instanceof Box) {
-                    Box result = ((Box) child).find(cssCtx, absX, absY, findAnonymous);
+            if (child instanceof Box box) {
+                    Box result = box.find(cssCtx, absX, absY, findAnonymous);
                     if (result != null) {
                         return result;
                     }
@@ -856,8 +856,8 @@ public final class InlineLayoutBox extends Box implements InlinePaintable {
     protected void restyleChildren(LayoutContext c) {
         for (int i = 0; i < getInlineChildCount(); i++) {
             Object obj = getInlineChild(i);
-            if (obj instanceof Box) {
-                ((Box) obj).restyle(c);
+            if (obj instanceof Box box) {
+                box.restyle(c);
             }
         }
     }

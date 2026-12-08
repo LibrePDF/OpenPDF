@@ -114,8 +114,8 @@ public class DeferredImageReplacedElement extends ImageReplacedElement {
                 }
 
                 if (w != newW || h != newH) {
-                    if (image instanceof BufferedImage) {
-                        image = ImageUtil.getScaledInstance((BufferedImage) image, newW, newH);
+                    if (image instanceof BufferedImage bufferedImage) {
+                        image = ImageUtil.getScaledInstance(bufferedImage, newW, newH);
                     } else {
                         if (true) {
                             throw new RuntimeException("image is not a buffered image! " + _imageResource.getImageUri());

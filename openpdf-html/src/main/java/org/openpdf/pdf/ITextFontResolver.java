@@ -255,8 +255,8 @@ public class ITextFontResolver implements FontResolver {
                             FSFunction function = propValue.getFunction();
                             if (function != null && "format".equals(function.getName())) {
                                 List<PropertyValue> params = function.getParameters();
-                                if (!params.isEmpty() && params.get(0).getStringValue() != null) {
-                                    currentFormat = params.get(0).getStringValue();
+                                if (!params.isEmpty() && params.getFirst().getStringValue() != null) {
+                                    currentFormat = params.getFirst().getStringValue();
                                 }
                             }
                         }
@@ -493,7 +493,7 @@ public class ITextFontResolver implements FontResolver {
     private FSFont resolveFont(String fontFamily, float size, IdentValue weight, IdentValue style) {
         String normalizedFontFamily = normalizeFontFamily(fontFamily);
 
-        String cacheKey = String.format("%s-%s-%s", normalizedFontFamily, weight, style);
+        String cacheKey = "%s-%s-%s".formatted(normalizedFontFamily, weight, style);
         FontDescription result = _fontCache.get(cacheKey);
 
         if (result != null) {

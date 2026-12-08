@@ -86,7 +86,7 @@ public class FontDescription {
 
     @Override
     public String toString() {
-        return String.format("Font %s:%s", _font.getPostscriptFontName(), getWeight());
+        return "Font %s:%s".formatted(_font.getPostscriptFontName(), getWeight());
     }
 
     public record Decorations(

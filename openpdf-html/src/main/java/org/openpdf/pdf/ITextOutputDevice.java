@@ -705,55 +705,48 @@ public class ITextOutputDevice extends AbstractOutputDevice implements OutputDev
             int segmentType = points.currentSegment(coords);
             normalizeY(coords);
             switch (segmentType) {
-            case PathIterator.SEG_CLOSE:
-                cb.closePath();
-                break;
-
-            case PathIterator.SEG_CUBICTO:
-                cb.curveTo(coords[0], coords[1], coords[2], coords[3], coords[4], coords[5]);
-                break;
-
-            case PathIterator.SEG_LINETO:
-                cb.lineTo(coords[0], coords[1]);
-                break;
-
-            case PathIterator.SEG_MOVETO:
-                cb.moveTo(coords[0], coords[1]);
-                break;
-
-            case PathIterator.SEG_QUADTO:
-                System.out.println("Quad to " + coords[0] + " " + coords[1] + " " + coords[2] + " " + coords[3]);
-                cb.curveTo(coords[0], coords[1], coords[2], coords[3]);
-                break;
+                case PathIterator.SEG_CLOSE -> cb.closePath();
+                case PathIterator.SEG_CUBICTO ->
+                        cb.curveTo(coords[0], coords[1], coords[2], coords[3], coords[4], coords[5]);
+                case PathIterator.SEG_LINETO -> cb.lineTo(coords[0], coords[1]);
+                case PathIterator.SEG_MOVETO -> cb.moveTo(coords[0], coords[1]);
+                case PathIterator.SEG_QUADTO -> {
+                    System.out.println("Quad to " + coords[0] + " " + coords[1] + " " + coords[2] + " " + coords[3]);
+                    cb.curveTo(coords[0], coords[1], coords[2], coords[3]);
+                }
+                default -> {
+                    // ignore unknown segment types
+                }
             }
             points.next();
         }
 
         switch (drawType) {
-        case FILL:
-            if (traces > 0) {
-                if (points.getWindingRule() == PathIterator.WIND_EVEN_ODD) {
-                    cb.eoFill();
-                } else {
-                    cb.fill();
+            case FILL -> {
+                if (traces > 0) {
+                    if (points.getWindingRule() == PathIterator.WIND_EVEN_ODD) {
+                        cb.eoFill();
+                    } else {
+                        cb.fill();
+                    }
                 }
             }
-            break;
-        case STROKE:
-            if (traces > 0) {
-                cb.stroke();
+            case STROKE -> {
+                if (traces > 0) {
+                    cb.stroke();
+                }
             }
-            break;
-        default: // drawType==CLIP
-            if (traces == 0) {
-                cb.rectangle(0, 0, 0, 0);
+            default -> { // drawType==CLIP
+                if (traces == 0) {
+                    cb.rectangle(0, 0, 0, 0);
+                }
+                if (points.getWindingRule() == PathIterator.WIND_EVEN_ODD) {
+                    cb.eoClip();
+                } else {
+                    cb.clip();
+                }
+                cb.newPath();
             }
-            if (points.getWindingRule() == PathIterator.WIND_EVEN_ODD) {
-                cb.eoClip();
-            } else {
-                cb.clip();
-            }
-            cb.newPath();
         }
     }
 
@@ -775,36 +768,23 @@ public class ITextOutputDevice extends AbstractOutputDevice implements OutputDev
         if (!(newStroke instanceof BasicStroke newBasicStroke)) {
             return;
         }
-        boolean oldOk = (oldStroke instanceof BasicStroke);
-        BasicStroke oldBasicStroke = null;
-        if (oldOk) {
-            oldBasicStroke = (BasicStroke) oldStroke;
-        }
+        BasicStroke oldBasicStroke = oldStroke instanceof BasicStroke oldBasic ? oldBasic : null;
+        boolean oldOk = oldBasicStroke != null;
         if (!oldOk || newBasicStroke.getLineWidth() != oldBasicStroke.getLineWidth()) {
             cb.setLineWidth(newBasicStroke.getLineWidth());
         }
         if (!oldOk || newBasicStroke.getEndCap() != oldBasicStroke.getEndCap()) {
             switch (newBasicStroke.getEndCap()) {
-            case BasicStroke.CAP_BUTT:
-                cb.setLineCap(0);
-                break;
-            case BasicStroke.CAP_SQUARE:
-                cb.setLineCap(2);
-                break;
-            default:
-                cb.setLineCap(1);
+                case BasicStroke.CAP_BUTT -> cb.setLineCap(0);
+                case BasicStroke.CAP_SQUARE -> cb.setLineCap(2);
+                default -> cb.setLineCap(1);
             }
         }
         if (!oldOk || newBasicStroke.getLineJoin() != oldBasicStroke.getLineJoin()) {
             switch (newBasicStroke.getLineJoin()) {
-            case BasicStroke.JOIN_MITER:
-                cb.setLineJoin(0);
-                break;
-            case BasicStroke.JOIN_BEVEL:
-                cb.setLineJoin(2);
-                break;
-            default:
-                cb.setLineJoin(1);
+                case BasicStroke.JOIN_MITER -> cb.setLineJoin(0);
+                case BasicStroke.JOIN_BEVEL -> cb.setLineJoin(2);
+                default -> cb.setLineJoin(1);
             }
         }
         if (!oldOk || newBasicStroke.getMiterLimit() != oldBasicStroke.getMiterLimit()) {
@@ -913,8 +893,8 @@ public class ITextOutputDevice extends AbstractOutputDevice implements OutputDev
 
     @Override
     public void drawImage(FSImage fsImage, int x, int y) {
-        if (fsImage instanceof PDFAsImage) {
-            drawPDFAsImage((PDFAsImage) fsImage, x, y);
+        if (fsImage instanceof PDFAsImage pdfAsImage) {
+            drawPDFAsImage(pdfAsImage, x, y);
         } else {
             Image image = ((ITextFSImage) fsImage).getImage();
 

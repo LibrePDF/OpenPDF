@@ -17,7 +17,7 @@ public class FontSpecification {
 
     @Override
     public String toString() {
-        return String.format("Font specification:  families: %s size: %s weight: %s style: %s variant: %s",
+        return "Font specification:  families: %s size: %s weight: %s style: %s variant: %s".formatted(
                 asList(families), size, fontWeight, fontStyle, variant);
     }
 }

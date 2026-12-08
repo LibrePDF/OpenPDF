@@ -190,7 +190,7 @@ public class FSLinearGradient {
         stopPoints.add(new StopValue(new FSRGBColor(0, 0, 0, 0)));
         stopPoints.add(new StopValue(new FSRGBColor(0, 0, 0, 0.0001f)));
 
-        stopPoints.get(0).dotsValue = 0f;
+        stopPoints.getFirst().dotsValue = 0f;
         stopPoints.get(1).dotsValue = 1f;
     }
 
@@ -241,7 +241,7 @@ public class FSLinearGradient {
             return;
         }
 
-        if (GeneralUtil.ciEquals(params.get(0).getStringValue(), "to")) {
+        if (GeneralUtil.ciEquals(params.getFirst().getStringValue(), "to")) {
             // The "to" keyword is followed by one or two position
             // idents (in any order).
             // linear-gradient( to left top, blue, red);
@@ -314,12 +314,12 @@ public class FSLinearGradient {
                 constructZero();
                 return;
             }
-        } else if (params.get(0).getPrimitiveType() == CSSPrimitiveValue.CSS_DEG) {
+        } else if (params.getFirst().getPrimitiveType() == CSSPrimitiveValue.CSS_DEG) {
             // linear-gradient(45deg, ...)
-            endPointsFromAngle(params.get(0).getFloatValue(), width, height);
-        } else if (params.get(0).getPrimitiveType() == CSSPrimitiveValue.CSS_RAD) {
+            endPointsFromAngle(params.getFirst().getFloatValue(), width, height);
+        } else if (params.getFirst().getPrimitiveType() == CSSPrimitiveValue.CSS_RAD) {
             // linear-gradient(2rad, ...)
-            endPointsFromAngle(rad2deg(params.get(0).getFloatValue()), width, height);
+            endPointsFromAngle(rad2deg(params.getFirst().getFloatValue()), width, height);
         } else {
             // linear-gradient function must begin with the word 'to' or an angle.
             constructZero();

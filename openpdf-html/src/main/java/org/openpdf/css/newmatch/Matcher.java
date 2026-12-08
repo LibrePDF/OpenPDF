@@ -42,7 +42,6 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -314,8 +313,7 @@ public class Matcher {
          */
         @Nullable
         public CascadedStyle getPECascadedStyle(String pseudoElement) {
-            Iterator<Map.Entry<String, List<Selector>>> si = pseudoSelectors.entrySet().iterator();
-            if (!si.hasNext()) {
+            if (pseudoSelectors.isEmpty()) {
                 return null;
             }
             List<Selector> pe = pseudoSelectors.get(pseudoElement);

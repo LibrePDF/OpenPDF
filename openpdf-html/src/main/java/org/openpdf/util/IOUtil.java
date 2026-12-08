@@ -140,7 +140,7 @@ public class IOUtil {
         if (in != null) {
             try {
                 in.close();
-            } catch (IOException ignore) {
+            } catch (IOException _) {
             }
         }
     }

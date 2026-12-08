@@ -35,6 +35,6 @@ public class BuilderUtil {
             }
         }
 
-        throw new CSSParseException(String.format("Function %s not supported here", func.getName()), -1);
+        throw new CSSParseException("Function %s not supported here".formatted(func.getName()), -1);
     }
 }

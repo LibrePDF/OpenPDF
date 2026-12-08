@@ -92,7 +92,7 @@ public class LineBox extends Box implements InlinePaintable {
     @Override
     public String dump(LayoutContext c, String indent, Dump which) {
         if (which != RENDER) {
-            throw new IllegalArgumentException(String.format("Unsupported which: %s (expected: %s)", which, RENDER));
+            throw new IllegalArgumentException("Unsupported which: %s (expected: %s)".formatted(which, RENDER));
         }
 
         StringBuilder result = new StringBuilder(indent);

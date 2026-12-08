@@ -176,9 +176,9 @@ public class Java2DOutputDevice extends AbstractOutputDevice implements OutputDe
     @Override
     public void paintReplacedElement(RenderingContext c, BlockBox box) {
         ReplacedElement replaced = box.getReplacedElement();
-        if (replaced instanceof SwingReplacedElement) {
+        if (replaced instanceof SwingReplacedElement swingReplacedElement) {
             Rectangle contentBounds = box.getContentAreaEdge(box.getAbsX(), box.getAbsY(), c);
-            JComponent component = ((SwingReplacedElement) box.getReplacedElement()).getJComponent();
+            JComponent component = swingReplacedElement.getJComponent();
             RootPanel canvas = (RootPanel) c.getCanvas();
             CellRendererPane pane = canvas.getCellRendererPane();
             pane.paintComponent(_graphics, component, canvas, contentBounds.x,  contentBounds.y, contentBounds.width,
@@ -318,8 +318,8 @@ public class Java2DOutputDevice extends AbstractOutputDevice implements OutputDe
         float[] fractions = new float[gradient.getStopPoints().size()];
         Color[] colors = new Color[gradient.getStopPoints().size()];
 
-        float range = gradient.getStopPoints().get(gradient.getStopPoints().size() - 1).getDotsValue() -
-                gradient.getStopPoints().get(0).getDotsValue();
+        float range = gradient.getStopPoints().getLast().getDotsValue() -
+                gradient.getStopPoints().getFirst().getDotsValue();
 
         int i = 0;
         for (StopValue pt : gradient.getStopPoints()) {

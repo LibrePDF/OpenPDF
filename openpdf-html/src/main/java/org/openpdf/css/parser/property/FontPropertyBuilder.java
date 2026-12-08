@@ -126,7 +126,7 @@ public class FontPropertyBuilder extends AbstractPropertyBuilder {
             List<PropertyDeclaration> l = fontSizeBuilder.buildDeclarations(
                     CSSName.FONT_SIZE, Collections.singletonList(value), origin, important);
 
-            fontSize = l.get(0);
+            fontSize = l.getFirst();
 
             if (i.hasNext()) {
                 value = (PropertyValue) i.next();
@@ -134,7 +134,7 @@ public class FontPropertyBuilder extends AbstractPropertyBuilder {
                     PropertyBuilder lineHeightBuilder = CSSName.getPropertyBuilder(CSSName.LINE_HEIGHT);
                     l = lineHeightBuilder.buildDeclarations(
                             CSSName.LINE_HEIGHT, Collections.singletonList(value), origin, important);
-                    lineHeight = l.get(0);
+                    lineHeight = l.getFirst();
                 } else {
                     i.previous();
                 }
@@ -148,7 +148,7 @@ public class FontPropertyBuilder extends AbstractPropertyBuilder {
                 PropertyBuilder fontFamilyBuilder = CSSName.getPropertyBuilder(CSSName.FONT_FAMILY);
                 l = fontFamilyBuilder.buildDeclarations(
                         CSSName.FONT_FAMILY, families, origin, important);
-                fontFamily = l.get(0);
+                fontFamily = l.getFirst();
             }
         }
 
