@@ -275,10 +275,10 @@ to your project if you want to read or write Brotli-compressed PDF streams:
 OpenPDF can substitute glyphs with the OpenType `GSUB` table of a TrueType or OpenType font, for example to use
 ligatures or the composed forms of characters with marks. It is written in plain Java and needs no extra dependency.
 It applies the `ccmp`, `locl`, `rlig`, `liga`, `clig` and `calt` features to text in fonts with `Identity-H`
-encoding. Glyph substitution is disabled by default; enable it on the document:
+encoding. Glyph substitution is enabled by default; disable it on the document if you do not want it:
 
 ```java
-document.setGlyphSubstitutionEnabled(true);
+document.setGlyphSubstitutionEnabled(false);
 ```
 
 For full OpenType layout with glyph positioning, reordering and right-to-left text, use the `GlyphLayoutManager`
