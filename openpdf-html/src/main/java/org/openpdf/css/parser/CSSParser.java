@@ -68,7 +68,7 @@ public class CSSParser {
 
     @Nullable
     private Token _saved;
-    private final Lexer _lexer;
+    private final CssTokenizer _tokenizer = new CssTokenizer();
     private final CSSErrorHandler _errorHandler;
     @Nullable
     private String _uri;
@@ -77,7 +77,6 @@ public class CSSParser {
     private boolean _supportCMYKColors;
 
     public CSSParser(CSSErrorHandler errorHandler) {
-        _lexer = new Lexer(new StringReader(""));
         _errorHandler = errorHandler;
     }
 
@@ -1773,7 +1772,7 @@ public class CSSParser {
             _saved = null;
             return result;
         } else {
-            return _lexer.yylex();
+            return _tokenizer.next();
         }
     }
 
@@ -1841,12 +1840,11 @@ public class CSSParser {
     public void reset(Reader r) {
         _saved = null;
         _namespaces.clear();
-        _lexer.yyreset(r);
-        _lexer.setyyline(0);
+        _tokenizer.reset(r);
     }
 
     private String getRawTokenValue() {
-        return _lexer.yytext();
+        return _tokenizer.text();
     }
 
     private String getTokenValue(Token t) {
@@ -1856,11 +1854,11 @@ public class CSSParser {
     private String getTokenValue(Token t, boolean literal) {
         return switch (t.getType()) {
             case STRING ->
-                    processEscapes(_lexer.yytext().toCharArray(), 1, _lexer.yylength() - 1);
+                    processEscapes(_tokenizer.text().toCharArray(), 1, _tokenizer.length() - 1);
             case HASH ->
-                    processEscapes(_lexer.yytext().toCharArray(), 1, _lexer.yylength());
+                    processEscapes(_tokenizer.text().toCharArray(), 1, _tokenizer.length());
             case URI -> {
-                char[] ch = _lexer.yytext().toCharArray();
+                char[] ch = _tokenizer.text().toCharArray();
                 int start = 4;
                 while (start < ch.length && (ch[start] == '\t' || ch[start] == '\r' ||
                         ch[start] == '\n' || ch[start] == '\f')) {
@@ -1900,17 +1898,17 @@ public class CSSParser {
                  IDENT,
                  FUNCTION -> {
                 int start = 0;
-                int count = _lexer.yylength();
+                int count = _tokenizer.length();
                 if (t.getType() == AT_RULE) {
                     start++;
                 }
-                String result = processEscapes(_lexer.yytext().toCharArray(), start, count);
+                String result = processEscapes(_tokenizer.text().toCharArray(), start, count);
                 if (!literal) {
                     result = result.toLowerCase(ROOT);
                 }
                 yield result;
             }
-            default -> _lexer.yytext();
+            default -> _tokenizer.text();
         };
     }
 
@@ -1931,7 +1929,7 @@ public class CSSParser {
     }
 
     private int getCurrentLine() {
-        return _lexer.yyline();
+        return _tokenizer.line();
     }
 
     private static boolean isHexChar(char c) {
