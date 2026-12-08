@@ -58,8 +58,8 @@ public class XRLog {
     public static final String LAYOUT = registerLoggerByName("org.openpdf.layout");
     public static final String RENDER = registerLoggerByName("org.openpdf.render");
 
-    private static XRLogger loggerImpl = new SystemXRLogger();
-    private static boolean loggingEnabled = Configuration.isTrue("xr.util-logging.loggingEnabled", true);
+    private static volatile XRLogger loggerImpl = new SystemXRLogger();
+    private static volatile boolean loggingEnabled = Configuration.isTrue("xr.util-logging.loggingEnabled", true);
 
     static {
         Configuration.setConfigLogger(java.util.logging.Logger.getLogger(CONFIG));

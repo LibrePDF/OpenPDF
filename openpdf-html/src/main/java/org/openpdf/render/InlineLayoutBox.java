@@ -403,19 +403,16 @@ public final class InlineLayoutBox extends Box implements InlinePaintable {
     public boolean isContainsVisibleContent() {
         for (int i = 0; i < getInlineChildCount(); i++) {
             Object child = getInlineChild(i);
-            if (child instanceof InlineText it) {
-                if (! it.isEmpty()) {
-                    return true;
+            boolean visible = switch (child) {
+                case InlineText it -> !it.isEmpty();
+                case InlineLayoutBox ib -> ib.isContainsVisibleContent();
+                default -> {
+                    Box b = (Box) child;
+                    yield b.getWidth() > 0 || b.getHeight() > 0;
                 }
-            } else if (child instanceof InlineLayoutBox ib) {
-                if (ib.isContainsVisibleContent()) {
-                    return true;
-                }
-            } else {
-                Box b = (Box) child;
-                if (b.getWidth() > 0 || b.getHeight() > 0) {
-                    return true;
-                }
+            };
+            if (visible) {
+                return true;
             }
         }
         return false;
@@ -424,18 +421,13 @@ public final class InlineLayoutBox extends Box implements InlinePaintable {
     public boolean intersectsInlineBlocks(CssContext cssCtx, Shape clip) {
         for (int i = 0; i < getInlineChildCount(); i++) {
             Object obj = getInlineChild(i);
-
-            if (obj instanceof InlineLayoutBox inlineLayoutBox) {
-                boolean possibleResult =
-                    inlineLayoutBox.intersectsInlineBlocks(cssCtx, clip);
-                if (possibleResult) {
-                    return true;
-                }
-            } else if (obj instanceof Box box) {
-                BoxCollector collector = new BoxCollector();
-                if (collector.intersectsAny(cssCtx, clip, box)) {
-                    return true;
-                }
+            boolean intersects = switch (obj) {
+                case InlineLayoutBox inlineLayoutBox -> inlineLayoutBox.intersectsInlineBlocks(cssCtx, clip);
+                case Box box -> new BoxCollector().intersectsAny(cssCtx, clip, box);
+                case null, default -> false;
+            };
+            if (intersects) {
+                return true;
             }
         }
 
@@ -456,11 +448,12 @@ public final class InlineLayoutBox extends Box implements InlinePaintable {
         list.add(this);
 
         for (int i = 0; i < getInlineChildCount(); i++) {
-            Object child = getInlineChild(i);
-            if (child instanceof InlineLayoutBox inlineLayoutBox) {
-                inlineLayoutBox.addToContentList(list);
-            } else if (child instanceof Box box) {
-                list.add(box);
+            switch (getInlineChild(i)) {
+                case InlineLayoutBox inlineLayoutBox -> inlineLayoutBox.addToContentList(list);
+                case Box box -> list.add(box);
+                case null, default -> {
+                    // text has no boxes
+                }
             }
         }
     }
@@ -702,13 +695,12 @@ public final class InlineLayoutBox extends Box implements InlinePaintable {
 
     public void lookForDynamicFunctions(RenderingContext c) {
         for (int i = 0; i < getInlineChildCount(); i++) {
-            Object obj = getInlineChild(i);
-            if (obj instanceof InlineText it) {
-                if (it.isDynamicFunction()) {
-                    it.updateDynamicValue(c);
+            switch (getInlineChild(i)) {
+                case InlineText it when it.isDynamicFunction() -> it.updateDynamicValue(c);
+                case InlineLayoutBox inlineLayoutBox -> inlineLayoutBox.lookForDynamicFunctions(c);
+                case null, default -> {
+                    // nothing to update
                 }
-            } else if (obj instanceof InlineLayoutBox inlineLayoutBox) {
-                inlineLayoutBox.lookForDynamicFunctions(c);
             }
         }
     }
@@ -887,10 +879,12 @@ public final class InlineLayoutBox extends Box implements InlinePaintable {
     public void countJustifiableChars(CharCounts counts) {
         boolean justifyThis = getStyle().isTextJustify();
         for (Object o : getInlineChildren()) {
-            if (o instanceof InlineLayoutBox inlineLayoutBox) {
-                inlineLayoutBox.countJustifiableChars(counts);
-            } else if (o instanceof InlineText inlineText && justifyThis) {
-                inlineText.countJustifiableChars(counts);
+            switch (o) {
+                case InlineLayoutBox inlineLayoutBox -> inlineLayoutBox.countJustifiableChars(counts);
+                case InlineText inlineText when justifyThis -> inlineText.countJustifiableChars(counts);
+                case null, default -> {
+                    // nothing to count
+                }
             }
         }
     }

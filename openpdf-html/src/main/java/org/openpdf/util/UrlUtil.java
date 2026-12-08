@@ -5,6 +5,7 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.util.HexFormat;
 
 /**
  * Creates and resolves {@link URL}s with {@link URI}, instead of the deprecated constructors of {@link URL}.
@@ -19,7 +20,7 @@ import java.nio.charset.StandardCharsets;
 public final class UrlUtil {
 
     private static final String UNSAFE_CHARACTERS = " \"<>\\^`{|}";
-    private static final char[] HEX = "0123456789ABCDEF".toCharArray();
+    private static final HexFormat HEX = HexFormat.of().withUpperCase();
 
     private UrlUtil() {
     }
@@ -123,7 +124,8 @@ public final class UrlUtil {
             char c = spec.charAt(i);
             boolean encode;
             if (c == '%') {
-                encode = i + 2 >= spec.length() || !isHex(spec.charAt(i + 1)) || !isHex(spec.charAt(i + 2));
+                encode = i + 2 >= spec.length() || !HexFormat.isHexDigit(spec.charAt(i + 1))
+                        || !HexFormat.isHexDigit(spec.charAt(i + 2));
             } else if (c == '#') {
                 encode = fragment;
                 fragment = true;
@@ -138,15 +140,11 @@ public final class UrlUtil {
             }
             int end = Character.isHighSurrogate(c) && i + 1 < spec.length() ? i + 2 : i + 1;
             for (byte b : spec.substring(i, end).getBytes(StandardCharsets.UTF_8)) {
-                result.append('%').append(HEX[(b >> 4) & 0xF]).append(HEX[b & 0xF]);
+                result.append('%').append(HEX.toHexDigits(b));
             }
             i = end - 1;
         }
         return result.toString();
-    }
-
-    private static boolean isHex(char c) {
-        return Character.digit(c, 16) >= 0 && c < 0x80;
     }
 
     private static MalformedURLException malformed(String spec, Exception cause) {

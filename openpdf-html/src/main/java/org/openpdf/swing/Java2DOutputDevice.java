@@ -28,7 +28,6 @@ import org.openpdf.css.style.derived.FSLinearGradient.StopValue;
 import org.openpdf.extend.FSGlyphVector;
 import org.openpdf.extend.FSImage;
 import org.openpdf.extend.OutputDevice;
-import org.openpdf.extend.ReplacedElement;
 import org.openpdf.render.AbstractOutputDevice;
 import org.openpdf.render.BlockBox;
 import org.openpdf.render.FSFont;
@@ -175,20 +174,23 @@ public class Java2DOutputDevice extends AbstractOutputDevice implements OutputDe
 
     @Override
     public void paintReplacedElement(RenderingContext c, BlockBox box) {
-        ReplacedElement replaced = box.getReplacedElement();
-        if (replaced instanceof SwingReplacedElement swingReplacedElement) {
-            Rectangle contentBounds = box.getContentAreaEdge(box.getAbsX(), box.getAbsY(), c);
-            JComponent component = swingReplacedElement.getJComponent();
-            RootPanel canvas = (RootPanel) c.getCanvas();
-            CellRendererPane pane = canvas.getCellRendererPane();
-            pane.paintComponent(_graphics, component, canvas, contentBounds.x,  contentBounds.y, contentBounds.width,
-                    contentBounds.height, true);
-        } else if (replaced instanceof ImageReplacedElement imageReplacedElement) {
-            Image image = imageReplacedElement.getImage();
-
-            Point location = replaced.getLocation();
-            _graphics.drawImage(
-                    image, (int) location.getX(), (int) location.getY(), null);
+        switch (box.getReplacedElement()) {
+            case SwingReplacedElement swingReplacedElement -> {
+                Rectangle contentBounds = box.getContentAreaEdge(box.getAbsX(), box.getAbsY(), c);
+                JComponent component = swingReplacedElement.getJComponent();
+                RootPanel canvas = (RootPanel) c.getCanvas();
+                CellRendererPane pane = canvas.getCellRendererPane();
+                pane.paintComponent(_graphics, component, canvas, contentBounds.x,  contentBounds.y,
+                        contentBounds.width, contentBounds.height, true);
+            }
+            case ImageReplacedElement imageReplacedElement -> {
+                Image image = imageReplacedElement.getImage();
+                Point location = imageReplacedElement.getLocation();
+                _graphics.drawImage(image, (int) location.getX(), (int) location.getY(), null);
+            }
+            case null, default -> {
+                // nothing to paint
+            }
         }
     }
 
