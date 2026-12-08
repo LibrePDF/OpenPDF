@@ -3,7 +3,7 @@
 exclude_paths:
   - "changelogs/**"
 engines:
-  semgrep:
+  opengrep:
     # The PDF specification defines encrypted documents with AES in CBC mode, which the rule
     # java_crypto_rule-CipherIntegrity reports because CBC does not protect the integrity.
     exclude_paths:
