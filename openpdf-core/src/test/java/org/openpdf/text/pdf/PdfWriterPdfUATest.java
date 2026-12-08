@@ -95,8 +95,7 @@ class PdfWriterPdfUATest {
 
     @Test
     void noLanguageByDefault() throws Exception {
-        byte[] pdf = createPdf(writer -> {
-        }, null);
+        byte[] pdf = createPdf(WriterSetup.NONE, null);
 
         try (PdfReader reader = new PdfReader(pdf)) {
             assertThat(reader.getCatalog().get(PdfName.LANG)).isNull();
@@ -191,6 +190,8 @@ class PdfWriterPdfUATest {
 
     @FunctionalInterface
     private interface WriterSetup {
+
+        WriterSetup NONE = writer -> writer.setLanguage(null);
 
         void apply(PdfWriter writer) throws Exception;
     }
