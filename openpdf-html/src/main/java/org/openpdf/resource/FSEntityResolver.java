@@ -21,8 +21,6 @@
 package org.openpdf.resource;
 
 import org.jspecify.annotations.Nullable;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.openpdf.util.GeneralUtil;
 import org.openpdf.util.XRLog;
 import org.xml.sax.InputSource;
@@ -56,7 +54,7 @@ import java.util.logging.Level;
  * @author Patrick Wright
  */
 public class FSEntityResolver implements EntityResolver2 {
-    private static final Logger log = LoggerFactory.getLogger(FSEntityResolver.class);
+    private static final System.Logger log = System.getLogger(FSEntityResolver.class.getName());
 
     /**
      * Singleton instance, use {@link #instance()} to retrieve.
@@ -98,7 +96,8 @@ public class FSEntityResolver implements EntityResolver2 {
             try {
                 is = realUrl.openStream();
             } catch (IOException e) {
-                log.error("Failed to resolve entity {} ({})", publicID, systemID, e);
+                log.log(System.Logger.Level.ERROR,
+                        () -> "Failed to resolve entity %s (%s)".formatted(publicID, systemID), e);
             }
 
             if (is == null) {

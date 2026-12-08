@@ -21,8 +21,6 @@ package org.openpdf.swing;
 
 import com.google.errorprone.annotations.CheckReturnValue;
 import org.jspecify.annotations.Nullable;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.openpdf.event.DocumentListener;
 import org.openpdf.extend.UserAgentCallback;
 import org.openpdf.resource.CSSResource;
@@ -52,7 +50,7 @@ import java.io.InputStream;
  * @author Torbjoern Gannholm
  */
 public class DelegatingUserAgent implements UserAgentCallback, DocumentListener {
-    private static final Logger log = LoggerFactory.getLogger(DelegatingUserAgent.class);
+    private static final System.Logger log = System.getLogger(DelegatingUserAgent.class.getName());
 
     private final UriResolver _uriResolver = new UriResolver();
     private ImageResourceLoader _imageResourceLoader;
@@ -144,7 +142,7 @@ public class DelegatingUserAgent implements UserAgentCallback, DocumentListener 
         try (InputStream in = IOUtil.getInputStream(resolvedUri)) {
             return XMLResource.load(in);
         } catch (IOException e) {
-            log.warn("Failed to load XML resource from {}", resolvedUri, e);
+            log.log(System.Logger.Level.WARNING, () -> "Failed to load XML resource from " + resolvedUri, e);
             return null;
         }
     }

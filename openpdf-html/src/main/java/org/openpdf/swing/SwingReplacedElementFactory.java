@@ -21,8 +21,6 @@ package org.openpdf.swing;
 
 import com.google.errorprone.annotations.CheckReturnValue;
 import org.jspecify.annotations.Nullable;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.w3c.dom.Element;
 import org.w3c.dom.Node;
 import org.openpdf.extend.ReplacedElement;
@@ -52,7 +50,7 @@ import static org.openpdf.util.ImageUtil.withGraphics;
  * A ReplacedElementFactory where Elements are replaced by Swing components.
  */
 public class SwingReplacedElementFactory implements ReplacedElementFactory {
-    private static final Logger log = LoggerFactory.getLogger(SwingReplacedElementFactory.class);
+    private static final System.Logger log = System.getLogger(SwingReplacedElementFactory.class.getName());
 
     /**
      * Cache of image components (ReplacedElements) for quick lookup, keyed by Element.
@@ -197,7 +195,8 @@ public class SwingReplacedElementFactory implements ReplacedElementFactory {
             });
             return new ImageReplacedElement(missingImage, cssWidth, cssHeight);
         } catch (Exception e) {
-            log.error("Failed to create image element of size {}x{}", cssWidth, cssHeight, e);
+            log.log(System.Logger.Level.ERROR,
+                    () -> "Failed to create image element of size %dx%d".formatted(cssWidth, cssHeight), e);
             return new EmptyReplacedElement(Math.max(cssWidth, 0), Math.max(cssHeight, 0));
         }
     }

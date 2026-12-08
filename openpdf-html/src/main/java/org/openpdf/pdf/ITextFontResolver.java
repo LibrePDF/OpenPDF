@@ -22,8 +22,6 @@ package org.openpdf.pdf;
 import org.openpdf.text.DocumentException;
 import org.openpdf.text.pdf.BaseFont;
 import org.jspecify.annotations.Nullable;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.w3c.dom.css.CSSPrimitiveValue;
 import org.openpdf.css.constants.CSSName;
 import org.openpdf.css.constants.IdentValue;
@@ -66,7 +64,7 @@ import static org.openpdf.util.FontUtil.isEmbeddedBase64Font;
 import static org.openpdf.util.SupportedEmbeddedFontTypes.getExtension;
 
 public class ITextFontResolver implements FontResolver {
-    private static final Logger log = LoggerFactory.getLogger(ITextFontResolver.class);
+    private static final System.Logger log = System.getLogger(ITextFontResolver.class.getName());
     private static final String OTF = ".otf";
     private static final String TTF = ".ttf";
     private static final String AFM = ".afm";
@@ -451,13 +449,14 @@ public class ITextFontResolver implements FontResolver {
             for (String family : families) {
                 FSFont font = resolveFont(family, size, weight, style);
                 if (font != null) {
-                    log.debug("Resolved font {}:{}:{} -> {}", family, weight, style, font);
+                    log.log(System.Logger.Level.DEBUG, "Resolved font {0}:{1}:{2} -> {3}", family, weight, style, font);
                     return font;
                 }
             }
         }
 
-        log.debug("Could not resolve font {}:{}:{} - fallback to Serif", Arrays.toString(families), weight, style);
+        log.log(System.Logger.Level.DEBUG, "Could not resolve font {0}:{1}:{2} - fallback to Serif",
+                Arrays.toString(families), weight, style);
         return resolveFont("Serif", size, weight, style);
     }
 
@@ -497,7 +496,7 @@ public class ITextFontResolver implements FontResolver {
         FontDescription result = _fontCache.get(cacheKey);
 
         if (result != null) {
-            log.debug("Resolved font {}:{}:{} -> {}", fontFamily, weight, style, result);
+            log.log(System.Logger.Level.DEBUG, "Resolved font {0}:{1}:{2} -> {3}", fontFamily, weight, style, result);
             return new ITextFSFont(result, size);
         }
 

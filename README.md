@@ -214,7 +214,7 @@ The `openpdf` artifact has no required dependencies. This is what each module of
 | Module                | Required                                               | Optional                           |
 |-----------------------|--------------------------------------------------------|------------------------------------|
 | `openpdf`             | None                                                   | BouncyCastle, Brotli4j             |
-| `openpdf-html`        | `openpdf`, `org.htmlunit:neko-htmlunit`                | `org.slf4j:slf4j-api` for logging  |
+| `openpdf-html`        | `openpdf`, `org.htmlunit:neko-htmlunit`                |                                    |
 | `openpdf-renderer`    | `openpdf`                                              |                                    |
 | `openpdf-kotlin`      | `openpdf`, `openpdf-html`, the Kotlin standard library |                                    |
 | `openpdf-fonts-extra` | `openpdf`                                              |                                    |
@@ -230,7 +230,8 @@ An optional dependency is not pulled in transitively. Add it to your project if 
   * PKIX/CMS (`org.bouncycastle:bcpkix-jdk18on`)
 * Brotli4j (`com.aayushatharva.brotli4j:brotli4j`) for Brotli stream compression (`/BrotliDecode`), see
   [Brotli4j](#brotli4j).
-* SLF4J (`org.slf4j:slf4j-api`) is used by some classes of `openpdf-html` for logging.
+* `openpdf-html` logs with the `System.Logger` of the JDK. To send its log messages to SLF4J, add
+  `org.slf4j:slf4j-jdk-platform-logging`.
 * Please refer to our [pom.xml](pom.xml) to see what version is needed.
 
 OpenPDF 4.0 no longer uses ICU4J, dom4j, JFreeChart, JCommon, Apache FOP and the Jakarta Servlet API. The

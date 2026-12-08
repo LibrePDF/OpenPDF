@@ -22,8 +22,6 @@ package org.openpdf.layout;
 
 import com.google.errorprone.annotations.CheckReturnValue;
 import org.jspecify.annotations.Nullable;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 import org.w3c.dom.EntityReference;
@@ -87,7 +85,7 @@ import static org.openpdf.layout.BoxBuilder.MarginDirection.VERTICAL;
  * the kind of content contained in a given block box.
  */
 public class BoxBuilder {
-    private static final Logger log = LoggerFactory.getLogger(BoxBuilder.class);
+    private static final System.Logger log = System.getLogger(BoxBuilder.class.getName());
 
     public enum MarginDirection {
         VERTICAL,
@@ -1204,7 +1202,8 @@ public class BoxBuilder {
             try {
                 return parseInt(attributeValue) - 1;
             } catch (NumberFormatException e) {
-                log.debug("Invalid attribute {}=\"{}\": {}", attributeName, attributeValue, e.toString());
+                log.log(System.Logger.Level.DEBUG,
+                        () -> "Invalid attribute %s=\"%s\": %s".formatted(attributeName, attributeValue, e));
             }
         }
         return null;
