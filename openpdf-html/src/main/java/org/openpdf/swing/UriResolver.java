@@ -3,6 +3,7 @@ package org.openpdf.swing;
 import com.google.errorprone.annotations.CheckReturnValue;
 import org.jspecify.annotations.Nullable;
 import org.openpdf.util.XRLog;
+import org.openpdf.util.UrlUtil;
 
 import java.io.File;
 import java.net.MalformedURLException;
@@ -26,7 +27,7 @@ public class UriResolver {
     public String resolveUri(final String uri) {
         if (_baseUri == null) { //first try to set a base URL
             try {
-                URL result = new URL(uri);
+                URL result = UrlUtil.toURL(uri);
                 setBaseUri(result.toExternalForm());
             } catch (MalformedURLException _) {
                 try {
@@ -38,11 +39,11 @@ public class UriResolver {
         }
         // test if the URI is valid; if not, try to assign the base url as its parent
         try {
-            return new URL(uri).toString();
+            return UrlUtil.toURL(uri).toString();
         } catch (MalformedURLException _) {
             XRLog.load(Level.FINE, "Could not read " + uri + " as a URL; may be relative. Testing using parent URL " + _baseUri);
             try {
-                URL result = new URL(new URL(_baseUri), uri);
+                URL result = UrlUtil.resolve(_baseUri, uri);
                 String ret = result.toString();
                 XRLog.load(Level.FINE, "Was able to read from " + uri + " using parent URL " + _baseUri);
                 return ret;

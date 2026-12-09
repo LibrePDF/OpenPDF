@@ -51,7 +51,6 @@ package org.openpdf.text.pdf;
 import org.openpdf.text.ExceptionConverter;
 import org.openpdf.text.pdf.crypto.AESCipher;
 import org.openpdf.text.pdf.crypto.ARCFOUREncryption;
-import org.openpdf.text.pdf.crypto.IVGenerator;
 import java.io.IOException;
 import java.io.OutputStream;
 
@@ -80,11 +79,11 @@ public class OutputStreamEncryption extends OutputStream {
             this.out = out;
             aes = (revision == AES_128) || (revision == AES_256_V3);
             if (aes) {
-                byte[] iv = IVGenerator.getIV();
                 byte[] nkey = new byte[len];
                 System.arraycopy(key, off, nkey, 0, len);
-                cipher = new AESCipher(true, nkey, iv);
-                write(iv);
+                cipher = AESCipher.forEncryption(nkey);
+                // the initialization vector is written unencrypted in front of the data (PDF 32000-1, 7.6.2)
+                out.write(cipher.getIV());
             } else {
                 arcfour = new ARCFOUREncryption();
                 arcfour.prepareARCFOURKey(key, off, len);

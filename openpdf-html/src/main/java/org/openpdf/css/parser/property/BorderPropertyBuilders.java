@@ -53,8 +53,8 @@ public class BorderPropertyBuilders {
 
             List<PropertyDeclaration> result = new ArrayList<>(3);
 
-            if (values.size() == 1 && values.get(0).getCssValueType() == CSS_INHERIT) {
-                CSSPrimitiveValue value = values.get(0);
+            if (values.size() == 1 && values.getFirst().getCssValueType() == CSS_INHERIT) {
+                CSSPrimitiveValue value = values.getFirst();
                 addAll(result, props[0], value, origin, important);
                 addAll(result, props[1], value, origin, important);
                 addAll(result, props[2], value, origin, important);

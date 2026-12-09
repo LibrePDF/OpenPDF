@@ -36,7 +36,7 @@ public class FSCMYKColor implements FSColor {
 
     private float validateColor(float c, String name) {
         if (c < 0 || c > 1) {
-            throw new IllegalArgumentException(String.format("%s %s is out of range [0, 1]", name, c));
+            throw new IllegalArgumentException("%s %s is out of range [0, 1]".formatted(name, c));
         }
         return c;
     }

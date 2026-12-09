@@ -115,6 +115,106 @@ class VeraPdfConformanceTest {
         assertCompliant(pdf, PDFAFlavour.PDFUA_1);
     }
 
+    @Test
+    void pdfUa1WithPdfUAConformance() throws Exception {
+        byte[] pdf = createPdfUaWithConformance(PdfWriter.PDFXNONE);
+
+        assertCompliant(pdf, PDFAFlavour.PDFUA_1);
+    }
+
+    @Test
+    void pdfA2aAndPdfUa1WithPdfUAConformance() throws Exception {
+        byte[] pdf = createPdfUaWithConformance(PdfWriter.PDFA2A);
+
+        assertCompliant(pdf, PDFAFlavour.PDFUA_1);
+        assertCompliant(pdf, PDFAFlavour.PDFA_2_A);
+    }
+
+    @Test
+    void pdfA3aAndPdfUa1WithPdfUAConformance() throws Exception {
+        byte[] pdf = createPdfUaWithConformance(PdfWriter.PDFA3A);
+
+        assertCompliant(pdf, PDFAFlavour.PDFUA_1);
+        assertCompliant(pdf, PDFAFlavour.PDFA_3_A);
+    }
+
+    @Test
+    void pdfUa2WithPdfUAConformance() throws Exception {
+        String title = "OpenPDF PDF/UA-2 test";
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        try (Document document = new Document(PageSize.A4)) {
+            PdfWriter writer = PdfWriter.getInstance(document, out);
+            writer.setPDFUAConformance(PdfWriter.PDFUA2);
+            writer.setLanguage("en-US");
+            document.addTitle(title);
+            document.open();
+            writeTaggedContent(writer, title);
+        }
+        byte[] pdf = out.toByteArray();
+
+        assertCompliant(pdf, PDFAFlavour.PDFUA_2);
+        // the same document is not PDF/UA-1, which is based on PDF 1.7
+        assertThat(validate(pdf, PDFAFlavour.PDFUA_1)).isNotEmpty();
+    }
+
+    @Test
+    void pdfUa1WithoutPdfUAConformanceIsNotCompliant() throws Exception {
+        String title = "Tagged, but not identified as PDF/UA";
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        try (Document document = new Document(PageSize.A4)) {
+            PdfWriter writer = PdfWriter.getInstance(document, out);
+            writer.setPdfVersion(PdfWriter.VERSION_1_7);
+            writer.setTagged();
+            document.addTitle(title);
+            document.open();
+            writeTaggedContent(writer, title);
+        }
+
+        assertThat(validate(out.toByteArray(), PDFAFlavour.PDFUA_1)).isNotEmpty();
+    }
+
+    private static byte[] createPdfUaWithConformance(int pdfaConformance) throws Exception {
+        String title = "OpenPDF PDF/UA test";
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        try (Document document = new Document(PageSize.A4)) {
+            PdfWriter writer = PdfWriter.getInstance(document, out);
+            writer.setPDFXConformance(pdfaConformance);
+            writer.setPDFUAConformance(PdfWriter.PDFUA1);
+            writer.setLanguage("en-US");
+            document.addTitle(title);
+            document.open();
+            if (pdfaConformance != PdfWriter.PDFXNONE) {
+                writer.setOutputIntents("sRGB IEC61966-2.1", null, "http://www.color.org", "sRGB IEC61966-2.1",
+                        ICC_Profile.getInstance(ColorSpace.CS_sRGB));
+            }
+
+            writeTaggedContent(writer, title);
+        }
+        return out.toByteArray();
+    }
+
+    /**
+     * Writes a heading, a paragraph and an image with alternative text as tagged content.
+     */
+    private static void writeTaggedContent(PdfWriter writer, String title) throws Exception {
+        BaseFont font = BaseFont.createFont("LiberationSerif-Regular.ttf", BaseFont.WINANSI, BaseFont.EMBEDDED,
+                true, readResource(FONT), null);
+        PdfContentByte cb = writer.getDirectContent();
+        PdfStructureElement root = new PdfStructureElement(writer.getStructureTreeRoot(), PdfName.DOCUMENT);
+        writeTaggedText(cb, new PdfStructureElement(root, new PdfName("H1")), font, 18, 790, title);
+        writeTaggedText(cb, new PdfStructureElement(root, PdfName.P), font, 12, 760,
+                "A tagged document made accessible with PdfWriter.setPDFUAConformance.");
+
+        PdfStructureElement figure = new PdfStructureElement(root, PdfName.FIGURE);
+        figure.put(PdfName.ALT, new PdfString("A test image"));
+        Image image = Image.getInstance(readResource("/imageTest/ImageTest.jpg"));
+        image.scaleToFit(200, 200);
+        image.setAbsolutePosition(72, 500);
+        cb.beginMarkedContentSequence(figure);
+        cb.addImage(image);
+        cb.endMarkedContentSequence();
+    }
+
     private static byte[] createPdfA(int conformance, boolean transparency) throws Exception {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         Document document = new Document(PageSize.A4);

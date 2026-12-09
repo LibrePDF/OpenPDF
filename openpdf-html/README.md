@@ -8,14 +8,25 @@ OpenPDF-html is a fork of [Flying Saucer](https://github.com/flyingsaucerproject
 
 The goal of this project is to upgrade and maintain the HTML-to-PDF rendering engine, ensuring support for modern web standards. This enables developers to generate high-quality PDF documents from HTML5 and CSS3 content using OpenPDF.
 
+## Getting Started
+
+OpenPDF-html requires Java 25 or later. Add it to your Maven project:
+
+```xml
+<dependency>
+  <groupId>com.github.librepdf</groupId>
+  <artifactId>openpdf-html</artifactId>
+  <version>4.0.0</version>
+</dependency>
+```
+
+It depends on `openpdf` and on [htmlunit-neko](https://github.com/HtmlUnit/htmlunit-neko) only. It has no logging dependency, see [Logging](#logging).
 
 ## License
 
-This project is licensed under the **GNU Lesser General Public License (LGPL)**.  
+This project is licensed under the **GNU Lesser General Public License (LGPL)**.
 
-[![License (LGPL version 2.1)](https://img.shields.io/badge/license-GNU%20LGPL%20version%202.1-blue.svg?style=flat-square)](http://opensource.org/licenses/LGPL-2.1)
-
-
+[![License (LGPL version 2.1)](https://img.shields.io/badge/license-GNU%20LGPL%20version%202.1-blue.svg?style=flat-square)](https://opensource.org/licenses/LGPL-2.1)
 
 ## Features
 
@@ -24,7 +35,9 @@ This project is licensed under the **GNU Lesser General Public License (LGPL)**.
 - Improved CSS3 compatibility
 - Seamless integration with OpenPDF
 - Modular architecture for easier maintenance and extension
-- API compatible with Flying saucer, except package names are org.openpdf instead of org.xhtmlrenderer.
+- API compatible with Flying Saucer, except that the package names are `org.openpdf` instead of `org.xhtmlrenderer`.
+- Written in modern Java, with a hand-written CSS tokenizer that handles malformed style sheets in linear time.
+- SVG images, inline `<svg>` or in `<img>`, drawn as vector graphics without extra dependencies, see [SVG](#svg).
 - Support of glyph layout for [DIN 91379](https://en.wikipedia.org/wiki/DIN_91379) and complex scripts, see [Wiki](https://github.com/LibrePDF/OpenPDF/wiki/Accents,-DIN-91379,-non-Latin-scripts).
 
 ### htmlunit-neko Parser Integration
@@ -46,17 +59,29 @@ import org.openpdf.resource.HtmlResource;
 import org.openpdf.resource.HtmlParserConfig;
 import org.w3c.dom.Document;
 
-// Parse HTML string with default settings
-HtmlResource resource = HtmlResource.load("<html><body><h1>Hello</h1></body></html>");
-Document doc = resource.getDocument();
+String html = "<html><body><h1>Hello</h1></body></html>";
 
-// Parse with custom configuration
+// Parse an HTML string with the default settings
+Document document = HtmlResource.load(html).getDocument();
+
+// Parse with a custom configuration
 HtmlParserConfig config = HtmlParserConfig.builder()
     .reportErrors(true)
     .allowSelfClosingTags(true)
     .encoding("UTF-8")
     .build();
-HtmlResource resource = HtmlResource.load(html, config);
+Document configured = HtmlResource.load(html, config).getDocument();
+```
+
+#### Configuring the Parser of a Rendered Document
+
+The same configuration applies to the documents that `ITextRenderer` renders:
+
+```java
+ITextRenderer renderer = new ITextRenderer();
+renderer.setDocumentFromString(html, null, HtmlParserConfig.builder()
+    .allowSelfClosingTags(true)
+    .build());
 ```
 
 #### Available Configuration Options
@@ -106,10 +131,40 @@ public class HelloWorldPdf {
             renderer.createPDF(outputStream);
         }
 
-        System.out.println("PDF created: flying-saucer-hello.pdf");
+        System.out.println("PDF created: openpdf-html-hello.pdf");
     }
 }
 ```
+
+## SVG
+
+Inline `<svg>` elements and SVG files in `<img src="...">`, including `data:image/svg+xml` URIs, are drawn as vector
+graphics in the PDF. The renderer is part of openpdf-html and needs no other library.
+
+```html
+<p>Logo: <img src="logo.svg" style="width: 120px"/></p>
+<svg width="200" height="100" viewBox="0 0 200 100">
+  <rect x="10" y="10" width="80" height="40" rx="5" fill="steelblue"/>
+  <text x="100" y="80" font-size="16">Vector text</text>
+</svg>
+```
+
+Supported are the basic shapes, `path`, `g`, `svg`, `use`, `symbol`, `text`, transforms, `viewBox`, fill, stroke,
+opacity and dashes, set with attributes or `style`, linear and radial gradients, clipping paths, masks and markers.
+Text uses the fonts of the document. Gradients on strokes and text are drawn in one color, the average of their stops.
+Patterns, filters, `image` and CSS style sheets inside SVG are not supported yet. Filters such as blurs work on pixels,
+which PDF can't draw, so elements with a filter are drawn without it.
+
+## Logging
+
+OpenPDF-html logs with the `System.Logger` of the JDK, under logger names such as `org.openpdf.load`,
+`org.openpdf.css-parse` and `org.openpdf.render`. Logging is off by default.
+
+- Turn it on with `XRLog.setLoggingEnabled(true)` or the system property `xr.util-logging.loggingEnabled=true`.
+- By default the messages go to `java.util.logging`.
+- To send them to SLF4J, add `org.slf4j:slf4j-jdk-platform-logging` together with an SLF4J binding.
+- To send them to Log4j, add `org.apache.logging.log4j:log4j-jpl`.
+- `XRLog.setLoggerImpl(...)` plugs in your own `XRLogger`.
 
 
 
@@ -132,7 +187,7 @@ Contributions are welcome! Feel free to submit issues, pull requests, or ideas t
 
 ## History
 
-OpenPDF-html is a fork of [Flying Saucer](https://github.com/flyingsaucerproject/flyingsaucer) forked in june 2025 and is used in accordance with the license https://github.com/flyingsaucerproject/flyingsaucer/blob/main/LICENSE-LGPL-2.1.txt
+OpenPDF-html is a fork of [Flying Saucer](https://github.com/flyingsaucerproject/flyingsaucer) forked in June 2025 and is used in accordance with its [license](https://github.com/flyingsaucerproject/flyingsaucer/blob/main/LICENSE-LGPL-2.1.txt).
 
 ## Flying Saucer – Origins
 

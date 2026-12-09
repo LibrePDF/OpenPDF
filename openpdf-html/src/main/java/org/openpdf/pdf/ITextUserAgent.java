@@ -71,8 +71,8 @@ public class ITextUserAgent extends NaiveUserAgent {
         }
         if (resource != null) {
             FSImage image = resource.getImage();
-            if (image instanceof ITextFSImage) {
-                image = (FSImage) ((ITextFSImage) resource.getImage()).clone();
+            if (image instanceof ITextFSImage textImage) {
+                image = (FSImage) textImage.clone();
             }
             return new ImageResource(resource.getImageUri(), image);
         } else {

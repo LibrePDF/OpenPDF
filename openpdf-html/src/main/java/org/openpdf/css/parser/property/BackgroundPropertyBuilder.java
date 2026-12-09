@@ -162,7 +162,7 @@ public class BackgroundPropertyBuilder extends AbstractPropertyBuilder {
 
                 PropertyBuilder builder = CSSName.getPropertyBuilder(CSSName.BACKGROUND_POSITION);
                 backgroundPosition = builder.buildDeclarations(
-                        CSSName.BACKGROUND_POSITION, v, origin, important).get(0);
+                        CSSName.BACKGROUND_POSITION, v, origin, important).getFirst();
             }
         }
 

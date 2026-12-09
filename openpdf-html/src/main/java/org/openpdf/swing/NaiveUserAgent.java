@@ -28,6 +28,7 @@ import org.openpdf.resource.ImageResource;
 import org.openpdf.resource.XMLResource;
 import org.openpdf.util.IOUtil;
 import org.openpdf.util.XRLog;
+import org.openpdf.util.UrlUtil;
 
 import javax.imageio.ImageIO;
 import java.awt.*;
@@ -160,10 +161,10 @@ public class NaiveUserAgent implements UserAgentCallback, DocumentListener {
      */
     @CheckReturnValue
     protected URLConnection openConnection(String uri) throws IOException {
-        URLConnection connection = new URL(uri).openConnection();
+        URLConnection connection = UrlUtil.toURL(uri).openConnection();
         connection.setRequestProperty("Accept", "*/*");
-        if (connection instanceof HttpURLConnection) {
-            connection = onHttpConnection((HttpURLConnection) connection);
+        if (connection instanceof HttpURLConnection httpConnection) {
+            connection = onHttpConnection(httpConnection);
         }
         return connection;
     }
@@ -230,7 +231,7 @@ public class NaiveUserAgent implements UserAgentCallback, DocumentListener {
     }
 
     private URL redirectTarget(URL from, String location) throws IOException {
-        URL target = new URL(from, location);
+        URL target = UrlUtil.resolve(from, location);
         String protocol = target.getProtocol();
         if (!"http".equalsIgnoreCase(protocol) && !"https".equalsIgnoreCase(protocol)) {
             throw new IOException("Redirect from " + from + " to a URL that is not http or https: " + target);
@@ -443,7 +444,7 @@ public class NaiveUserAgent implements UserAgentCallback, DocumentListener {
             }
             // Fall back to previous resolution using URL
             try {
-                return new URL(new URL(_baseURL), uri).toExternalForm();
+                return UrlUtil.resolve(_baseURL, uri).toExternalForm();
             } catch (MalformedURLException ex) {
                 t = ex;
             }

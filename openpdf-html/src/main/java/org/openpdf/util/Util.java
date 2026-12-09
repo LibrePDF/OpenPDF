@@ -22,22 +22,6 @@ package org.openpdf.util;
 import org.jspecify.annotations.Nullable;
 
 public class Util {
-    public static String replace(String source, String target, String replacement) {
-        StringBuilder output = new StringBuilder();
-        int n = 0;
-        while (true) {
-            int off = source.indexOf(target, n);
-            if (off == -1) {
-                output.append(source.substring(n));
-                break;
-            }
-            output.append(source, n, off);
-            output.append(replacement);
-            n = off + target.length();
-        }
-        return output.toString();
-    }
-
     public static boolean isNullOrEmpty(@Nullable String str) {
         return str == null || str.isEmpty();
     }

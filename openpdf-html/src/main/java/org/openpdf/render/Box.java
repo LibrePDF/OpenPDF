@@ -1028,7 +1028,7 @@ public abstract class Box implements Styleable {
 
     public void exportText(RenderingContext c, Writer writer) throws IOException {
         if (c.isPrint() && isRoot()) {
-            c.setPage(0, c.getRootLayer().getPages().get(0));
+            c.setPage(0, c.getRootLayer().getPages().getFirst());
             c.getPage().exportLeadingText(c, writer);
         }
         for (Box b : getChildren()) {

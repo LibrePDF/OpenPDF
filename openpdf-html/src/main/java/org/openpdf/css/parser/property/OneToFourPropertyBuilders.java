@@ -50,7 +50,7 @@ public abstract class OneToFourPropertyBuilders {
             switch (values.size()) {
                 case 1 -> {
                     decl1 = builder.buildDeclarations(
-                            cssName, values, origin, important).get(0);
+                            cssName, values, origin, important).getFirst();
 
                     result.add(copyOf(decl1, props[0]));
                     result.add(copyOf(decl1, props[1]));
@@ -60,9 +60,9 @@ public abstract class OneToFourPropertyBuilders {
 
                 case 2 -> {
                     decl1 = builder.buildDeclarations(
-                                    cssName, values.subList(0, 1), origin, important, false).get(0);
+                                    cssName, values.subList(0, 1), origin, important, false).getFirst();
                     decl2 = builder.buildDeclarations(
-                                    cssName, values.subList(1, 2), origin, important, false).get(0);
+                                    cssName, values.subList(1, 2), origin, important, false).getFirst();
 
                     result.add(copyOf(decl1, props[0]));
                     result.add(copyOf(decl2, props[1]));
@@ -72,11 +72,11 @@ public abstract class OneToFourPropertyBuilders {
 
                 case 3 -> {
                     decl1 = builder.buildDeclarations(
-                                    cssName, values.subList(0, 1), origin, important, false).get(0);
+                                    cssName, values.subList(0, 1), origin, important, false).getFirst();
                     decl2 = builder.buildDeclarations(
-                                    cssName, values.subList(1, 2), origin, important, false).get(0);
+                                    cssName, values.subList(1, 2), origin, important, false).getFirst();
                     decl3 = builder.buildDeclarations(
-                                    cssName, values.subList(2, 3), origin, important, false).get(0);
+                                    cssName, values.subList(2, 3), origin, important, false).getFirst();
 
                     result.add(copyOf(decl1, props[0]));
                     result.add(copyOf(decl2, props[1]));
@@ -86,13 +86,13 @@ public abstract class OneToFourPropertyBuilders {
 
                 case 4 -> {
                     decl1 = builder.buildDeclarations(
-                                    cssName, values.subList(0, 1), origin, important, false).get(0);
+                                    cssName, values.subList(0, 1), origin, important, false).getFirst();
                     decl2 = builder.buildDeclarations(
-                                    cssName, values.subList(1, 2), origin, important, false).get(0);
+                                    cssName, values.subList(1, 2), origin, important, false).getFirst();
                     decl3 = builder.buildDeclarations(
-                                    cssName, values.subList(2, 3), origin, important, false).get(0);
+                                    cssName, values.subList(2, 3), origin, important, false).getFirst();
                     decl4 = builder.buildDeclarations(
-                                    cssName, values.subList(3, 4), origin, important, false).get(0);
+                                    cssName, values.subList(3, 4), origin, important, false).getFirst();
 
                     result.add(copyOf(decl1, props[0]));
                     result.add(copyOf(decl2, props[1]));

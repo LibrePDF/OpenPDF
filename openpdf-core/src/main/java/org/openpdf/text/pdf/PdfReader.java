@@ -4186,12 +4186,14 @@ public class PdfReader implements PdfViewerPreferences, Closeable {
 
         private PageRefs(PdfReader reader) {
             this.reader = reader;
-            if (reader.partial) {
+            PdfObject count = reader.partial
+                    ? PdfReader.getPdfObjectRelease(reader.rootPages.get(PdfName.COUNT))
+                    : null;
+            if (count instanceof PdfNumber npages && npages.intValue() >= 0) {
                 refsp = new IntHashtable();
-                PdfNumber npages = (PdfNumber) PdfReader
-                        .getPdfObjectRelease(reader.rootPages.get(PdfName.COUNT));
                 sizep = npages.intValue();
             } else {
+                // without a usable /Count the pages can only be counted by reading the whole tree
                 readPages();
             }
         }

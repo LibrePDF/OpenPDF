@@ -29,28 +29,25 @@ public class BorderRadiusCorner {
 
     public BorderRadiusCorner(CSSName fromVal, CalculatedStyle style, CssContext ctx) {
         FSDerivedValue value = style.valueByName(fromVal);
-        if (value instanceof ListValue lv) {
-            PropertyValue first = (PropertyValue) lv.getValues().get(0);
-            PropertyValue second = lv.getValues().size() > 1 ? (PropertyValue) lv.getValues().get(1) : first;
+        switch (value) {
+            case ListValue lv -> {
+                PropertyValue first = (PropertyValue) lv.getValues().getFirst();
+                PropertyValue second = lv.getValues().size() > 1 ? (PropertyValue) lv.getValues().get(1) : first;
 
-            if (fromVal.equals(BORDER_TOP_LEFT_RADIUS) || fromVal.equals(BORDER_BOTTOM_RIGHT_RADIUS)) {
-                _right = calculate(fromVal, style, first, ctx);
-                _left = calculate(fromVal, style, second, ctx);
-            } else if (fromVal.equals(BORDER_TOP_RIGHT_RADIUS) || fromVal.equals(BORDER_BOTTOM_LEFT_RADIUS)) {
-                _left = calculate(fromVal, style, first, ctx);
-                _right = calculate(fromVal, style, second, ctx);
-            } else {
-                throw new IllegalArgumentException("Unknown border radius type: " + fromVal);
+                if (fromVal.equals(BORDER_TOP_LEFT_RADIUS) || fromVal.equals(BORDER_BOTTOM_RIGHT_RADIUS)) {
+                    _right = calculate(fromVal, style, first, ctx);
+                    _left = calculate(fromVal, style, second, ctx);
+                } else if (fromVal.equals(BORDER_TOP_RIGHT_RADIUS) || fromVal.equals(BORDER_BOTTOM_LEFT_RADIUS)) {
+                    _left = calculate(fromVal, style, first, ctx);
+                    _right = calculate(fromVal, style, second, ctx);
+                } else {
+                    throw new IllegalArgumentException("Unknown border radius type: " + fromVal);
+                }
             }
-        } else if (value instanceof LengthValue lv) {
-
-            if (lv.getStringValue().contains("%")) {
-                _left = _right = new Length(value.asFloat() / 100.0f, true);
-            } else {
-                _left = _right = new Length((int) lv.getFloatProportionalTo(fromVal, 0, ctx), false);
-            }
-        } else {
-            throw new IllegalArgumentException("Unknown length value: " + value);
+            case LengthValue lv when lv.getStringValue().contains("%") ->
+                    _left = _right = new Length(lv.asFloat() / 100.0f, true);
+            case LengthValue lv -> _left = _right = new Length((int) lv.getFloatProportionalTo(fromVal, 0, ctx), false);
+            case null, default -> throw new IllegalArgumentException("Unknown length value: " + value);
         }
     }
 

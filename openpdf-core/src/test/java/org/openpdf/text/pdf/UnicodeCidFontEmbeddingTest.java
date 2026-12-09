@@ -241,8 +241,8 @@ class UnicodeCidFontEmbeddingTest {
     }
 
     /**
-     * Edge case of issue #1647: with FOP glyph substitution enabled (the default when FOP
-     * is on the class path), the glyph code CID path stays in effect and the font keeps
+     * Edge case of issue #1647: with glyph substitution enabled, the glyph code CID path
+     * stays in effect and the font keeps
      * CIDToGIDMap /Identity. The diacritics must still render through their glyphs and
      * extract back to the field value.
      */

@@ -35,8 +35,8 @@ import org.openpdf.resource.XMLResource;
 import org.openpdf.simple.NoNamespaceHandler;
 import org.openpdf.simple.extend.FormSubmissionListener;
 import org.openpdf.util.Configuration;
-import org.openpdf.util.Uu;
 import org.openpdf.util.XRLog;
+import org.openpdf.util.UrlUtil;
 import org.xml.sax.InputSource;
 
 import javax.swing.*;
@@ -140,7 +140,7 @@ public abstract class BasicPanel extends RootPanel implements FormSubmissionList
             }
             long after = System.currentTimeMillis();
             if (Configuration.isTrue("xr.incremental.repaint.print-timing", false)) {
-                Uu.p("repaint took ms: " + (after - start));
+                XRLog.general("repaint took ms: " + (after - start));
             }
         } catch (Error | RuntimeException t) {
             if (hasDocumentListeners()) {
@@ -393,7 +393,7 @@ public abstract class BasicPanel extends RootPanel implements FormSubmissionList
     @CheckReturnValue
     public URL getURL() {
         try {
-            return new URL(getSharedContext().getUac().getBaseURL());
+            return UrlUtil.toURL(getSharedContext().getUac().getBaseURL());
         } catch (MalformedURLException e) {
             throw new RuntimeException(e);
         }

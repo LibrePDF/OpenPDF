@@ -93,7 +93,7 @@ public class StandardDecryption {
                 len -= left;
                 ivptr += left;
                 if (ivptr == iv.length) {
-                    cipher = new AESCipher(false, key, iv);
+                    cipher = AESCipher.forDecryption(key, iv);
                     initiated = true;
                     if (len > 0) {
                         return cipher.update(b, off, len);

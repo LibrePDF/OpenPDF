@@ -23,10 +23,21 @@ import org.openpdf.css.constants.IdentValue;
 
 import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
+import org.jspecify.annotations.Nullable;
 
 import static java.util.Locale.ROOT;
 
 public class CounterFunction {
+    /** The largest number that roman numerals show, as in CSS. */
+    private static final int MAX_ROMAN = 3999;
+    /** The symbols of the list styles that show a symbol instead of the counter value. */
+    private static final Map<IdentValue, String> SYMBOLS = Map.of(
+            IdentValue.DISC, "•",
+            IdentValue.CIRCLE, "◦",
+            IdentValue.SQUARE, "▪",
+            IdentValue.NONE, "");
+
     private final IdentValue _listStyleType;
     private int _counterValue;
     private List<Integer> _counterValues;
@@ -58,20 +69,53 @@ public class CounterFunction {
         return sb.toString();
     }
 
+    /**
+     * Returns the text of a counter value in a list style, as the CSS functions {@code counter()} and
+     * {@code counters()} show it. The symbol styles {@code disc}, {@code circle} and {@code square} show their
+     * symbol, and {@code none} shows nothing. A value outside the range of a style, such as 0 in
+     * {@code lower-alpha} or 4000 in {@code upper-roman}, is shown as a decimal number, as CSS specifies.
+     *
+     * @param listStyle   the list style
+     * @param listCounter the counter value
+     * @return the text
+     */
     public static String createCounterText(IdentValue listStyle, int listCounter) {
+        String symbol = SYMBOLS.get(listStyle);
+        if (symbol != null) {
+            return symbol;
+        }
+        String letters = alphabeticOrRoman(listStyle, listCounter);
+        if (letters != null) {
+            return letters;
+        }
+        if (listStyle == IdentValue.DECIMAL_LEADING_ZERO && listCounter >= 0 && listCounter < 10) {
+            return "0" + listCounter;
+        }
+        return Integer.toString(listCounter);
+    }
+
+    /**
+     * Returns the counter value in letters or roman numerals, or {@code null} if the style is neither or the value is
+     * outside its range.
+     */
+    @Nullable
+    private static String alphabeticOrRoman(IdentValue listStyle, int listCounter) {
+        if (listCounter < 1) {
+            return null;
+        }
         if (listStyle == IdentValue.LOWER_LATIN || listStyle == IdentValue.LOWER_ALPHA) {
             return toLatin(listCounter).toLowerCase(ROOT);
-        } else if (listStyle == IdentValue.UPPER_LATIN || listStyle == IdentValue.UPPER_ALPHA) {
-            return toLatin(listCounter).toUpperCase(ROOT);
-        } else if (listStyle == IdentValue.LOWER_ROMAN) {
-            return toRoman(listCounter).toLowerCase(ROOT);
-        } else if (listStyle == IdentValue.UPPER_ROMAN) {
-            return toRoman(listCounter).toUpperCase(ROOT);
-        } else if (listStyle == IdentValue.DECIMAL_LEADING_ZERO) {
-            return (listCounter >= 10 ? "" : "0") + listCounter;
-        } else { // listStyle == IdentValue.DECIMAL or anything else
-            return Integer.toString(listCounter);
         }
+        if (listStyle == IdentValue.UPPER_LATIN || listStyle == IdentValue.UPPER_ALPHA) {
+            return toLatin(listCounter);
+        }
+        if (listCounter > MAX_ROMAN) {
+            return null;
+        }
+        if (listStyle == IdentValue.LOWER_ROMAN) {
+            return toRoman(listCounter).toLowerCase(ROOT);
+        }
+        return listStyle == IdentValue.UPPER_ROMAN ? toRoman(listCounter) : null;
     }
 
 

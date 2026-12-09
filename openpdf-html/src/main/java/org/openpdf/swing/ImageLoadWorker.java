@@ -37,15 +37,24 @@ import java.util.logging.Level;
  * the current screen's graphics configuration. If an image cannot be loaded (network failure), a 1 x 1 pixel image
  * will be returned instead and the problem will be logged.
  */
-class ImageLoadWorker extends Thread {
+class ImageLoadWorker implements Runnable {
     private static final AtomicInteger counter = new AtomicInteger(0);
     private final ImageLoadQueue queue;
 
-    public ImageLoadWorker(ImageLoadQueue queue) {
+    ImageLoadWorker(ImageLoadQueue queue) {
         this.queue = queue;
-        setDaemon(true);
-        setPriority(Thread.MIN_PRIORITY);
-        setName("ImageLoadWorker(" + counter.incrementAndGet() + ")");
+    }
+
+    /**
+     * Starts a worker on a virtual thread, which does not keep the JVM alive.
+     *
+     * @param queue the queue the worker takes its items from
+     * @return the thread of the worker
+     */
+    static Thread start(ImageLoadQueue queue) {
+        return Thread.ofVirtual()
+                .name("ImageLoadWorker(" + counter.incrementAndGet() + ")")
+                .start(new ImageLoadWorker(queue));
     }
 
     @Override
@@ -60,12 +69,13 @@ class ImageLoadWorker extends Thread {
                 final ImageResource ir = ImageResourceLoader.loadImageResourceFromUri(loadItem._uri);
                 FSImage awtfsImage = ir.getImage();
                 BufferedImage newImg = ((AWTFSImage) awtfsImage).getImage();
-                XRLog.load(Level.FINE, this + ", loaded " + loadItem._uri);
+                XRLog.load(Level.FINE, Thread.currentThread().getName() + ", loaded " + loadItem._uri);
 
                 loadItem._imageResourceLoader.loaded(ir, newImg.getWidth(), newImg.getHeight());
                 final boolean wasScaled;
                 if (loadItem.haveTargetDimensions() && !ir.hasDimensions(loadItem._targetWidth, loadItem._targetHeight)) {
-                    XRLog.load(Level.FINE, this + ", scaling " + loadItem._uri + " to " + loadItem._targetWidth + ", " + loadItem._targetHeight);
+                    XRLog.load(Level.FINE, Thread.currentThread().getName() + ", scaling " + loadItem._uri
+                            + " to " + loadItem._targetWidth + ", " + loadItem._targetHeight);
                     newImg = ImageUtil.getScaledInstance(newImg, loadItem._targetWidth, loadItem._targetHeight);
                     ImageResource sir = new ImageResource(ir.getImageUri(), AWTFSImage.createImage(newImg));
                     loadItem._imageResourceLoader.loaded(sir, newImg.getWidth(), newImg.getHeight());

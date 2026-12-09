@@ -42,6 +42,7 @@ import org.openpdf.render.BlockBox;
 import org.openpdf.render.PageBox;
 import org.openpdf.render.RenderingContext;
 import org.openpdf.render.ViewportBox;
+import org.openpdf.resource.HtmlParserConfig;
 import org.openpdf.resource.XMLResource;
 import org.openpdf.simple.extend.XhtmlNamespaceHandler;
 import org.openpdf.util.Configuration;
@@ -225,6 +226,17 @@ public class ITextRenderer {
         setDocument(parse(content), baseUrl);
     }
 
+    /**
+     * Sets the document to render from a string, parsed by the HTML parser of htmlunit-neko configured as given.
+     *
+     * @param content the HTML document
+     * @param baseUrl the URL that relative URLs in the document are resolved against, or null
+     * @param config the configuration of the HTML parser
+     */
+    public final void setDocumentFromString(String content, @Nullable String baseUrl, HtmlParserConfig config) {
+        setDocument(XMLResource.load(content, config).getDocument(), baseUrl);
+    }
+
     private Document parse(String content) {
         try (var is = new StringReader(content)) {
             return XMLResource.load(new InputSource(is)).getDocument();
@@ -338,7 +350,7 @@ public class ITextRenderer {
         List<PageBox> pages = _root.getLayer().getPages();
 
         RenderingContext c = newRenderingContext(initialPageNo);
-        PageBox firstPage = pages.get(0);
+        PageBox firstPage = pages.getFirst();
         org.openpdf.text.Rectangle firstPageSize =
                 new org.openpdf.text.Rectangle(0, 0, firstPage.getWidth(c) / _dotsPerPoint,
                         firstPage.getHeight(c) / _dotsPerPoint);
@@ -371,7 +383,7 @@ public class ITextRenderer {
 
         RenderingContext c = newRenderingContext(initialPageNo);
 
-        PageBox firstPage = pages.get(0);
+        PageBox firstPage = pages.getFirst();
 
         int pageWidth = calculateWidth(c, firstPage);
 

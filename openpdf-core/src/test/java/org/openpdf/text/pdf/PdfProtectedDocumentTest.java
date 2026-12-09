@@ -114,10 +114,9 @@ public class PdfProtectedDocumentTest {
         PdfObject overrideFileId = new PdfLiteral("<123><123>".getBytes());
 
         byte[] documentBytes;
-        byte[] expectedDigestPreClose = null;
-        byte[] expectedDigestClose = null;
 
-        // Sign and compare the generated range
+        // Sign and compare the generated range. Every run encrypts the new objects with new random initialization
+        // vectors, so the runs differ from each other, but the range of a run must not change when it is closed.
         for (int i = 0; i < 10; i++) {
             try (InputStream is = getClass().getResourceAsStream("/open_protected.pdf");
                     ByteArrayOutputStream baos = new ByteArrayOutputStream();
@@ -144,12 +143,6 @@ public class PdfProtectedDocumentTest {
                 sap.preClose(exc);
 
                 byte[] result = Utilities.toByteArray(sap.getRangeStream());
-                byte[] sha256 = getSHA256(result);
-                if (expectedDigestPreClose == null) {
-                    expectedDigestPreClose = sha256;
-                } else {
-                    assertArrayEquals(expectedDigestPreClose, sha256);
-                }
 
                 PdfDictionary update = new PdfDictionary();
                 update.put(PdfName.CONTENTS, new PdfString("aaaa").setHexWriting(true));
@@ -157,13 +150,6 @@ public class PdfProtectedDocumentTest {
 
                 byte[] resultClose = Utilities.toByteArray(sap.getRangeStream());
                 assertArrayEquals(result, resultClose);
-
-                byte[] sha256Close = getSHA256(resultClose);
-                if (expectedDigestClose == null) {
-                    expectedDigestClose = sha256Close;
-                } else {
-                    assertArrayEquals(expectedDigestClose, sha256Close);
-                }
 
                 documentBytes = baos.toByteArray();
             }

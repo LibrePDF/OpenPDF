@@ -50,7 +50,6 @@
 package org.openpdf.text;
 
 import org.openpdf.text.error_messages.MessageLocalization;
-import org.openpdf.text.pdf.FopGlyphProcessor;
 import org.openpdf.text.pdf.GlyphLayoutManager;
 import org.openpdf.text.pdf.PdfDate;
 import java.io.IOException;
@@ -216,7 +215,7 @@ public class Document implements DocListener {
     protected int chapternumber = 0;
     /**
      * Text rendering options, including the default language of the document and a flag to enable font glyph
-     * substitution (if FOP is available)
+     * substitution
      *
      * @since 3.1.15
      */
@@ -239,7 +238,7 @@ public class Document implements DocListener {
      * @return
      */
     public Document setGlyphLayoutManager(GlyphLayoutManager glyphLayoutManager) {
-        setGlyphSubstitutionEnabled(false); // Use either FopGlyphSubstition or GlyphLayoutManager, not both.
+        setGlyphSubstitutionEnabled(false); // Use either glyph substitution or GlyphLayoutManager, not both.
         this.glyphLayoutManager = glyphLayoutManager;
         return this;
     }
@@ -1023,10 +1022,10 @@ public class Document implements DocListener {
     }
 
     /**
-     * The default language of the document. Can be set to values like "en_US". This language is used in
-     * FopGlyphProcessor to determine which glyphs are to be substituted.
+     * The default language of the document. Can be set to an OpenType language tag such as "THA" or "ENG". Glyph
+     * substitution uses the glyphs the font has for this language.
      * <p/>
-     * The default "dflt" means that all glyphs which can be replaced will be substituted.
+     * The default "dflt" uses the glyphs of the default language of the script of the text.
      *
      * @return the current document language
      */
@@ -1035,10 +1034,10 @@ public class Document implements DocListener {
     }
 
     /**
-     * The new document language. This language is used in FopGlyphProcessor to determine which glyphs are to be
-     * substituted.
+     * The new document language, an OpenType language tag such as "THA" or "ENG". Glyph substitution uses the glyphs
+     * the font has for this language.
      * <p/>
-     * The default "dflt" means that all glyphs which can be replaced will be substituted.
+     * The default "dflt" uses the glyphs of the default language of the script of the text.
      *
      * @param documentLanguage the wanted language
      */
@@ -1057,10 +1056,11 @@ public class Document implements DocListener {
     }
 
     /**
-     * Set a flag that determine whether glyph substion is enabled when FOP is available.
+     * Set a flag that determines whether the glyphs of TrueType and OpenType fonts with Identity-H encoding are
+     * substituted with the GSUB table of the font, for example to use ligatures. Glyph substitution is enabled by
+     * default.
      *
      * @param glyphSubstitutionEnabled the glyph substitution enabled flag
-     * @see FopGlyphProcessor
      * @see #setDocumentLanguage(String)
      */
     public void setGlyphSubstitutionEnabled(boolean glyphSubstitutionEnabled) {

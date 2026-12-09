@@ -47,7 +47,7 @@ public class ImageResourceLoader {
             this._loadQueue = new ImageLoadQueue();
             final int workerCount = Configuration.valueAsInt("xr.image.background.workers", 5);
             for (int i = 0; i < workerCount; i++) {
-                new ImageLoadWorker(_loadQueue).start();
+                ImageLoadWorker.start(_loadQueue);
             }
         } else {
             this._loadQueue = null;

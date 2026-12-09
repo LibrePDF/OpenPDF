@@ -190,7 +190,7 @@ public class FSLinearGradient {
         stopPoints.add(new StopValue(new FSRGBColor(0, 0, 0, 0)));
         stopPoints.add(new StopValue(new FSRGBColor(0, 0, 0, 0.0001f)));
 
-        stopPoints.get(0).dotsValue = 0f;
+        stopPoints.getFirst().dotsValue = 0f;
         stopPoints.get(1).dotsValue = 1f;
     }
 
@@ -241,7 +241,7 @@ public class FSLinearGradient {
             return;
         }
 
-        if (GeneralUtil.ciEquals(params.get(0).getStringValue(), "to")) {
+        if (GeneralUtil.ciEquals(params.getFirst().getStringValue(), "to")) {
             // The "to" keyword is followed by one or two position
             // idents (in any order).
             // linear-gradient( to left top, blue, red);
@@ -314,12 +314,12 @@ public class FSLinearGradient {
                 constructZero();
                 return;
             }
-        } else if (params.get(0).getPrimitiveType() == CSSPrimitiveValue.CSS_DEG) {
+        } else if (params.getFirst().getPrimitiveType() == CSSPrimitiveValue.CSS_DEG) {
             // linear-gradient(45deg, ...)
-            endPointsFromAngle(params.get(0).getFloatValue(), width, height);
-        } else if (params.get(0).getPrimitiveType() == CSSPrimitiveValue.CSS_RAD) {
+            endPointsFromAngle(params.getFirst().getFloatValue(), width, height);
+        } else if (params.getFirst().getPrimitiveType() == CSSPrimitiveValue.CSS_RAD) {
             // linear-gradient(2rad, ...)
-            endPointsFromAngle(rad2deg(params.get(0).getFloatValue()), width, height);
+            endPointsFromAngle(rad2deg(params.getFirst().getFloatValue()), width, height);
         } else {
             // linear-gradient function must begin with the word 'to' or an angle.
             constructZero();
@@ -378,10 +378,8 @@ public class FSLinearGradient {
         float nextValue = 100f;
         float increment = 0f;
 
-        // TODO: Confirm below is correct, no divide by zero and
-        // no endless loop.
-
-        // Now normalize those stop points without a length.
+        // Now place the stop points without a length evenly between the stop points before and after them. The
+        // loops are bounded by the number of stop points, and k > j - 1, so the division is never by zero.
         for (int j = 1; j < stopPoints.size(); j++) {
             if (j + 1 < stopPoints.size() && stopPoints.get(j).dotsValue == null && increment == 0f) {
                 int k = j + 1;
@@ -393,9 +391,9 @@ public class FSLinearGradient {
                     }
                 }
 
-                // k now contains the number of values that we had to skip to find a provided
-                // value. We use this to get the increment for unprovided values.
-                increment = (nextValue - lastValue) / k;
+                // k is the index of the next stop point with a length, and j - 1 the index of the last one, so
+                // there are k - (j - 1) equal steps between them.
+                increment = (nextValue - lastValue) / (k - (j - 1));
             }
 
             if (stopPoints.get(j).dotsValue != null) {

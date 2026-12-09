@@ -22,7 +22,6 @@ package org.openpdf.util;
 
 import com.google.errorprone.annotations.CheckReturnValue;
 import org.jspecify.annotations.Nullable;
-import org.slf4j.LoggerFactory;
 
 import java.io.BufferedInputStream;
 import java.io.File;
@@ -93,7 +92,7 @@ import static java.nio.file.Files.newInputStream;
  */
 @SuppressWarnings("NonConstantLogger")
 public class Configuration {
-    private static final org.slf4j.Logger log = LoggerFactory.getLogger(Configuration.class);
+    private static final System.Logger log = System.getLogger(Configuration.class.getName());
 
     /**
      * Our backing data store of properties.
@@ -169,7 +168,7 @@ public class Configuration {
 
     private void handleUnexpectedExceptionOnInit(Exception e) {
         err.println("Could not initialize configuration for Flying Saucer library. Message is: " + e.getMessage());
-        log.error(e.toString(), e);
+        log.log(System.Logger.Level.ERROR, e.toString(), e);
     }
 
     /**
@@ -236,7 +235,7 @@ public class Configuration {
      */
     private void warning(String msg, Throwable th) {
         warning(msg);
-        log.error(msg, th);
+        log.log(System.Logger.Level.ERROR, msg, th);
     }
 
     /**
@@ -269,7 +268,9 @@ public class Configuration {
     private Properties loadDefaultProperties() {
         try (InputStream readStream = GeneralUtil.openStreamFromClasspath(new DefaultCSSMarker(), SF_FILE_NAME)) {
             if (readStream == null) {
-                log.warn("No configuration files found in classpath using URL {}, resorting to hard-coded fallback properties.", SF_FILE_NAME);
+                log.log(System.Logger.Level.WARNING,
+                        () -> "No configuration files found in classpath using URL " + SF_FILE_NAME
+                                + ", resorting to hard-coded fallback properties.");
                 return newFallbackProperties();
             } else {
                 Properties properties = new Properties();
@@ -303,7 +304,7 @@ public class Configuration {
             }
         } else {
             try {
-                URL url = new URL(uri);
+                URL url = UrlUtil.toURL(uri);
                 try (InputStream in = new BufferedInputStream(url.openStream())) {
                     info("Found config override URI " + uri);
                     temp.load(in);
@@ -356,7 +357,7 @@ public class Configuration {
             return Path.of(System.getProperty("user.home"), ".flyingsaucer", confFileName).toString();
         } catch (SecurityException e) {
             // can happen in a sandbox
-            log.warn("Cannot read file '{}': {}", confFileName, e.toString());
+            log.log(System.Logger.Level.WARNING, () -> "Cannot read file '%s': %s".formatted(confFileName, e));
             return null;
         }
     }
@@ -405,7 +406,7 @@ public class Configuration {
             }
         } catch (SecurityException e) {
             // skip, this will happen in Web Start or sandbox
-            log.warn("Cannot read system properties: {}", e.toString());
+            log.log(System.Logger.Level.WARNING, () -> "Cannot read system properties: " + e);
         }
         fine("Configuration: " + cnt + " FS properties added from System properties.");
     }
@@ -759,8 +760,6 @@ public class Configuration {
         Properties props = new Properties();
         props.setProperty("xr.css.user-agent-default-css", "/resources/css/");
         props.setProperty("xr.test.files.hamlet", "/demos/browser/xhtml/hamlet.xhtml");
-        props.setProperty("xr.simple-log-format", "{1} {2}:: {5}");
-        props.setProperty("xr.simple-log-format-throwable", "{1} {2}:: {5}");
         props.setProperty("xr.test-config-byte", "8");
         props.setProperty("xr.test-config-short", "16");
         props.setProperty("xr.test-config-int", "100");
@@ -769,22 +768,6 @@ public class Configuration {
         props.setProperty("xr.test-config-double", "4000.50D");
         props.setProperty("xr.test-config-boolean", "true");
         props.setProperty("xr.util-logging.loggingEnabled", "false");
-        props.setProperty("xr.util-logging.handlers", "java.util.logging.ConsoleHandler");
-        props.setProperty("xr.util-logging.use-parent-handler", "false");
-        props.setProperty("xr.util-logging.java.util.logging.ConsoleHandler.level", "INFO");
-        props.setProperty("xr.util-logging.java.util.logging.ConsoleHandler.formatter", "org.openpdf.util.XRSimpleLogFormatter");
-        props.setProperty("xr.util-logging.org.openpdf.level", "ALL");
-        props.setProperty("xr.util-logging.org.openpdf.config.level", "ALL");
-        props.setProperty("xr.util-logging.org.openpdf.exception.level", "ALL");
-        props.setProperty("xr.util-logging.org.openpdf.general.level", "ALL");
-        props.setProperty("xr.util-logging.org.openpdf.init.level", "ALL");
-        props.setProperty("xr.util-logging.org.openpdf.load.level", "ALL");
-        props.setProperty("xr.util-logging.org.openpdf.load.xml-entities.level", "ALL");
-        props.setProperty("xr.util-logging.org.openpdf.match.level", "ALL");
-        props.setProperty("xr.util-logging.org.openpdf.cascade.level", "ALL");
-        props.setProperty("xr.util-logging.org.openpdf.css-parse.level", "ALL");
-        props.setProperty("xr.util-logging.org.openpdf.layout.level", "ALL");
-        props.setProperty("xr.util-logging.org.openpdf.render.level", "ALL");
         props.setProperty("xr.load.xml-reader", "default");
         props.setProperty("xr.load.configure-features", "false");
         props.setProperty("xr.load.validation", "false");
@@ -822,7 +805,7 @@ public class Configuration {
             return System.getProperty(name);
         } catch (SecurityException e) {
             // can happen in sandbox
-            log.warn("Cannot read system property '{}': {}", name, e.toString());
+            log.log(System.Logger.Level.WARNING, () -> "Cannot read system property '%s': %s".formatted(name, e));
             return null;
         }
     }

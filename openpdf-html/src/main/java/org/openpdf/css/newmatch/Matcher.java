@@ -41,15 +41,12 @@ import org.openpdf.util.XRLog;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
-import java.util.HashSet;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.concurrent.ConcurrentHashMap;
 
-import static java.util.Collections.synchronizedMap;
-import static java.util.Collections.synchronizedSet;
 import static java.util.Comparator.comparingLong;
 import static java.util.Objects.requireNonNullElseGet;
 import static org.openpdf.css.newmatch.Selector.Axis.IMMEDIATE_SIBLING_AXIS;
@@ -66,10 +63,10 @@ public class Matcher {
     private final TreeResolver _treeRes;
     private final StylesheetFactory _styleFactory;
 
-    private final Map<Node, Mapper> _map = synchronizedMap(new HashMap<>());
+    private final Map<Node, Mapper> _map = new ConcurrentHashMap<>();
 
     //handle dynamic
-    private final Set<Node> _hoverElements = synchronizedSet(new HashSet<>(0));
+    private final Set<Node> _hoverElements = ConcurrentHashMap.newKeySet();
     private final List<PageRule> _pageRules = new ArrayList<>(0);
     private final List<FontFaceRule> _fontFaceRules = new ArrayList<>(0);
 
@@ -314,8 +311,7 @@ public class Matcher {
          */
         @Nullable
         public CascadedStyle getPECascadedStyle(String pseudoElement) {
-            Iterator<Map.Entry<String, List<Selector>>> si = pseudoSelectors.entrySet().iterator();
-            if (!si.hasNext()) {
+            if (pseudoSelectors.isEmpty()) {
                 return null;
             }
             List<Selector> pe = pseudoSelectors.get(pseudoElement);

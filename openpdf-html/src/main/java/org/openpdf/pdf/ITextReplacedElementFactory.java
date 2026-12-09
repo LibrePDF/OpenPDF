@@ -28,11 +28,14 @@ import org.openpdf.extend.UserAgentCallback;
 import org.openpdf.layout.LayoutContext;
 import org.openpdf.render.BlockBox;
 import org.openpdf.simple.extend.FormSubmissionListener;
+import org.openpdf.svg.SvgLoader;
+import org.openpdf.util.XRLog;
 
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.logging.Level;
 
 public class ITextReplacedElementFactory implements ReplacedElementFactory {
     private final ITextOutputDevice _outputDevice;
@@ -55,8 +58,13 @@ public class ITextReplacedElementFactory implements ReplacedElementFactory {
 
         String nodeName = e.getNodeName();
         switch (nodeName) {
-            case "img":
+            case "img" -> {
                 String srcAttr = e.getAttribute("src");
+                if (!srcAttr.isEmpty() && SvgLoader.isSvg(srcAttr)) {
+                    Element svg = loadSvg(uac, srcAttr);
+                    return svg == null ? null
+                            : SvgReplacedElement.create(svg, cssWidth, cssHeight, c.getDotsPerPixel());
+                }
                 if (!srcAttr.isEmpty()) {
                     FSImage fsImage = uac.getImageResource(srcAttr).getImage();
                     if (fsImage != null) {
@@ -66,30 +74,25 @@ public class ITextReplacedElementFactory implements ReplacedElementFactory {
                         return new ITextImageElement(fsImage);
                     }
                 }
-
-                break;
-            case "input":
+            }
+            case "svg" -> {
+                return SvgReplacedElement.create(e, cssWidth, cssHeight, c.getDotsPerPixel());
+            }
+            case "input" -> {
                 String type = e.getAttribute("type");
-                switch (type) {
-                    case "hidden":
-                        return new EmptyReplacedElement(1, 1);
-                    case "checkbox":
-                        return new CheckboxFormField(c, box, cssWidth, cssHeight);
-                    case "radio":
+                return switch (type) {
+                    case "hidden" -> new EmptyReplacedElement(1, 1);
+                    case "checkbox" -> new CheckboxFormField(c, box, cssWidth, cssHeight);
+                    case "radio" -> {
                         RadioButtonFormField result = new RadioButtonFormField(
                                 this, c, box, cssWidth, cssHeight);
                         saveResult(e, result);
-                        return result;
-                    default:
-                        return new TextFormField(c, box, cssWidth, cssHeight);
-                }
-            /*
-             } else if (nodeName.equals("select")) {//TODO Support select
-             return new SelectFormField(c, box, cssWidth, cssHeight);
-             } else if (isTextarea(e)) {//TODO Review if this is needed the textarea item prints fine currently
-             return new TextAreaFormField(c, box, cssWidth, cssHeight);
-             */
-            case "bookmark":
+                        yield result;
+                    }
+                    default -> new TextFormField(c, box, cssWidth, cssHeight);
+                };
+            }
+            case "bookmark" -> {
                 // HACK Add box as named anchor and return placeholder
                 if (e.hasAttribute("name")) {
                     String name = e.getAttribute("name");
@@ -97,9 +100,34 @@ public class ITextReplacedElementFactory implements ReplacedElementFactory {
                     return new BookmarkElement(name);
                 }
                 return new BookmarkElement(null);
+            }
         }
 
         return null;
+    }
+
+    /**
+     * Loads the SVG file of an {@code <img>}, or returns {@code null} if it can't be read.
+     */
+    @Nullable
+    private static Element loadSvg(UserAgentCallback uac, String src) {
+        try {
+            byte[] bytes = SvgLoader.isDataUri(src)
+                    ? SvgLoader.decodeDataUri(src)
+                    : uac.getBinaryResource(uac.resolveURI(src));
+            Element svg = bytes == null ? null : SvgLoader.parse(bytes);
+            if (svg == null) {
+                XRLog.load(Level.WARNING, "Can't read the SVG image " + abbreviate(src));
+            }
+            return svg;
+        } catch (RuntimeException e) {
+            XRLog.load(Level.WARNING, "Can't read the SVG image " + abbreviate(src) + ": " + e.getMessage());
+            return null;
+        }
+    }
+
+    private static String abbreviate(String src) {
+        return src.length() > 100 ? src.substring(0, 100) + "..." : src;
     }
 
     private void saveResult(Element e, RadioButtonFormField result) {

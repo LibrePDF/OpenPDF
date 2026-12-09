@@ -1,7 +1,7 @@
 package org.openpdf.simple;
 
 import org.jspecify.annotations.Nullable;
-import org.openpdf.util.Uu;
+import org.openpdf.util.XRLog;
 
 import java.awt.*;
 import java.awt.print.PageFormat;
@@ -85,7 +85,7 @@ public class XHTMLPrintable implements Printable {
 
             return Printable.PAGE_EXISTS;
         } catch (Exception ex) {
-            Uu.p(ex);
+            XRLog.exception(ex.getMessage(), ex);
             return Printable.NO_SUCH_PAGE;
         }
     }

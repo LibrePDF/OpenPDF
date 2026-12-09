@@ -1,10 +1,8 @@
 package org.openpdf.text;
 
-import org.openpdf.text.pdf.FopGlyphProcessor;
-
 /**
- * Text rendering options, including the default language of the document and a flag to enable font glyph substitution
- * (if FOP is available).
+ * Text rendering options, including the default language of the document and a flag to enable font glyph
+ * substitution with the GSUB table of TrueType and OpenType fonts.
  *
  * @author Lucian Chirita (lucianc@users.sourceforge.net)
  * @see Document#setTextRenderingOptions(TextRenderingOptions)
@@ -15,9 +13,8 @@ public class TextRenderingOptions {
     public static final String DOCUMENT_LANGUAGE_DEFAULT = "dflt";
 
     /**
-     * The default language of the document. Can be set to values like "en_US". This language is used in
-     * {@link FopGlyphProcessor} to determine which glyphs are to be substituted. The default "dflt" means that all
-     * glyphs which can be replaced will be substituted.
+     * The default language of the document, an OpenType language tag such as "THA" or "ENG". The default "dflt" uses
+     * the glyphs of the default language of the script of the text.
      */
     private String documentLanguage;
 
@@ -43,10 +40,10 @@ public class TextRenderingOptions {
     }
 
     /**
-     * The default language of the document. Can be set to values like "en_US". This language is used in
-     * FopGlyphProcessor to determine which glyphs are to be substituted.
+     * The default language of the document. Can be set to an OpenType language tag such as "THA" or "ENG". Glyph
+     * substitution uses the glyphs the font has for this language.
      * <p/>
-     * The default "dflt" means that all glyphs which can be replaced will be substituted.
+     * The default "dflt" uses the glyphs of the default language of the script of the text.
      *
      * @return the current document language
      */

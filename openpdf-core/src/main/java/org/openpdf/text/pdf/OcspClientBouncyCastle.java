@@ -98,6 +98,7 @@ package org.openpdf.text.pdf;
  * https://github.com/LibrePDF/OpenPDF
  */
 
+import org.openpdf.bouncycastle.BouncyCastleHelper;
 import org.openpdf.text.ExceptionConverter;
 import org.openpdf.text.error_messages.MessageLocalization;
 import java.io.BufferedOutputStream;
@@ -113,7 +114,6 @@ import java.net.URI;
 import java.net.URL;
 import java.security.Provider;
 import java.security.SecureRandom;
-import java.security.Security;
 import java.security.GeneralSecurityException;
 import java.security.cert.CertificateEncodingException;
 import java.security.cert.X509Certificate;
@@ -202,9 +202,7 @@ public class OcspClientBouncyCastle implements OcspClient {
     private static OCSPReq generateOCSPRequest(X509Certificate issuerCert,
             BigInteger serialNumber) throws OCSPException, IOException,
             OperatorCreationException, CertificateEncodingException {
-        // Add provider BC
-        Provider prov = new org.bouncycastle.jce.provider.BouncyCastleProvider();
-        Security.addProvider(prov);
+        Provider prov = BouncyCastleHelper.getProvider();
 
         // Generate the id for the certificate we are looking for
         // Example from

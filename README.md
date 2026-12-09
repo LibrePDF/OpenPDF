@@ -213,8 +213,8 @@ The `openpdf` artifact has no required dependencies. This is what each module of
 
 | Module                | Required                                               | Optional                           |
 |-----------------------|--------------------------------------------------------|------------------------------------|
-| `openpdf`             | None                                                   | BouncyCastle, Apache FOP, Brotli4j |
-| `openpdf-html`        | `openpdf`, `org.htmlunit:neko-htmlunit`                | `org.slf4j:slf4j-api` for logging  |
+| `openpdf`             | None                                                   | BouncyCastle, Brotli4j             |
+| `openpdf-html`        | `openpdf`, `org.htmlunit:neko-htmlunit`                |                                    |
 | `openpdf-renderer`    | `openpdf`                                              |                                    |
 | `openpdf-kotlin`      | `openpdf`, `openpdf-html`, the Kotlin standard library |                                    |
 | `openpdf-fonts-extra` | `openpdf`                                              |                                    |
@@ -223,19 +223,24 @@ The `openpdf` artifact has no required dependencies. This is what each module of
 
 An optional dependency is not pulled in transitively. Add it to your project if you use the feature that needs it:
 
-* [BouncyCastle](https://www.bouncycastle.org/) is used to sign and encrypt PDF files, so it is a recommended
-  dependency.
+* [BouncyCastle](https://www.bouncycastle.org/) is used to sign PDF files and to encrypt them for certificates,
+  so it is a recommended dependency. Encryption with a password works without it.
   * Provider (`org.bouncycastle:bcprov-jdk18on` or `org.bouncycastle:bcprov-ext-jdk18on` depending
     on which algorithm you are using)
   * PKIX/CMS (`org.bouncycastle:bcpkix-jdk18on`)
-* Apache FOP (`org.apache.xmlgraphics:fop`) for glyph substitution, see
-  [below](#supporting-complex-glyph-substitution-ligature-substitution).
 * Brotli4j (`com.aayushatharva.brotli4j:brotli4j`) for Brotli stream compression (`/BrotliDecode`), see
   [Brotli4j](#brotli4j).
-* SLF4J (`org.slf4j:slf4j-api`) is used by some classes of `openpdf-html` for logging.
+* `openpdf-html` logs with the `System.Logger` of the JDK. To send its log messages to SLF4J, add
+  `org.slf4j:slf4j-jdk-platform-logging`.
 * Please refer to our [pom.xml](pom.xml) to see what version is needed.
 
-OpenPDF 4.0 no longer uses ICU4J, dom4j, JFreeChart, JCommon and the Jakarta Servlet API. The
+On a JVM in FIPS mode, encrypt with AES-256 (`PdfWriter.ENCRYPTION_AES_256_V3`). OpenPDF takes AES and the
+message digests from the security providers of the JVM, and only uses MD5 for RC4 and AES-128 encryption, which
+the PDF specification defines with MD5. Signing and encryption for certificates use BouncyCastle: either the
+regular BouncyCastle (`bcprov-jdk18on` and `bcpkix-jdk18on`) or BouncyCastle FIPS (`org.bouncycastle:bc-fips`,
+`bcpkix-fips` and `bcutil-fips`). Both are optional; add one of them, not both.
+
+OpenPDF 4.0 no longer uses ICU4J, dom4j, JFreeChart, JCommon, Apache FOP and the Jakarta Servlet API. The
 [changelog](changelogs/4.0.0.md) has the details.
 
 ### OpenPDF Java package name change from com.lowagie to org.openpdf
@@ -274,9 +279,17 @@ to your project if you want to read or write Brotli-compressed PDF streams:
 
 ### Supporting complex glyph substitution/ Ligature substitution
 
-OpenPDF supports glyph substitution which is required for correct rendering of fonts ligature substitution requirements.
-FOP dependency is required to enable this feature. Refer following wiki for
-details: [wiki](https://github.com/LibrePDF/OpenPDF/wiki/Multi-byte-character-language-support-with-TTF-fonts)
+OpenPDF can substitute glyphs with the OpenType `GSUB` table of a TrueType or OpenType font, for example to use
+ligatures or the composed forms of characters with marks. It is written in plain Java and needs no extra dependency.
+It applies the `ccmp`, `locl`, `rlig`, `liga`, `clig` and `calt` features to text in fonts with `Identity-H`
+encoding. Glyph substitution is enabled by default; disable it on the document if you do not want it:
+
+```java
+document.setGlyphSubstitutionEnabled(false);
+```
+
+For full OpenType layout with glyph positioning, reordering and right-to-left text, use the `GlyphLayoutManager`
+described below. See also the [wiki](https://github.com/LibrePDF/OpenPDF/wiki/Multi-byte-character-language-support-with-TTF-fonts).
 
 ### Supporting OpenType layout, glyph positioning, reordering and substitution
 

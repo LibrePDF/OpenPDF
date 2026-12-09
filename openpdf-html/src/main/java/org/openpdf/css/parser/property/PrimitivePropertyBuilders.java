@@ -32,7 +32,6 @@ import org.openpdf.css.sheet.StylesheetInfo.Origin;
 
 import java.util.ArrayList;
 import java.util.BitSet;
-import java.util.Iterator;
 import java.util.List;
 
 import static java.util.Arrays.asList;
@@ -243,7 +242,7 @@ public class PrimitivePropertyBuilders {
         public List<PropertyDeclaration> buildDeclarations(
                 CSSName cssName, List<? extends CSSPrimitiveValue> values, Origin origin, boolean important, boolean inheritAllowed) {
             assertFoundSingleValue(cssName, values);
-            CSSPrimitiveValue value = values.get(0);
+            CSSPrimitiveValue value = values.getFirst();
             checkInheritAllowed(value, inheritAllowed);
             if (value.getCssValueType() != CSS_INHERIT) {
                 checkIdentType(cssName, value);
@@ -265,7 +264,7 @@ public class PrimitivePropertyBuilders {
         public List<PropertyDeclaration> buildDeclarations(
                 CSSName cssName, List<? extends CSSPrimitiveValue> values, Origin origin, boolean important, boolean inheritAllowed) {
             assertFoundSingleValue(cssName, values);
-            CSSPrimitiveValue value = values.get(0);
+            CSSPrimitiveValue value = values.getFirst();
             checkInheritAllowed(value, inheritAllowed);
             if (value.getCssValueType() != CSS_INHERIT) {
                 checkIdentOrColorType(cssName, value);
@@ -303,7 +302,7 @@ public class PrimitivePropertyBuilders {
         public List<PropertyDeclaration> buildDeclarations(
                 CSSName cssName, List<? extends CSSPrimitiveValue> values, Origin origin, boolean important, boolean inheritAllowed) {
             assertFoundSingleValue(cssName, values);
-            PropertyValue value = (PropertyValue) values.get(0);
+            PropertyValue value = (PropertyValue) values.getFirst();
             checkInheritAllowed(value, inheritAllowed);
             if (value.getCssValueType() != CSS_INHERIT) {
                 checkIdentOrLengthType(cssName, value);
@@ -334,7 +333,7 @@ public class PrimitivePropertyBuilders {
                 boolean important, boolean inheritAllowed) {
             assertFoundUpToValues(cssName, values, 2);
 
-            PropertyValue first = (PropertyValue) values.get(0);
+            PropertyValue first = (PropertyValue) values.getFirst();
             PropertyValue second = null;
             if (values.size() == 2) {
                 second = (PropertyValue) values.get(1);
@@ -363,7 +362,7 @@ public class PrimitivePropertyBuilders {
         public List<PropertyDeclaration> buildDeclarations(
                 CSSName cssName, List<? extends CSSPrimitiveValue> values, Origin origin, boolean important, boolean inheritAllowed) {
             assertFoundSingleValue(cssName, values);
-            PropertyValue value = (PropertyValue) values.get(0);
+            PropertyValue value = (PropertyValue) values.getFirst();
             checkInheritAllowed(value, inheritAllowed);
             if (value.getCssValueType() != CSS_INHERIT) {
                 checkIdentOrLengthType(cssName, value);
@@ -393,7 +392,7 @@ public class PrimitivePropertyBuilders {
         public List<PropertyDeclaration> buildDeclarations(
                 CSSName cssName, List<? extends CSSPrimitiveValue> values, Origin origin, boolean important, boolean inheritAllowed) {
             assertFoundSingleValue(cssName, values);
-            PropertyValue value = (PropertyValue) values.get(0);
+            PropertyValue value = (PropertyValue) values.getFirst();
             checkInheritAllowed(value, inheritAllowed);
             if (value.getCssValueType() != CSS_INHERIT) {
                 checkIdentLengthOrPercentType(cssName, value);
@@ -421,7 +420,7 @@ public class PrimitivePropertyBuilders {
         public List<PropertyDeclaration> buildDeclarations(
                 CSSName cssName, List<? extends CSSPrimitiveValue> values, Origin origin, boolean important, boolean inheritAllowed) {
             assertFoundSingleValue(cssName, values);
-            PropertyValue value = (PropertyValue) values.get(0);
+            PropertyValue value = (PropertyValue) values.getFirst();
             checkInheritAllowed(value, inheritAllowed);
             if (value.getCssValueType() != CSS_INHERIT) {
                 checkLengthOrPercentType(cssName, value);
@@ -453,7 +452,7 @@ public class PrimitivePropertyBuilders {
         public List<PropertyDeclaration> buildDeclarations(CSSName cssName, List<? extends CSSPrimitiveValue> values,
                                                            Origin origin, boolean important, boolean inheritAllowed) {
             assertFoundSingleValue(cssName, values);
-            PropertyValue value = (PropertyValue) values.get(0);
+            PropertyValue value = (PropertyValue) values.getFirst();
             checkInheritAllowed(value, inheritAllowed);
             if (value.getCssValueType() != CSS_INHERIT) {
                 checkNumberType(cssName, value);
@@ -473,7 +472,7 @@ public class PrimitivePropertyBuilders {
         public List<PropertyDeclaration> buildDeclarations(
                 CSSName cssName, List<? extends CSSPrimitiveValue> values, Origin origin, boolean important, boolean inheritAllowed) {
             assertFoundSingleValue(cssName, values);
-            PropertyValue value = (PropertyValue) values.get(0);
+            PropertyValue value = (PropertyValue) values.getFirst();
             checkInheritAllowed(value, inheritAllowed);
             if (value.getCssValueType() != CSS_INHERIT) {
                 checkInteger(cssName, value);
@@ -498,7 +497,7 @@ public class PrimitivePropertyBuilders {
         public List<PropertyDeclaration> buildDeclarations(
                 CSSName cssName, List<? extends CSSPrimitiveValue> values, Origin origin, boolean important, boolean inheritAllowed) {
             assertFoundSingleValue(cssName, values);
-            PropertyValue value = (PropertyValue) values.get(0);
+            PropertyValue value = (PropertyValue) values.getFirst();
             checkInheritAllowed(value, inheritAllowed);
             if (value.getCssValueType() != CSS_INHERIT) {
                 checkLengthType(cssName, value);
@@ -524,7 +523,7 @@ public class PrimitivePropertyBuilders {
         public List<PropertyDeclaration> buildDeclarations(
                 CSSName cssName, List<? extends CSSPrimitiveValue> values, Origin origin, boolean important, boolean inheritAllowed) {
             checkSingleValue(cssName, values)
-            CSSPrimitiveValue value = (CSSPrimitiveValue)values.get(0);
+            CSSPrimitiveValue value = (CSSPrimitiveValue)values.getFirst();
             checkInheritAllowed(value, inheritAllowed);
             if (value.getCssValueType() != CSSPrimitiveValue.CSS_INHERIT) {
                 checkStringType(cssName, value);
@@ -545,7 +544,7 @@ public class PrimitivePropertyBuilders {
         public List<PropertyDeclaration> buildDeclarations(
                 CSSName cssName, List<? extends CSSPrimitiveValue> values, Origin origin, boolean important, boolean inheritAllowed) {
             checkSingleValue(cssName, values);
-            CSSPrimitiveValue value = (CSSPrimitiveValue)values.get(0);
+            CSSPrimitiveValue value = (CSSPrimitiveValue)values.getFirst();
             checkInheritAllowed(value, inheritAllowed);
             if (value.getCssValueType() != CSSPrimitiveValue.CSS_INHERIT) {
                 checkIdentOrString(cssName, value);
@@ -615,7 +614,7 @@ public class PrimitivePropertyBuilders {
         public List<PropertyDeclaration> buildDeclarations(
                 CSSName cssName, List<? extends CSSPrimitiveValue> values, Origin origin, boolean important, boolean inheritAllowed) {
             assertFoundSingleValue(cssName, values);
-            CSSPrimitiveValue value = values.get(0);
+            CSSPrimitiveValue value = values.getFirst();
             checkInheritAllowed(value, inheritAllowed);
             if (value.getCssValueType() != CSS_INHERIT) {
                 checkIdentOrURIType(cssName, value);
@@ -646,7 +645,7 @@ public class PrimitivePropertyBuilders {
             CSSName cssName, List<? extends CSSPrimitiveValue> values, Origin origin, boolean important, boolean inheritAllowed) {
 
             assertFoundSingleValue(cssName, values);
-            PropertyValue value = (PropertyValue) values.get(0);
+            PropertyValue value = (PropertyValue) values.getFirst();
 
             if (!value.toString().startsWith(LINEAR_GRADIENT.asString())) {
                 return super.buildDeclarations(cssName, values, origin, important, inheritAllowed);
@@ -665,7 +664,7 @@ public class PrimitivePropertyBuilders {
                                                            Origin origin, boolean important, boolean inheritAllowed) {
             assertFoundUpToValues(cssName, values, 2);
 
-            CSSPrimitiveValue first = values.get(0);
+            CSSPrimitiveValue first = values.getFirst();
             CSSPrimitiveValue second = null;
             if (values.size() == 2) {
                 second = values.get(1);
@@ -729,7 +728,7 @@ public class PrimitivePropertyBuilders {
                 CSSName cssName, List<? extends CSSPrimitiveValue> values, Origin origin, boolean important, boolean inheritAllowed) {
             assertFoundUpToValues(cssName, values, 2);
 
-            CSSPrimitiveValue first = values.get(0);
+            CSSPrimitiveValue first = values.getFirst();
             CSSPrimitiveValue second = null;
             if (values.size() == 2) {
                 second = values.get(1);
@@ -1023,7 +1022,7 @@ public class PrimitivePropertyBuilders {
         public List<PropertyDeclaration> buildDeclarations(
                 CSSName cssName, List<? extends CSSPrimitiveValue> values, Origin origin, boolean important, boolean inheritAllowed) {
             if (values.size() == 1) {
-                CSSPrimitiveValue value = values.get(0);
+                CSSPrimitiveValue value = values.getFirst();
                 checkInheritAllowed(value, inheritAllowed);
                 if (value.getCssValueType() == CSS_INHERIT) {
                     return singletonList(
@@ -1079,15 +1078,7 @@ public class PrimitivePropertyBuilders {
         }
 
         private String concat(List<String> strings, char separator) {
-            StringBuilder buf = new StringBuilder(64);
-            for (Iterator<String> i = strings.iterator(); i.hasNext(); ) {
-                String s = i.next();
-                buf.append(s);
-                if (i.hasNext()) {
-                    buf.append(separator);
-                }
-            }
-            return buf.toString();
+            return String.join(String.valueOf(separator), strings);
         }
     }
 
@@ -1105,7 +1096,7 @@ public class PrimitivePropertyBuilders {
         public List<PropertyDeclaration> buildDeclarations(
                 CSSName cssName, List<? extends CSSPrimitiveValue> values, Origin origin, boolean important, boolean inheritAllowed) {
             assertFoundSingleValue(cssName, values);
-            PropertyValue value = (PropertyValue) values.get(0);
+            PropertyValue value = (PropertyValue) values.getFirst();
             checkInheritAllowed(value, inheritAllowed);
             if (value.getCssValueType() != CSS_INHERIT) {
                 checkIdentLengthOrPercentType(cssName, value);
@@ -1144,7 +1135,7 @@ public class PrimitivePropertyBuilders {
         public List<PropertyDeclaration> buildDeclarations(
                 CSSName cssName, List<? extends CSSPrimitiveValue> values, Origin origin, boolean important, boolean inheritAllowed) {
             assertFoundSingleValue(cssName, values);
-            PropertyValue value = (PropertyValue) values.get(0);
+            PropertyValue value = (PropertyValue) values.getFirst();
             checkInheritAllowed(value, inheritAllowed);
             if (value.getCssValueType() != CSS_INHERIT) {
                 checkIdentOrNumberType(cssName, value);
@@ -1234,7 +1225,7 @@ public class PrimitivePropertyBuilders {
         public List<PropertyDeclaration> buildDeclarations(
                 CSSName cssName, List<? extends CSSPrimitiveValue> values, Origin origin, boolean important, boolean inheritAllowed) {
             assertFoundSingleValue(cssName, values);
-            CSSPrimitiveValue value = values.get(0);
+            CSSPrimitiveValue value = values.getFirst();
             checkInheritAllowed(value, inheritAllowed);
             if (value.getCssValueType() != CSS_INHERIT) {
                 checkIdentOrString(cssName, value);
@@ -1340,7 +1331,7 @@ public class PrimitivePropertyBuilders {
         public List<PropertyDeclaration> buildDeclarations(
                 CSSName cssName, List<? extends CSSPrimitiveValue> values, Origin origin, boolean important, boolean inheritAllowed) {
             assertFoundSingleValue(cssName, values);
-            PropertyValue value = (PropertyValue) values.get(0);
+            PropertyValue value = (PropertyValue) values.getFirst();
             checkInheritAllowed(value, inheritAllowed);
             if (value.getCssValueType() != CSS_INHERIT) {
                 checkIdentLengthNumberOrPercentType(cssName, value);
@@ -1418,7 +1409,7 @@ public class PrimitivePropertyBuilders {
         public List<PropertyDeclaration> buildDeclarations(CSSName cssName, List<? extends CSSPrimitiveValue> values,
                                                            Origin origin, boolean important, boolean inheritAllowed) {
             assertFoundSingleValue(cssName, values);
-            PropertyValue value = (PropertyValue) values.get(0);
+            PropertyValue value = (PropertyValue) values.getFirst();
             checkInheritAllowed(value, inheritAllowed);
             checkNumberType(cssName, value);
             checkValueBetween(cssName, value.getFloatValue(), 0, 1);
@@ -1467,7 +1458,7 @@ public class PrimitivePropertyBuilders {
         public List<PropertyDeclaration> buildDeclarations(
                 CSSName cssName, List<? extends CSSPrimitiveValue> values, Origin origin, boolean important, boolean inheritAllowed) {
             assertFoundSingleValue(cssName, values);
-            CSSPrimitiveValue value = values.get(0);
+            CSSPrimitiveValue value = values.getFirst();
             checkInheritAllowed(value, inheritAllowed);
             if (value.getCssValueType() != CSS_INHERIT) {
                 checkIdentType(cssName, value);
@@ -1518,7 +1509,7 @@ public class PrimitivePropertyBuilders {
         public List<PropertyDeclaration> buildDeclarations(
                 CSSName cssName, List<? extends CSSPrimitiveValue> values, Origin origin, boolean important, boolean inheritAllowed) {
             assertFoundSingleValue(cssName, values);
-            PropertyValue value = (PropertyValue) values.get(0);
+            PropertyValue value = (PropertyValue) values.getFirst();
             checkInheritAllowed(value, inheritAllowed);
             if (value.getCssValueType() != CSS_INHERIT) {
                 if (value.getPrimitiveType() == CSSPrimitiveValue.CSS_IDENT) {
@@ -1531,7 +1522,7 @@ public class PrimitivePropertyBuilders {
                     if (function.is("running")) {
                         List<PropertyValue> params = function.getParameters();
                         if (params.size() == 1) {
-                            PropertyValue param = params.get(0);
+                            PropertyValue param = params.getFirst();
                             if (param.getPrimitiveType() != CSSPrimitiveValue.CSS_IDENT) {
                                 throw new CSSParseException("The running function takes an identifier as a parameter", -1);
                             }
@@ -1569,7 +1560,7 @@ public class PrimitivePropertyBuilders {
                 CSSName cssName, List<? extends CSSPrimitiveValue> values, Origin origin, boolean important, boolean inheritAllowed) {
             // Handle inherit case
             if (values.size() == 1) {
-                CSSPrimitiveValue value = values.get(0);
+                CSSPrimitiveValue value = values.getFirst();
                 checkInheritAllowed(value, inheritAllowed);
                 if (value.getCssValueType() == CSS_INHERIT) {
                     return singletonList(new PropertyDeclaration(cssName, value, important, origin));
@@ -1637,7 +1628,7 @@ public class PrimitivePropertyBuilders {
         public List<PropertyDeclaration> buildDeclarations(
                 CSSName cssName, List<? extends CSSPrimitiveValue> values, Origin origin, boolean important, boolean inheritAllowed) {
             if (values.size() == 1) {
-                CSSPrimitiveValue value = values.get(0);
+                CSSPrimitiveValue value = values.getFirst();
                 boolean goWithSingle = false;
                 if (value.getCssValueType() == CSS_INHERIT) {
                     goWithSingle = true;
@@ -1783,7 +1774,7 @@ public class PrimitivePropertyBuilders {
         public List<PropertyDeclaration> buildDeclarations(
                 CSSName cssName, List<? extends CSSPrimitiveValue> values, Origin origin, boolean important, boolean inheritAllowed) {
             assertFoundSingleValue(cssName, values);
-            CSSPrimitiveValue value = values.get(0);
+            CSSPrimitiveValue value = values.getFirst();
             checkInheritAllowed(value, inheritAllowed);
             if (value.getCssValueType() != CSS_INHERIT) {
                 checkIdentOrIntegerType(cssName, value);
