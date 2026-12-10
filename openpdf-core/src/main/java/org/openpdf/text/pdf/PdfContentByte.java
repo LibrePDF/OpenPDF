@@ -203,8 +203,6 @@ public class PdfContentByte {
     protected List<Integer> layerDepth;
     private int mcDepth = 0;
     private boolean inText = false;
-    private int lastFillAlpha = MAX_COLOR_VALUE;
-    private int lastStrokeAlpha = MAX_COLOR_VALUE;
 
     /**
      * Constructs a new <CODE>PdfContentByte</CODE>-object.
@@ -2451,11 +2449,11 @@ public class PdfContentByte {
     }
 
     private void saveColorStroke(ExtendedColor extendedColor) {
-        if (lastStrokeAlpha != extendedColor.getAlpha()) {
+        if (state.lastStrokeAlpha != extendedColor.getAlpha()) {
             PdfGState gState = new PdfGState();
             gState.setStrokeOpacity(extendedColor.getAlpha() / MAX_INT_COLOR_VALUE);
             setGState(gState);
-            lastStrokeAlpha = extendedColor.getAlpha();
+            state.lastStrokeAlpha = extendedColor.getAlpha();
         }
         if (state != null) {
             state.colorStroke = extendedColor;
@@ -2498,11 +2496,11 @@ public class PdfContentByte {
     }
 
     private void saveColorFill(ExtendedColor extendedColor) {
-        if (lastFillAlpha != extendedColor.getAlpha()) {
+        if (state.lastFillAlpha != extendedColor.getAlpha()) {
             PdfGState gState = new PdfGState();
             gState.setFillOpacity(extendedColor.getAlpha() / MAX_INT_COLOR_VALUE);
             setGState(gState);
-            lastFillAlpha = extendedColor.getAlpha();
+            state.lastFillAlpha = extendedColor.getAlpha();
         }
         if (state != null) {
             state.colorFill = extendedColor;
@@ -3594,6 +3592,12 @@ public class PdfContentByte {
         protected ExtendedColor colorStroke = GrayColor.GRAYBLACK;
         protected PdfObject extGState = null;
         /**
+         * The fill and stroke alpha set by the last color. They are part of the graphic state, so that
+         * <CODE>restoreState</CODE> restores them together with the transparency of the PDF graphics state.
+         */
+        int lastFillAlpha = MAX_COLOR_VALUE;
+        int lastStrokeAlpha = MAX_COLOR_VALUE;
+        /**
          * This is the font in use
          */
         FontDetails fontDetails;
@@ -3626,6 +3630,8 @@ public class PdfContentByte {
             colorFill = cp.colorFill;
             colorStroke = cp.colorStroke;
             extGState = cp.extGState;
+            lastFillAlpha = cp.lastFillAlpha;
+            lastStrokeAlpha = cp.lastStrokeAlpha;
         }
 
         void restore(final GraphicState restore) {
