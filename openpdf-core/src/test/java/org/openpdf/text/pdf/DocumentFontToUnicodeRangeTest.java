@@ -43,16 +43,19 @@ class DocumentFontToUnicodeRangeTest {
     }
 
     @Test
-    void rangesBeyondTheLimitAreNotRead() throws Exception {
+    void rangesAreReadUpToTheLimit() throws Exception {
         int count = 100_000;
         String ranges = ALL_CODES.repeat(count) + LETTER_A;
+        String cmap = (count + 1) + " beginbfrange\n" + ranges + "endbfrange\n"
+                + "1 beginbfchar <0041> <0062> endbfchar";
 
-        try (PdfReader reader = new PdfReader(
-                pdfWithToUnicode((count + 1) + " beginbfrange\n" + ranges + "endbfrange"))) {
+        try (PdfReader reader = new PdfReader(pdfWithToUnicode(cmap))) {
             DocumentFont font = new DocumentFont(new PRIndirectReference(reader, 4));
 
+            // the first ranges are read, the range after the limit is not, and other mappings still are
             assertThat(font.getWidth(0x41)).isEqualTo(600);
             assertThat(font.getWidth(0x61)).isEqualTo(1000);
+            assertThat(font.getWidth(0x62)).isEqualTo(600);
         }
     }
 

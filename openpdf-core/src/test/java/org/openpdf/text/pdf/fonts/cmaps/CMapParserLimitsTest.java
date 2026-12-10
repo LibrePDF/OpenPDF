@@ -75,24 +75,41 @@ class CMapParserLimitsTest {
     }
 
     @Test
-    void rangeThatMapsEveryCodeToALongTextIsRejected() {
+    void rangeThatMapsEveryCodeToALongTextIsReadUpToTheLimit() throws Exception {
         String text = "0041".repeat(2_000);
 
-        assertThatThrownBy(() -> parse("1 beginbfrange <0000> <FFFF> <" + text + "> endbfrange"))
-                .isInstanceOf(IOException.class)
-                .hasMessage("The ranges of the CMap describe too many or too long mappings.");
-        assertThatThrownBy(() -> parse("1 beginbfrange <0000> <FFFF> [<0042> <" + text + ">] endbfrange"))
-                .isInstanceOf(IOException.class)
-                .hasMessage("The ranges of the CMap describe too many or too long mappings.");
+        CMap cmap = parse("1 beginbfrange <0000> <FFFF> <" + text + "> endbfrange\n"
+                + "1 beginbfchar <F000> <0058> endbfchar");
+
+        // the first codes of the range are read, the rest of it is not, and other mappings still are
+        assertThat(cmap.lookup((char) 0)).hasSize(2_000).startsWith("AAAA");
+        assertThat(cmap.lookup((char) 0xFFFF)).isNull();
+        assertThat(cmap.lookup((char) 0xF000)).isEqualTo("X");
     }
 
     @Test
-    void manyRangesOverAllTwoByteCodesAreRejected() {
+    void rangeThatMapsEveryCodeToTheLongLastTextOfAnArrayIsReadUpToTheLimit() throws Exception {
+        String text = "0041".repeat(2_000);
+
+        CMap cmap = parse("1 beginbfrange <0000> <FFFF> [<0042> <" + text + ">] endbfrange");
+
+        assertThat(cmap.lookup((char) 0)).isEqualTo("B");
+        assertThat(cmap.lookup((char) 1)).hasSize(2_000);
+        assertThat(cmap.lookup((char) 0xFFFF)).isNull();
+    }
+
+    @Test
+    void manyRangesOverAllTwoByteCodesAreReadUpToTheLimit() throws Exception {
         String ranges = "<0000> <FFFF> <0000>\n".repeat(10_000);
 
-        assertThatThrownBy(() -> parse("10000 beginbfrange\n" + ranges + "endbfrange"))
-                .isInstanceOf(IOException.class)
-                .hasMessage("The ranges of the CMap describe too many or too long mappings.");
+        CMap cmap = parse("10000 beginbfrange\n" + ranges + "endbfrange\n"
+                + "1 beginbfrange <0041> <0041> <0061> endbfrange\n"
+                + "1 beginbfchar <0042> <0062> endbfchar");
+
+        // the first ranges are read, the range after the limit is not, and other mappings still are
+        assertThat(cmap.lookup((char) 0x41)).isEqualTo("A");
+        assertThat(cmap.lookup((char) 0xFFFF)).isEqualTo(String.valueOf((char) 0xFFFF));
+        assertThat(cmap.lookup((char) 0x42)).isEqualTo("b");
     }
 
     @Test

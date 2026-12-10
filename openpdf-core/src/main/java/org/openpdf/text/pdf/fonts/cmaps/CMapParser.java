@@ -57,8 +57,12 @@ public class CMapParser {
     /**
      * The most bytes that the mappings of the ranges of one CMap add up to: the length of the text that a code is
      * mapped to, for every code of every range. A range describes up to 65 536 mappings in a few bytes, each with
-     * a text of any length, so the size of the CMap does not limit them. A CMap that maps every two byte code to
-     * two characters needs 262 144 bytes.
+     * a text of any length, so the size of the CMap does not limit them. The mappings of ranges are no longer
+     * read once the limit is reached, and the mappings that were read are kept.
+     * <p>
+     * A CMap that maps every two byte code to two characters needs 262 144 bytes, which is a sixteenth of the
+     * limit. A CMap has to map the same codes again and again, or map thousands of codes to texts of hundreds of
+     * characters, to reach it.
      */
     private static final int MAX_RANGE_MAPPING_BYTES = 4 * 1024 * 1024;
 
@@ -154,8 +158,8 @@ public class CMapParser {
                                 }
                                 rangeMappingBytes += Math.max(1, tokenBytes.length);
                                 if (rangeMappingBytes > MAX_RANGE_MAPPING_BYTES) {
-                                    throw new IOException(
-                                            MessageLocalization.getComposedMessage("cmap.ranges.too.large"));
+                                    // The rest of this range and the ranges after it are left out.
+                                    break;
                                 }
                                 value = createStringFromBytes(tokenBytes);
                                 result.addMapping(startCode, value);

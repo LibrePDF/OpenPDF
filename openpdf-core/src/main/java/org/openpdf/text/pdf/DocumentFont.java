@@ -63,7 +63,11 @@ public class DocumentFont extends BaseFont {
     private static final int MAX_CID = 0xFFFF;
     /**
      * The most mappings that are read from the ranges of a ToUnicode CMap. A range describes up to 65 536 mappings
-     * in a few bytes, so the size of the CMap does not limit them. The two byte codes of a font need 65 536.
+     * in a few bytes, so the size of the CMap does not limit them. The mappings of ranges are no longer read once
+     * the limit is reached, and the metrics that were read are kept.
+     * <p>
+     * A CMap that maps every two byte code needs 65 536 mappings, which is a sixteenth of the limit. A CMap has
+     * to map the same codes again and again to reach it.
      */
     private static final int MAX_RANGE_MAPPINGS = 1 << 20;
     private static final int[] stdEnc = {
@@ -297,12 +301,10 @@ public class DocumentFont extends BaseFont {
                                 String uni = decodeString((PdfString) ob2);
                                 if (uni.length() == 1) {
                                     int unic = uni.charAt(uni.length() - 1);
-                                    for (; cid1c <= cid2c; cid1c++, unic++) {
-                                        if (++rangeMappings > MAX_RANGE_MAPPINGS) {
-                                            // More mappings than the ranges of a font describe. Keep the metrics
-                                            // that were read rather than failing the whole document.
-                                            return;
-                                        }
+                                    // The rest of this range and the ranges after it are left out once
+                                    // MAX_RANGE_MAPPINGS mappings were read.
+                                    for (; cid1c <= cid2c && rangeMappings < MAX_RANGE_MAPPINGS;
+                                            cid1c++, unic++, rangeMappings++) {
                                         int w = dw;
                                         if (widths.containsKey(cid1c)) {
                                             w = widths.get(cid1c);

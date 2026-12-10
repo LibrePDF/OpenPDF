@@ -85,14 +85,19 @@ public abstract class PdfContentStreamHandler {
      * The work that is spent on the form XObjects of one page: processing a form counts as {@link #FORM_WORK}
      * units plus one unit for every byte of its content. Forms can draw each other many times, so that a few
      * small forms describe more work than any computer can do. No more forms are processed once the limit is
-     * reached. A page of a real document stays far below it.
+     * reached.
+     * <p>
+     * The limit is 1 GiB of content, which is far more than the forms of a page need: a form of 10 MiB can be
+     * drawn 100 times, as the labels on a sheet are, and a form of a few bytes ten million times, as the points
+     * of a chart are. A form that is drawn before the limit is reached is processed to its end, whatever its
+     * size.
      */
-    static final long MAX_FORM_WORK = 64L * 1024 * 1024;
+    static final long MAX_FORM_WORK = 1L << 30;
 
     /**
      * The work that processing a form XObject counts for, on top of its content.
      */
-    private static final int FORM_WORK = 256;
+    private static final int FORM_WORK = 64;
 
     protected final Stack<List<TextAssemblyBuffer>> textFragmentStreams = new Stack<>();
     protected final Stack<String> contextNames = new Stack<>();
