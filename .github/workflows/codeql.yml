@@ -40,11 +40,15 @@ jobs:
         uses: github/codeql-action/init@v4 
         with:
           languages: ${{ matrix.language }}
+          build-mode: manual
           tools: nightly
 
-      # Autobuild attempts to build any compiled languages.
-      - name: Autobuild
-        uses: github/codeql-action/autobuild@v4 
+      # Builds every module except openpdf-kotlin: CodeQL does not support Kotlin 2.5 yet, which
+      # openpdf-kotlin is compiled with, and autobuild fails on it. No other module depends on it.
+      - name: Build
+        run: >-
+          ./mvnw -B -V clean package -pl '!openpdf-kotlin'
+          -DskipTests -Denforcer.skip -Dcheckstyle.skip -Dmaven.javadoc.skip
 
       - name: Perform CodeQL Analysis
         uses: github/codeql-action/analyze@v4 
