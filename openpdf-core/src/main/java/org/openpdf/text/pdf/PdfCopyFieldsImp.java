@@ -266,7 +266,9 @@ class PdfCopyFieldsImp extends PdfWriter {
                 for (PdfObject ob : ((PdfArray) obj).getElements()) {
                     if (ob != null && ob.isIndirect()) {
                         PRIndirectReference ind = (PRIndirectReference) ob;
-                        if (!isVisited(ind) && !isPage(ind)
+                        // setVisited marks the object, as for the values of a dictionary above. Without the mark
+                        // an object that is only held by arrays is walked again for every path that leads to it.
+                        if (!setVisited(ind) && !isPage(ind)
                                 && ((PRIndirectReference) ob).getReader().getPdfObject(ind.getNumber()) != null) {
                             PdfIndirectReference ref = getNewReference(ind);
                             propagate(PdfReader.getPdfObjectRelease(ind), restricted);

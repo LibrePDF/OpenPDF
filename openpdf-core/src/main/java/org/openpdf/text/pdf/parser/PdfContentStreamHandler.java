@@ -81,6 +81,19 @@ public abstract class PdfContentStreamHandler {
      */
     private static final int MAX_FORM_XOBJECT_DEPTH = 64;
 
+    /**
+     * The work that is spent on the form XObjects of one page: processing a form counts as {@link #FORM_WORK}
+     * units plus one unit for every byte of its content. Forms can draw each other many times, so that a few
+     * small forms describe more work than any computer can do. No more forms are processed once the limit is
+     * reached. A page of a real document stays far below it.
+     */
+    static final long MAX_FORM_WORK = 64L * 1024 * 1024;
+
+    /**
+     * The work that processing a form XObject counts for, on top of its content.
+     */
+    private static final int FORM_WORK = 256;
+
     protected final Stack<List<TextAssemblyBuffer>> textFragmentStreams = new Stack<>();
     protected final Stack<String> contextNames = new Stack<>();
     /**
@@ -110,6 +123,10 @@ public abstract class PdfContentStreamHandler {
      * is found here.
      */
     private final Set<Object> formXObjectsInProgress = new HashSet<>();
+    /**
+     * The work that has been spent on form XObjects since the last {@link #reset()}, see {@link #MAX_FORM_WORK}.
+     */
+    private long formWork;
     /**
      * Text matrix.
      */
@@ -263,6 +280,7 @@ public abstract class PdfContentStreamHandler {
         gsStack.add(new GraphicsState());
         textMatrix = null;
         textLineMatrix = null;
+        formWork = 0;
     }
 
     /**
@@ -996,11 +1014,12 @@ public abstract class PdfContentStreamHandler {
      * Registers a form XObject whose content is about to be processed.
      *
      * @param formKey the key of the form, see {@link #formXObjectsInProgress}
-     * @return {@code false} if the form must not be processed, because it is being processed already or because
-     *         the forms are nested too deeply
+     * @return {@code false} if the form must not be processed, because it is being processed already, because
+     *         the forms are nested too deeply or because the page has used up its work for forms
      */
     private boolean enterFormXObject(Object formKey) {
-        return formXObjectsInProgress.size() < MAX_FORM_XOBJECT_DEPTH && formXObjectsInProgress.add(formKey);
+        return formWork < MAX_FORM_WORK
+                && formXObjectsInProgress.size() < MAX_FORM_XOBJECT_DEPTH && formXObjectsInProgress.add(formKey);
     }
 
     /**
@@ -1120,6 +1139,7 @@ public abstract class PdfContentStreamHandler {
             } catch (IOException ex) {
                 throw new ExceptionConverter(ex);
             }
+            handler.formWork += FORM_WORK + data.length;
             new PushGraphicsState().invoke(operands, handler, resources);
             handler.processContent(data, resources2);
             new PopGraphicsState().invoke(operands, handler, resources);

@@ -12,8 +12,8 @@ import org.openpdf.text.pdf.PdfName;
 import org.openpdf.text.pdf.PdfReader;
 
 /**
- * Form XObjects that draw themselves and content arrays that contain themselves must not make text extraction
- * recurse without end.
+ * Form XObjects that draw themselves or draw each other very often, and content arrays that contain themselves,
+ * must not make text extraction recurse or work without end.
  */
 @Timeout(value = 30, unit = TimeUnit.SECONDS)
 class PdfTextExtractionRecursionTest {
@@ -74,6 +74,52 @@ class PdfTextExtractionRecursionTest {
             String text = new PdfTextExtractor(reader).getTextFromPage(1);
 
             assertThat(text.split("Hello", -1).length - 1).isBetween(1, 100);
+        }
+    }
+
+    @Test
+    void formsThatDrawEachOtherTwiceAreCutOff() throws Exception {
+        // every form draws the next one twice, so that 2^40 paths lead to the last form
+        List<String> objects = new ArrayList<>(List.of(CATALOG, PAGES, PAGE, FONT, stream("", "/Fm Do")));
+        objects.add(form("/Next 7 0 R", "BT /F1 12 Tf (Hello) Tj ET /Next Do /Next Do"));
+        int forms = 40;
+        for (int i = 0; i < forms; i++) {
+            int next = objects.size() + 2;
+            objects.add(form("/Next " + next + " 0 R", "/Next Do /Next Do"));
+        }
+        objects.add(form("", ""));
+
+        try (PdfReader reader = new PdfReader(pdf(objects.toArray(new String[0])))) {
+            assertThat(new PdfTextExtractor(reader).getTextFromPage(1)).containsOnlyOnce("Hello");
+        }
+    }
+
+    @Test
+    void formDrawnManyTimesIsProcessedEveryTime() throws Exception {
+        int times = 1_000;
+        byte[] pdf = pdf(CATALOG, PAGES, PAGE, FONT,
+                stream("", "/Fm Do ".repeat(times)),
+                form("", "BT /F1 12 Tf (Hello) Tj ET"));
+
+        try (PdfReader reader = new PdfReader(pdf)) {
+            String text = new PdfTextExtractor(reader).getTextFromPage(1);
+
+            assertThat(text.split("Hello", -1).length - 1).isEqualTo(times);
+        }
+    }
+
+    @Test
+    void largeFormIsProcessedUntilTheWorkForFormsIsUsedUp() throws Exception {
+        int size = 1024 * 1024;
+        int times = (int) (2 * PdfContentStreamHandler.MAX_FORM_WORK / size);
+        byte[] pdf = pdf(CATALOG, PAGES, PAGE, FONT,
+                stream("", "/Fm Do ".repeat(times)),
+                form("", "BT /F1 12 Tf (Hello) Tj ET" + " ".repeat(size)));
+
+        try (PdfReader reader = new PdfReader(pdf)) {
+            String text = new PdfTextExtractor(reader).getTextFromPage(1);
+
+            assertThat(text.split("Hello", -1).length - 1).isBetween(times / 4, times / 2);
         }
     }
 

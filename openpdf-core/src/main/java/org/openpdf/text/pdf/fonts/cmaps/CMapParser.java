@@ -54,6 +54,14 @@ public class CMapParser {
      */
     private static final int MAX_NESTING_DEPTH = 256;
 
+    /**
+     * The most bytes that the mappings of the ranges of one CMap add up to: the length of the text that a code is
+     * mapped to, for every code of every range. A range describes up to 65 536 mappings in a few bytes, each with
+     * a text of any length, so the size of the CMap does not limit them. A CMap that maps every two byte code to
+     * two characters needs 262 144 bytes.
+     */
+    private static final int MAX_RANGE_MAPPING_BYTES = 4 * 1024 * 1024;
+
     private byte[] tokenParserByteBuffer = new byte[512];
     private int nestingDepth;
 
@@ -91,6 +99,7 @@ public class CMapParser {
         CMap result = new CMap();
         Object previousToken = null;
         Object token = null;
+        long rangeMappingBytes = 0;
         while ((token = parseNextToken(cmapStream)) != null) {
             if (token instanceof Operator op) {
                 switch (op.op) {
@@ -142,6 +151,11 @@ public class CMapParser {
                             while (!done) {
                                 if (compare(startCode, endCode) >= 0) {
                                     done = true;
+                                }
+                                rangeMappingBytes += Math.max(1, tokenBytes.length);
+                                if (rangeMappingBytes > MAX_RANGE_MAPPING_BYTES) {
+                                    throw new IOException(
+                                            MessageLocalization.getComposedMessage("cmap.ranges.too.large"));
                                 }
                                 value = createStringFromBytes(tokenBytes);
                                 result.addMapping(startCode, value);

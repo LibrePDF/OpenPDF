@@ -61,6 +61,11 @@ public class DocumentFont extends BaseFont {
      * The largest CID of a Type0 font.
      */
     private static final int MAX_CID = 0xFFFF;
+    /**
+     * The most mappings that are read from the ranges of a ToUnicode CMap. A range describes up to 65 536 mappings
+     * in a few bytes, so the size of the CMap does not limit them. The two byte codes of a font need 65 536.
+     */
+    private static final int MAX_RANGE_MAPPINGS = 1 << 20;
     private static final int[] stdEnc = {
             0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
             0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -262,6 +267,7 @@ public class DocumentFont extends BaseFont {
             PdfContentParser ps = new PdfContentParser(new PRTokeniser(touni));
             PdfObject ob = null;
             PdfObject last = null;
+            int rangeMappings = 0;
             while ((ob = ps.readPRObject()) != null) {
                 if (ob.type() == PdfContentParser.COMMAND_TYPE) {
                     if (ob.toString().equals("beginbfchar")) {
@@ -292,6 +298,11 @@ public class DocumentFont extends BaseFont {
                                 if (uni.length() == 1) {
                                     int unic = uni.charAt(uni.length() - 1);
                                     for (; cid1c <= cid2c; cid1c++, unic++) {
+                                        if (++rangeMappings > MAX_RANGE_MAPPINGS) {
+                                            // More mappings than the ranges of a font describe. Keep the metrics
+                                            // that were read rather than failing the whole document.
+                                            return;
+                                        }
                                         int w = dw;
                                         if (widths.containsKey(cid1c)) {
                                             w = widths.get(cid1c);

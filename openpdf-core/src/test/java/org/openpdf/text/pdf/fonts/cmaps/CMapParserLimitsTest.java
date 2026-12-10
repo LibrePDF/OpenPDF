@@ -67,6 +67,35 @@ class CMapParserLimitsTest {
     }
 
     @Test
+    void rangeOverAllTwoByteCodesIsRead() throws Exception {
+        CMap cmap = parse("1 beginbfrange <0000> <FFFF> <0000> endbfrange");
+
+        assertThat(cmap.lookup((char) 0x41)).isEqualTo("A");
+        assertThat(cmap.lookup((char) 0xFFFF)).isEqualTo(String.valueOf((char) 0xFFFF));
+    }
+
+    @Test
+    void rangeThatMapsEveryCodeToALongTextIsRejected() {
+        String text = "0041".repeat(2_000);
+
+        assertThatThrownBy(() -> parse("1 beginbfrange <0000> <FFFF> <" + text + "> endbfrange"))
+                .isInstanceOf(IOException.class)
+                .hasMessage("The ranges of the CMap describe too many or too long mappings.");
+        assertThatThrownBy(() -> parse("1 beginbfrange <0000> <FFFF> [<0042> <" + text + ">] endbfrange"))
+                .isInstanceOf(IOException.class)
+                .hasMessage("The ranges of the CMap describe too many or too long mappings.");
+    }
+
+    @Test
+    void manyRangesOverAllTwoByteCodesAreRejected() {
+        String ranges = "<0000> <FFFF> <0000>\n".repeat(10_000);
+
+        assertThatThrownBy(() -> parse("10000 beginbfrange\n" + ranges + "endbfrange"))
+                .isInstanceOf(IOException.class)
+                .hasMessage("The ranges of the CMap describe too many or too long mappings.");
+    }
+
+    @Test
     void deeplyNestedArraysAreRejected() {
         assertThatThrownBy(() -> parse("[".repeat(100_000)))
                 .isInstanceOf(IOException.class)

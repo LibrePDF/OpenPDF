@@ -4,6 +4,7 @@ import static java.nio.charset.StandardCharsets.ISO_8859_1;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.ByteArrayOutputStream;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
@@ -186,6 +187,54 @@ class PdfStructureCycleTest {
         }
 
         assertThat(out.size()).isPositive();
+    }
+
+    @Test
+    void copyFieldsStopAtArrayThatContainsItself() throws Exception {
+        byte[] pdf = pdf("<< /Type /Catalog /Pages 2 0 R >>", PAGES,
+                "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 10 10] /Data 4 0 R >>",
+                "[4 0 R (leaf)]");
+
+        try (PdfReader copied = new PdfReader(copyFields(pdf))) {
+            PdfArray data = (PdfArray) PdfReader.getPdfObject(copied.getPageN(1).get(new PdfName("Data")));
+
+            assertThat(PdfReader.getPdfObject(data.getPdfObject(0))).isSameAs(data);
+            assertThat(data.getPdfObject(1)).hasToString("leaf");
+        }
+    }
+
+    @Test
+    void copyFieldsWalkArraysThatShareAnObjectOnce() throws Exception {
+        // every array holds the next one twice, so that 2^60 paths lead to the last array
+        int levels = 60;
+        List<String> objects = new ArrayList<>(List.of("<< /Type /Catalog /Pages 2 0 R >>", PAGES,
+                "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 10 10] /Data 4 0 R >>"));
+        for (int level = 0; level < levels; level++) {
+            int next = objects.size() + 2;
+            objects.add("[" + next + " 0 R " + next + " 0 R]");
+        }
+        objects.add("[(leaf)]");
+
+        try (PdfReader copied = new PdfReader(copyFields(pdf(objects.toArray(new String[0]))))) {
+            PdfObject data = copied.getPageN(1).get(new PdfName("Data"));
+            for (int level = 0; level < levels; level++) {
+                PdfArray array = (PdfArray) PdfReader.getPdfObject(data);
+                assertThat(array.size()).isEqualTo(2);
+                data = array.getPdfObject(1);
+            }
+
+            assertThat(((PdfArray) PdfReader.getPdfObject(data)).getPdfObject(0)).hasToString("leaf");
+        }
+    }
+
+    private static byte[] copyFields(byte[] pdf) throws Exception {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        try (PdfReader reader = new PdfReader(pdf)) {
+            PdfCopyFields copy = new PdfCopyFields(out);
+            copy.addDocument(reader);
+            copy.close();
+        }
+        return out.toByteArray();
     }
 
     /**
