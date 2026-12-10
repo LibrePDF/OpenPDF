@@ -54,7 +54,6 @@ import org.openpdf.text.TextRenderingOptions;
 import org.openpdf.text.Utilities;
 import java.awt.font.GlyphVector;
 import java.io.UnsupportedEncodingException;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.HashMap;
@@ -459,13 +458,18 @@ class FontDetails {
         return getBytesFromCodePoints(codePoints);
     }
 
+    /**
+     * Writes every glyph code as two bytes, big-endian. A glyph code is not a character: going through a
+     * {@code String} would replace the codes 0xD800 to 0xDFFF, which are surrogates in UTF-16, with U+FFFD.
+     */
     private static byte[] getBytesFromCodePoints(List<Integer> codePoints) {
-        int[] codePointsArray = new int[codePoints.size()];
+        byte[] result = new byte[codePoints.size() * 2];
         for (int i = 0; i < codePoints.size(); i++) {
-            codePointsArray[i] = codePoints.get(i);
+            int code = codePoints.get(i);
+            result[i * 2] = (byte) (code >> 8);
+            result[i * 2 + 1] = (byte) (code & 0xFF);
         }
-        String s = new String(codePointsArray, 0, codePointsArray.length);
-        return s.getBytes(StandardCharsets.UTF_16BE);
+        return result;
     }
 
     /**
