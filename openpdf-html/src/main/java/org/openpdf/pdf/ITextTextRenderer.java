@@ -19,6 +19,7 @@
  */
 package org.openpdf.pdf;
 
+import org.jspecify.annotations.Nullable;
 import org.openpdf.text.pdf.BaseFont;
 import org.openpdf.extend.FSGlyphVector;
 import org.openpdf.extend.FontContext;
@@ -46,6 +47,13 @@ public class ITextTextRenderer implements TextRenderer {
     public void drawString(
             OutputDevice outputDevice, String string, float x, float y, JustificationInfo info) {
         ((ITextOutputDevice) outputDevice).drawString(string, x, y, info);
+    }
+
+    @Override
+    public void drawString(
+            OutputDevice outputDevice, String string, float x, float y, @Nullable JustificationInfo info,
+            float letterSpacing) {
+        ((ITextOutputDevice) outputDevice).drawString(string, x, y, info, letterSpacing);
     }
 
     @Override
