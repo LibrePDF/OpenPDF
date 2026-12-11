@@ -1168,6 +1168,17 @@ public class CalculatedStyle {
                         isIdent(CSSName.WHITE_SPACE, IdentValue.PRE_LINE));
     }
 
+    /**
+     * Returns the value of letter-spacing, which is the extra space after every character of a text.
+     *
+     * @return the letter-spacing, or 0 if it is "normal"
+     */
+    public float getLetterSpacing(CssContext ctx) {
+        return isIdent(CSSName.LETTER_SPACING, IdentValue.NORMAL) ?
+                0f :
+                getFloatPropertyProportionalTo(CSSName.LETTER_SPACING, 0, ctx);
+    }
+
     public boolean isListMarkerInside() {
         return isIdent(CSSName.LIST_STYLE_POSITION, IdentValue.INSIDE);
     }
