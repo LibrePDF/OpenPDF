@@ -25,7 +25,9 @@ class TabTest {
         }
         PdfReader rd = new PdfReader(stream.toByteArray());
         PdfTextExtractor pdfTextExtractor = new PdfTextExtractor(rd);
-        Assertions.assertEquals(stringWithTab, pdfTextExtractor.getTextFromPage(1));
+        // Since #1531 a tab is encoded as a space with fonts whose encoding has no tab glyph,
+        // so the extracted text contains a space as well.
+        Assertions.assertEquals("data table", pdfTextExtractor.getTextFromPage(1));
         Document.compress = true;
     }
 }
