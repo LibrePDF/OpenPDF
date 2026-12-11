@@ -82,7 +82,7 @@ class VeraPdfFeatureConformanceTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"4, PDFA_1_B", "6, PDFA_2_B", "9, PDFA_3_B"})
+    @CsvSource({"4, PDFA_1_B", "6, PDFA_2_B", "9, PDFA_3_B", "12, PDFA_4"})
     void bookmarksOnSeveralPages(int conformance, PDFAFlavour flavour) throws Exception {
         byte[] pdf = createPdfA(conformance, (document, writer) -> {
             Font font = new Font(font(BaseFont.WINANSI), 12);
@@ -100,7 +100,7 @@ class VeraPdfFeatureConformanceTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"4, PDFA_1_B", "6, PDFA_2_B", "9, PDFA_3_B"})
+    @CsvSource({"4, PDFA_1_B", "6, PDFA_2_B", "9, PDFA_3_B", "12, PDFA_4"})
     void textAnnotation(int conformance, PDFAFlavour flavour) throws Exception {
         byte[] pdf = createPdfA(conformance, (document, writer) -> {
             document.add(new Paragraph("A page with a note.", new Font(font(BaseFont.WINANSI), 12)));
@@ -119,7 +119,7 @@ class VeraPdfFeatureConformanceTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"4, PDFA_1_B", "6, PDFA_2_B", "9, PDFA_3_B"})
+    @CsvSource({"4, PDFA_1_B", "6, PDFA_2_B", "9, PDFA_3_B", "12, PDFA_4"})
     void formWithTextFieldAndCheckBox(int conformance, PDFAFlavour flavour) throws Exception {
         byte[] pdf = createPdfA(conformance, (document, writer) -> {
             BaseFont font = font(BaseFont.WINANSI);
@@ -142,7 +142,7 @@ class VeraPdfFeatureConformanceTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"4, PDFA_1_B", "6, PDFA_2_B", "9, PDFA_3_B"})
+    @CsvSource({"4, PDFA_1_B", "6, PDFA_2_B", "9, PDFA_3_B", "12, PDFA_4"})
     void spotColourGrayAndAxialShading(int conformance, PDFAFlavour flavour) throws Exception {
         byte[] pdf = createPdfA(conformance, (document, writer) -> {
             PdfContentByte cb = writer.getDirectContent();
@@ -173,7 +173,10 @@ class VeraPdfFeatureConformanceTest {
             "6, PDFA_2_B, /gradient.tiff",
             "6, PDFA_2_B, /H.gif",
             "9, PDFA_3_B, /imageTest/ImageTest.png",
-            "9, PDFA_3_B, /gradient.tiff"})
+            "9, PDFA_3_B, /gradient.tiff",
+            "12, PDFA_4, /imageTest/ImageTest.gif",
+            "12, PDFA_4, /imageTest/ImageTest.png",
+            "12, PDFA_4, /gradient.tiff"})
     void imageFormats(int conformance, PDFAFlavour flavour, String image) throws Exception {
         byte[] pdf = createPdfA(conformance, (document, writer) -> {
             Image picture = Image.getInstance(readResource(image));
@@ -185,7 +188,7 @@ class VeraPdfFeatureConformanceTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"4, PDFA_1_B", "6, PDFA_2_B", "9, PDFA_3_B"})
+    @CsvSource({"4, PDFA_1_B", "6, PDFA_2_B", "9, PDFA_3_B", "12, PDFA_4"})
     void fontsWithDifferentEncodings(int conformance, PDFAFlavour flavour) throws Exception {
         byte[] pdf = createPdfA(conformance, (document, writer) -> {
             document.add(new Paragraph("WinAnsi: Grüße, Ærø", new Font(font(BaseFont.WINANSI), 12)));
@@ -202,7 +205,7 @@ class VeraPdfFeatureConformanceTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"6, PDFA_2_B", "9, PDFA_3_B"})
+    @CsvSource({"6, PDFA_2_B", "9, PDFA_3_B", "12, PDFA_4"})
     void trueTypeFontWithEncodingThatIsNotWinAnsi(int conformance, PDFAFlavour flavour) throws Exception {
         byte[] pdf = createPdfA(conformance, (document, writer) -> document.add(
                 new Paragraph("Cp1250: Łódź, Příliš", new Font(font(BaseFont.CP1250), 12))));
@@ -219,7 +222,7 @@ class VeraPdfFeatureConformanceTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"4, PDFA_1_B", "6, PDFA_2_B", "9, PDFA_3_B"})
+    @CsvSource({"4, PDFA_1_B", "6, PDFA_2_B", "9, PDFA_3_B", "12, PDFA_4"})
     void pagesWithDifferentSizesRotationAndLabels(int conformance, PDFAFlavour flavour) throws Exception {
         byte[] pdf = createPdfA(conformance, (document, writer) -> {
             Font font = new Font(font(BaseFont.WINANSI), 12);
@@ -254,6 +257,63 @@ class VeraPdfFeatureConformanceTest {
         });
 
         assertCompliant(pdf, PDFAFlavour.PDFA_3_B);
+    }
+
+    /**
+     * PDF/A-4f allows embedded files of any format and requires at least one.
+     */
+    @Test
+    void pdfA4fWithAttachedXmlFile() throws Exception {
+        Content attachedFile = (document, writer) -> {
+            document.add(new Paragraph("A document with an attached file.", new Font(font(BaseFont.WINANSI), 12)));
+            PdfDictionary params = new PdfDictionary();
+            params.put(PdfName.MODDATE, new PdfDate());
+            PdfFileSpecification fs = PdfFileSpecification.fileEmbedded(writer, null, "data.xml",
+                    "<data>1</data>".getBytes(StandardCharsets.UTF_8), "application/xml", params,
+                    PdfStream.BEST_COMPRESSION);
+            fs.setAFRelationship(PdfName.DATA);
+            writer.addAssociatedFile("The source data", fs);
+        };
+
+        assertCompliant(createPdfA(PdfWriter.PDFA4F, attachedFile), PDFAFlavour.PDFA_4_F);
+        // an XML file is not PDF/A, which PDF/A-4 without a conformance level requires of embedded files
+        assertThat(validate(createPdfA(PdfWriter.PDFA4, attachedFile), PDFAFlavour.PDFA_4))
+                .anyMatch(failure -> failure.startsWith("6.9-3:"));
+        // PDF/A-4f without an embedded file
+        assertThat(validate(createPdfA(PdfWriter.PDFA4F, (document, writer) -> document.add(
+                new Paragraph("No attached file.", new Font(font(BaseFont.WINANSI), 12)))), PDFAFlavour.PDFA_4_F))
+                .anyMatch(failure -> failure.startsWith("6.9-5:"));
+    }
+
+    /**
+     * PDF/A-4 only allows a document information dictionary together with a page-piece dictionary in the catalog,
+     * and then with the modification date as its only entry.
+     */
+    @Test
+    void pdfA4WithPieceInfo() throws Exception {
+        byte[] pdf = createPdfA(PdfWriter.PDFA4, (document, writer) -> {
+            document.add(new Paragraph("A document with private data.", new Font(font(BaseFont.WINANSI), 12)));
+            PdfDictionary data = new PdfDictionary();
+            data.put(new PdfName("LastModified"), new PdfDate());
+            PdfDictionary pieceInfo = new PdfDictionary();
+            pieceInfo.put(new PdfName("OpenPDF"), data);
+            writer.getExtraCatalog().put(PdfName.PIECEINFO, pieceInfo);
+        });
+
+        assertCompliant(pdf, PDFAFlavour.PDFA_4);
+    }
+
+    /**
+     * PDF/A-4 allows JavaScript actions, the earlier parts do not.
+     */
+    @Test
+    void pdfA4WithJavaScript() throws Exception {
+        byte[] pdf = createPdfA(PdfWriter.PDFA4, (document, writer) -> {
+            document.add(new Paragraph("A document with JavaScript.", new Font(font(BaseFont.WINANSI), 12)));
+            writer.addJavaScript("hello", PdfAction.javaScript("app.alert('Hello');", writer));
+        });
+
+        assertCompliant(pdf, PDFAFlavour.PDFA_4);
     }
 
     @Test

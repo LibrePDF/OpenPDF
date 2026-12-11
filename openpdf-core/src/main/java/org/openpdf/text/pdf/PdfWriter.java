@@ -427,6 +427,27 @@ public class PdfWriter extends DocWriter implements
      */
     public static final int PDFX4 = 11;
     /**
+     * PDF/A-4 (ISO 19005-4:2020), the part of PDF/A that is based on PDF 2.0. The document is written as PDF 2.0
+     * without a document information dictionary: the title, the author and the other properties of the document are
+     * only written to the XMP metadata, which is created when the document is closed, unless it was set before.
+     * Transparency and layers are allowed. The document needs an output intent with an ICC profile for its device
+     * colours, see {@link #setOutputIntents(String, String, String, String, java.awt.color.ICC_Profile)}, and all
+     * fonts must be embedded. Embedded files must conform to PDF/A-1, PDF/A-2 or PDF/A-4, and file attachment
+     * annotations are not allowed; use {@link #PDFA4F} for other files.
+     */
+    public static final int PDFA4 = 12;
+    /**
+     * PDF/A-4e (ISO 19005-4:2020, Annex B), PDF/A-4 for engineering documents, which may contain 3D and rich media
+     * annotations. See {@link #PDFA4}.
+     */
+    public static final int PDFA4E = 13;
+    /**
+     * PDF/A-4f (ISO 19005-4:2020, Annex A), PDF/A-4 with embedded files of any format. The document must have at
+     * least one embedded file, see {@link #addAssociatedFile(String, PdfFileSpecification)}, and file attachment
+     * annotations are allowed. See {@link #PDFA4}.
+     */
+    public static final int PDFA4F = 14;
+    /**
      * No PDF/UA conformance.
      */
     public static final int PDFUANONE = 0;
@@ -1426,7 +1447,7 @@ public class PdfWriter extends DocWriter implements
                 // add the Catalog to the body
                 PdfIndirectObject indirectCatalog = addToBody(catalog, false);
                 // add the info-object to the body
-                PdfIndirectObject infoObj = addToBody(getInfo(), false);
+                PdfIndirectReference infoRef = addInfoToBody(catalog);
 
                 // [F1] encryption
                 PdfIndirectReference encryption = null;
@@ -1446,7 +1467,7 @@ public class PdfWriter extends DocWriter implements
 
                 // write the cross-reference table of the body
                 body.writeCrossReferenceTable(os, indirectCatalog.getIndirectReference(),
-                        infoObj.getIndirectReference(), encryption, fileID, prevxref);
+                        infoRef, encryption, fileID, prevxref);
 
                 os.write(getISOBytes("startxref\n"));
                 os.write(getISOBytes(String.valueOf(body.offset())));
@@ -1456,6 +1477,31 @@ public class PdfWriter extends DocWriter implements
                 throw new ExceptionConverter(ioe);
             }
         }
+    }
+
+    /**
+     * Adds the document information dictionary to the body. PDF/A-4 (ISO 19005-4, 6.1.3) only allows it if the
+     * catalog has a {@code /PieceInfo} entry, and then with the modification date as its only entry, which PDF 2.0
+     * requires for {@code /PieceInfo}. The other properties of a PDF/A-4 document are in its XMP metadata.
+     *
+     * @param catalog the catalog of the document
+     * @return the reference of the information dictionary, or {@code null} if the document has none
+     * @throws IOException on error
+     */
+    private PdfIndirectReference addInfoToBody(PdfDictionary catalog) throws IOException {
+        PdfDictionary info = getInfo();
+        if (isPdfA4()) {
+            if (catalog.get(PdfName.PIECEINFO) == null) {
+                return null;
+            }
+            PdfObject modDate = info.get(PdfName.MODDATE);
+            if (modDate == null) {
+                modDate = info.get(PdfName.CREATIONDATE);
+            }
+            info = new PdfDictionary();
+            info.put(PdfName.MODDATE, modDate != null ? modDate : new PdfDate());
+        }
+        return addToBody(info, false).getIndirectReference();
     }
 
     protected void addSharedObjectsToBody() throws IOException {
@@ -1658,7 +1704,7 @@ public class PdfWriter extends DocWriter implements
      * runs.
      *
      * @param js The JavaScript action
-     * @throws PdfXConformanceException if the document is PDF/A, which does not allow JavaScript
+     * @throws PdfXConformanceException if the document is PDF/A-1, PDF/A-2 or PDF/A-3, which do not allow JavaScript
      */
     public void addJavaScript(PdfAction js) {
         checkNoJavaScriptInPdfA();
@@ -1695,7 +1741,7 @@ public class PdfWriter extends DocWriter implements
      *
      * @param name The name of the JS Action in the name tree
      * @param js   The JavaScript action
-     * @throws PdfXConformanceException if the document is PDF/A, which does not allow JavaScript
+     * @throws PdfXConformanceException if the document is PDF/A-1, PDF/A-2 or PDF/A-3, which do not allow JavaScript
      */
     public void addJavaScript(String name, PdfAction js) {
         checkNoJavaScriptInPdfA();
@@ -1703,8 +1749,9 @@ public class PdfWriter extends DocWriter implements
     }
 
     private void checkNoJavaScriptInPdfA() {
-        if (isPdfA()) {
-            throw new PdfXConformanceException("JavaScript is not allowed in PDF/A.");
+        // PDF/A-4 (ISO 19005-4, 6.6.1) no longer forbids JavaScript actions
+        if (isPdfA() && !isPdfA4()) {
+            throw new PdfXConformanceException("JavaScript is not allowed in PDF/A-1, PDF/A-2 and PDF/A-3.");
         }
     }
 
@@ -1950,7 +1997,8 @@ public class PdfWriter extends DocWriter implements
             }
             if (isPdfUA()) {
                 xmp.addRdfDescription(new PdfUASchema(pdfUAConformance));
-                if (isPdfA()) {
+                // PDF/A-1, PDF/A-2 and PDF/A-3 require an extension schema for the PDF/UA identification
+                if (isPdfA() && !isPdfA4()) {
                     pdfAExtensionSchema.addSchema(PdfUASchema.getPdfAExtensionSchema());
                 }
             }
@@ -1989,15 +2037,23 @@ public class PdfWriter extends DocWriter implements
             throw new PdfXConformanceException(
                     MessageLocalization.getComposedMessage("a.pdfx.conforming.document.cannot.be.encrypted"));
         }
-        if (pdfUAConformance == PDFUA2 && pdfx != PDFXNONE) {
+        boolean pdfA4 = pdfx == PDFA4 || pdfx == PDFA4E || pdfx == PDFA4F;
+        if (pdfUAConformance == PDFUA2 && pdfx != PDFXNONE && !pdfA4) {
             throw new PdfXConformanceException(
                     "PDF/A-1, PDF/A-2, PDF/A-3 and PDF/X cannot be combined with PDF/UA-2, which is based on PDF 2.0.");
+        }
+        if (pdfUAConformance == PDFUA1 && pdfA4) {
+            throw new PdfXConformanceException(
+                    "PDF/A-4 is based on PDF 2.0 and cannot be combined with PDF/UA-1. Use PDF/UA-2.");
         }
         if (pdfx == PDFA1A || pdfx == PDFA1B) {
             setPdfVersion(VERSION_1_4);
         } else if (pdfx == PDFA2A || pdfx == PDFA2B || pdfx == PDFA2U
                 || pdfx == PDFA3A || pdfx == PDFA3B || pdfx == PDFA3U) {
             setPdfVersion(VERSION_1_7);
+        } else if (pdfA4) {
+            // PDF/A-4 is based on PDF 2.0 (ISO 32000-2)
+            setPdfVersion(VERSION_2_0);
         } else if (pdfx == PDFX4) {
             setPdfVersion(VERSION_1_6);
         } else if (pdfx != PDFXNONE) {
@@ -2047,6 +2103,15 @@ public class PdfWriter extends DocWriter implements
     }
 
     /**
+     * Checks if the PDF has to be in conformance with PDF/A-4, PDF/A-4e or PDF/A-4f.
+     *
+     * @return true if the PDF has to be in conformance with PDF/A-4
+     */
+    public boolean isPdfA4() {
+        return pdfxConformance.isPdfA4();
+    }
+
+    /**
      * Checks if the PDF has to be in conformance with any PDF/A version
      *
      * @return true if the PDF has to be in conformance with any PDF/A version
@@ -2073,13 +2138,15 @@ public class PdfWriter extends DocWriter implements
      * <p>
      * PDF/UA-1 is based on PDF 1.7. OpenPDF writes PDF 1.7, unless PDF/A-1 is set, and throws a
      * {@link PdfUAConformanceException} when the document is closed with encryption that does not allow screen readers
-     * to extract the content, see {@link #ALLOW_SCREENREADERS}. PDF/UA-1 can be combined with PDF/A, for example
-     * PDF/A-2A, see {@link #setPDFXConformance(int)}.
+     * to extract the content, see {@link #ALLOW_SCREENREADERS}. PDF/UA-1 can be combined with PDF/A-1, PDF/A-2 or
+     * PDF/A-3, for example PDF/A-2A, see {@link #setPDFXConformance(int)}, but not with PDF/A-4, which is based on
+     * PDF 2.0.
      * <p>
      * PDF/UA-2 is based on PDF 2.0. OpenPDF writes PDF 2.0 and puts a {@code Document} structure element at the root
      * of the structure tree in the standard structure namespace of PDF 2.0, as PDF/UA-2 requires, unless the element
-     * has a namespace, see {@link PdfStructureElement#setNamespace(PdfStructureNamespace)}. PDF/UA-2 cannot be
-     * combined with PDF/A-1, PDF/A-2, PDF/A-3 or PDF/X, which are based on earlier PDF versions.
+     * has a namespace, see {@link PdfStructureElement#setNamespace(PdfStructureNamespace)}. PDF/UA-2 can be combined
+     * with PDF/A-4, see {@link #PDFA4}, but not with PDF/A-1, PDF/A-2, PDF/A-3 or PDF/X, which are based on earlier
+     * PDF versions.
      * <p>
      * PDF/UA-2 requires that the destinations within the document are structure destinations, which go to a structure
      * element instead of a page. OpenPDF writes a named destination that is defined in a marked content sequence of a
@@ -2098,7 +2165,8 @@ public class PdfWriter extends DocWriter implements
      * @param pdfUAConformance {@link #PDFUA1}, {@link #PDFUA2}, or {@link #PDFUANONE} for no PDF/UA conformance
      * @throws IllegalArgumentException  if the conformance is not {@link #PDFUANONE}, {@link #PDFUA1} or
      *                                   {@link #PDFUA2}
-     * @throws PdfUAConformanceException if the document is already open, or for PDF/UA-2 if PDF/A or PDF/X is set
+     * @throws PdfUAConformanceException if the document is already open, for PDF/UA-2 if PDF/A-1, PDF/A-2, PDF/A-3 or
+     *                                   PDF/X is set, or for PDF/UA-1 if PDF/A-4 is set
      */
     public void setPDFUAConformance(int pdfUAConformance) {
         if (pdfUAConformance < PDFUANONE || pdfUAConformance > PDFUA2) {
@@ -2126,9 +2194,13 @@ public class PdfWriter extends DocWriter implements
         if (open) {
             throw new PdfUAConformanceException("PDF/UA conformance can only be set before opening the document.");
         }
-        if (pdfUAConformance == PDFUA2 && isPdfX()) {
+        if (pdfUAConformance == PDFUA2 && isPdfX() && !isPdfA4()) {
             throw new PdfUAConformanceException(
                     "PDF/UA-2 is based on PDF 2.0 and cannot be combined with PDF/A-1, PDF/A-2, PDF/A-3 or PDF/X.");
+        }
+        if (pdfUAConformance == PDFUA1 && isPdfA4()) {
+            throw new PdfUAConformanceException(
+                    "PDF/UA-1 cannot be combined with PDF/A-4, which is based on PDF 2.0. Use PDF/UA-2.");
         }
     }
 
@@ -2191,10 +2263,11 @@ public class PdfWriter extends DocWriter implements
     }
 
     /**
-     * Creates the XMP metadata if the document has none and PDF/X-4 or PDF/UA requires it for their identification.
+     * Creates the XMP metadata if the document has none and PDF/X-4, PDF/UA or PDF/A-4 requires it for their
+     * identification. The XMP metadata of a PDF/A-4 document also replaces its document information dictionary.
      */
     private void createRequiredXmpMetadata() {
-        if (xmpMetadata == null && (isPdfX4() || isPdfUA())) {
+        if (xmpMetadata == null && (isPdfX4() || isPdfUA() || isPdfA4())) {
             createXmpMetadata();
         }
     }
@@ -2854,7 +2927,7 @@ public class PdfWriter extends DocWriter implements
         }
         PdfDictionary d = new PdfDictionary();
         OCProperties.put(PdfName.D, d);
-        // PDF/A-2 and PDF/A-3 (rule 6.9) require a name for the optional content configuration
+        // PDF/A-2, PDF/A-3 (rule 6.9) and PDF/A-4 (rule 6.10) require a name for the optional content configuration
         d.put(PdfName.NAME, new PdfString("Default"));
         d.put(PdfName.ORDER, order);
         PdfArray gr = new PdfArray();
@@ -2873,7 +2946,8 @@ public class PdfWriter extends DocWriter implements
         if (OCGLocked != null && !OCGLocked.isEmpty()) {
             d.put(PdfName.LOCKED, OCGLocked);
         }
-        // PDF/A-2 and PDF/A-3 (rule 6.9) do not allow the AS key in the optional content configuration
+        // PDF/A-2 and PDF/A-3 (rule 6.9) do not allow the AS key in the optional content configuration. It is left
+        // out in every part of PDF/A.
         if (!isPdfA()) {
             addASEvent(PdfName.VIEW, PdfName.ZOOM);
             addASEvent(PdfName.VIEW, PdfName.VIEW);

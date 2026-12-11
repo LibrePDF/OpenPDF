@@ -230,24 +230,24 @@ public class PdfXConformanceImp implements PdfXConformance {
 
     /**
      * Tells if the conformance level of the writer allows transparency: soft masks, constant alpha and blend modes.
-     * PDF/A-2, PDF/A-3 and PDF/X-4 allow it, PDF/A-1, PDF/X-1a and PDF/X-3 do not.
+     * PDF/A-2, PDF/A-3, PDF/A-4 and PDF/X-4 allow it, PDF/A-1, PDF/X-1a and PDF/X-3 do not.
      *
      * @param writer the writer
      * @return {@code true} if transparency is allowed
      */
     private static boolean allowsTransparency(PdfWriter writer) {
-        return writer.isPdfA2() || writer.isPdfA3() || writer.isPdfX4();
+        return writer.isPdfA2() || writer.isPdfA3() || writer.isPdfA4() || writer.isPdfX4();
     }
 
     /**
-     * Tells if the conformance level of the writer allows optional content (layers). PDF/A-2, PDF/A-3 and PDF/X-4
-     * allow it, PDF/A-1, PDF/X-1a and PDF/X-3 do not.
+     * Tells if the conformance level of the writer allows optional content (layers). PDF/A-2, PDF/A-3, PDF/A-4 and
+     * PDF/X-4 allow it, PDF/A-1, PDF/X-1a and PDF/X-3 do not.
      *
      * @param writer the writer
      * @return {@code true} if optional content is allowed
      */
     private static boolean allowsOptionalContent(PdfWriter writer) {
-        return writer.isPdfA2() || writer.isPdfA3() || writer.isPdfX4();
+        return writer.isPdfA2() || writer.isPdfA3() || writer.isPdfA4() || writer.isPdfX4();
     }
 
     /**
@@ -341,12 +341,23 @@ public class PdfXConformanceImp implements PdfXConformance {
     }
 
     /**
+     * Checks if the PDF has to be in conformance with PDF/A-4, PDF/A-4e or PDF/A-4f.
+     *
+     * @return true if the PDF has to be in conformance with PDF/A-4
+     */
+    public boolean isPdfA4() {
+        return pdfxConformance == PdfWriter.PDFA4
+                || pdfxConformance == PdfWriter.PDFA4E
+                || pdfxConformance == PdfWriter.PDFA4F;
+    }
+
+    /**
      * Checks if the PDF has to be in conformance with any PDF/A version
      *
      * @return true if the PDF has to be in conformance with any PDF/A version
      */
     public boolean isPdfA() {
-        return isPdfA1() || isPdfA2() || isPdfA3();
+        return isPdfA1() || isPdfA2() || isPdfA3() || isPdfA4();
     }
 
     public void completeInfoDictionary(PdfDictionary info) {

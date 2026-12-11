@@ -319,5 +319,9 @@ class PdfAConformanceTest {
         assertThat(PdfWriter.PDFA3A).isEqualTo(8);
         assertThat(PdfWriter.PDFA3B).isEqualTo(9);
         assertThat(PdfWriter.PDFA3U).isEqualTo(10);
+        assertThat(PdfWriter.PDFX4).isEqualTo(11);
+        assertThat(PdfWriter.PDFA4).isEqualTo(12);
+        assertThat(PdfWriter.PDFA4E).isEqualTo(13);
+        assertThat(PdfWriter.PDFA4F).isEqualTo(14);
     }
 }
