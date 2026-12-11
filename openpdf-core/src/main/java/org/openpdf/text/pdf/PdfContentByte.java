@@ -201,7 +201,11 @@ public class PdfContentByte {
      * The list were we save/restore the layer depth
      */
     protected List<Integer> layerDepth;
-    private int mcDepth = 0;
+    /**
+     * The structure elements of the marked content sequences that are open, the innermost last. A sequence without a
+     * structure element has <CODE>null</CODE>.
+     */
+    private final List<PdfStructureElement> markedContent = new ArrayList<>();
     private boolean inText = false;
 
     /**
@@ -2850,6 +2854,10 @@ public class PdfContentByte {
 
     /**
      * The local destination to where a local goto with the same name will jump.
+     * <p>
+     * In a PDF/UA-2 document, see {@link PdfWriter#setPDFUAConformance(int)}, a local destination that is added in a
+     * marked content sequence of a structure element, see {@link #beginMarkedContentSequence(PdfStructureElement)}, is
+     * also written as a structure destination to that element.
      *
      * @param name        the name of this local destination
      * @param destination the <CODE>PdfDestination</CODE> with the jump coordinates
@@ -2858,7 +2866,7 @@ public class PdfContentByte {
      * already exists
      */
     public boolean localDestination(String name, PdfDestination destination) {
-        return pdf.localDestination(name, destination);
+        return pdf.localDestination(name, destination, getCurrentStructureElement());
     }
 
     /**
@@ -3462,7 +3470,7 @@ public class PdfContentByte {
             struc.put(PdfName.PG, writer.getCurrentPage());
         }
         pdf.incMarkPoint();
-        mcDepth++;
+        markedContent.add(struc);
         dict.put(PdfName.MCID, new PdfNumber(mark));
         content.append(struc.get(PdfName.S).getBytes()).append(" ");
         try {
@@ -3477,12 +3485,26 @@ public class PdfContentByte {
      * Ends a marked content sequence
      */
     public void endMarkedContentSequence() {
-        if (mcDepth == 0) {
+        if (markedContent.isEmpty()) {
             throw new IllegalPdfSyntaxException(
                     MessageLocalization.getComposedMessage("unbalanced.begin.end.marked.content.operators"));
         }
-        --mcDepth;
+        markedContent.removeLast();
         content.append("EMC").append_i(separator);
+    }
+
+    /**
+     * Gets the structure element of the innermost marked content sequence of a structure element that is open.
+     *
+     * @return the structure element, or <CODE>null</CODE> if no marked content sequence of a structure element is open
+     */
+    PdfStructureElement getCurrentStructureElement() {
+        for (PdfStructureElement element : markedContent.reversed()) {
+            if (element != null) {
+                return element;
+            }
+        }
+        return null;
     }
 
     /**
@@ -3519,7 +3541,7 @@ public class PdfContentByte {
             }
             content.append(" BDC").append_i(separator);
         }
-        ++mcDepth;
+        markedContent.add(null);
     }
 
     /**
@@ -3541,7 +3563,7 @@ public class PdfContentByte {
      * @since 2.1.6
      */
     public void sanityCheck() {
-        if (mcDepth != 0) {
+        if (!markedContent.isEmpty()) {
             throw new IllegalPdfSyntaxException(
                     MessageLocalization.getComposedMessage("unbalanced.marked.content.operators"));
         }

@@ -2081,6 +2081,14 @@ public class PdfWriter extends DocWriter implements
      * has a namespace, see {@link PdfStructureElement#setNamespace(PdfStructureNamespace)}. PDF/UA-2 cannot be
      * combined with PDF/A-1, PDF/A-2, PDF/A-3 or PDF/X, which are based on earlier PDF versions.
      * <p>
+     * PDF/UA-2 requires that the destinations within the document are structure destinations, which go to a structure
+     * element instead of a page. OpenPDF writes a named destination that is defined in a marked content sequence of a
+     * structure element, with {@link org.openpdf.text.Chunk#setLocalDestination(String)} or
+     * {@link PdfContentByte#localDestination(String, PdfDestination)}, with a structure destination to that element
+     * in addition to the page destination. Links, bookmarks and the open action must go to such a named destination,
+     * for example with {@link PdfAnnotation#createLink(PdfWriter, Rectangle, PdfName, String)},
+     * {@link PdfAction#gotoLocalPage(String, boolean)} or {@link #setOpenAction(String)}.
+     * <p>
      * The content of the document must be tagged by the application: real content with marked content sequences of
      * structure elements, see {@link PdfContentByte#beginMarkedContentSequence(PdfStructureElement)} and
      * {@link #getStructureTreeRoot()}, with a single {@code Document} element at the root, images and figures with
@@ -2142,6 +2150,16 @@ public class PdfWriter extends DocWriter implements
      */
     public boolean isPdfUA() {
         return pdfUAConformance != PDFUANONE;
+    }
+
+    /**
+     * Checks if the destinations within the document have to be structure destinations of PDF 2.0, as PDF/UA-2
+     * requires (ISO 14289-2, 8.8).
+     *
+     * @return true if the destinations have to be structure destinations
+     */
+    boolean isStructureDestinationRequired() {
+        return pdfUAConformance == PDFUA2;
     }
 
     /**

@@ -108,6 +108,11 @@ public class PdfDestination extends PdfArray {
      */
     private boolean status = false;
 
+    /**
+     * The structure element of the content at this destination, or <CODE>null</CODE> if it is not known.
+     */
+    private PdfStructureElement structureElement;
+
     // constructors
 
     /**
@@ -248,5 +253,30 @@ public class PdfDestination extends PdfArray {
             return true;
         }
         return false;
+    }
+
+    /**
+     * Sets the structure element of the content at this destination.
+     *
+     * @param structureElement the structure element, or <CODE>null</CODE> if it is not known
+     */
+    void setStructureElement(PdfStructureElement structureElement) {
+        this.structureElement = structureElement;
+    }
+
+    /**
+     * Gets the structure destination of PDF 2.0 that goes to the same place as this destination (ISO 32000-2,
+     * 12.3.2.3). It has the structure element of the content in place of the page.
+     *
+     * @return the structure destination, or <CODE>null</CODE> if the structure element or the page of this destination
+     * is not known
+     */
+    PdfArray getStructureDestination() {
+        if (structureElement == null || !status) {
+            return null;
+        }
+        PdfArray structureDestination = new PdfArray(this);
+        structureDestination.set(0, structureElement.getReference());
+        return structureDestination;
     }
 }

@@ -2495,6 +2495,10 @@ public class PdfName extends PdfObject implements Comparable<PdfName> {
      */
     public static final PdfName SCRIPTS = new PdfName("Scripts");
     /**
+     * The structure destination of PDF 2.0 in a go-to action or a named destination.
+     */
+    public static final PdfName SD = new PdfName("SD");
+    /**
      * A name
      */
     public static final PdfName SECT = new PdfName("Sect");

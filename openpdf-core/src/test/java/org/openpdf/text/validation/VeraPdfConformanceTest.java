@@ -13,17 +13,23 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.openpdf.text.Chunk;
 import org.openpdf.text.Document;
+import org.openpdf.text.Element;
 import org.openpdf.text.Font;
 import org.openpdf.text.Image;
 import org.openpdf.text.PageSize;
 import org.openpdf.text.Paragraph;
 import org.openpdf.text.Phrase;
+import org.openpdf.text.Rectangle;
 import org.openpdf.text.pdf.BaseFont;
+import org.openpdf.text.pdf.ColumnText;
+import org.openpdf.text.pdf.PdfAction;
+import org.openpdf.text.pdf.PdfAnnotation;
 import org.openpdf.text.pdf.PdfBoolean;
 import org.openpdf.text.pdf.PdfContentByte;
 import org.openpdf.text.pdf.PdfGState;
 import org.openpdf.text.pdf.PdfLayer;
 import org.openpdf.text.pdf.PdfName;
+import org.openpdf.text.pdf.PdfOutline;
 import org.openpdf.text.pdf.PdfPCell;
 import org.openpdf.text.pdf.PdfPTable;
 import org.openpdf.text.pdf.PdfString;
@@ -155,6 +161,50 @@ class VeraPdfConformanceTest {
         assertCompliant(pdf, PDFAFlavour.PDFUA_2);
         // the same document is not PDF/UA-1, which is based on PDF 1.7
         assertThat(validate(pdf, PDFAFlavour.PDFUA_1)).isNotEmpty();
+    }
+
+    /**
+     * PDF/UA-2 requires that the destinations within the document are structure destinations: a link annotation, a
+     * bookmark and the open action go to a named destination of tagged content.
+     */
+    @Test
+    void pdfUa2WithLinkBookmarkAndOpenActionToNamedDestination() throws Exception {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        try (Document document = new Document(PageSize.A4)) {
+            PdfWriter writer = PdfWriter.getInstance(document, out);
+            writer.setPDFUAConformance(PdfWriter.PDFUA2);
+            writer.setLanguage("en-US");
+            writer.setTabs(PdfName.S);
+            document.addTitle("Structure destination");
+            document.open();
+            writer.setOpenAction("target");
+
+            BaseFont font = BaseFont.createFont("LiberationSerif-Regular.ttf", BaseFont.WINANSI, BaseFont.EMBEDDED,
+                    true, readResource(FONT), null);
+            PdfContentByte cb = writer.getDirectContent();
+            PdfStructureElement root = new PdfStructureElement(writer.getStructureTreeRoot(), PdfName.DOCUMENT);
+
+            PdfStructureElement link = new PdfStructureElement(new PdfStructureElement(root, PdfName.P),
+                    PdfName.LINK);
+            writeTaggedText(cb, link, font, 12, 790, "Go to the target");
+            PdfAnnotation annotation = PdfAnnotation.createLink(writer, new Rectangle(72, 785, 200, 802),
+                    PdfAnnotation.HIGHLIGHT_INVERT, "target");
+            annotation.put(PdfName.CONTENTS, new PdfString("Go to the target"));
+            writer.addAnnotation(annotation);
+            link.addAnnotation(annotation);
+
+            PdfStructureElement target = new PdfStructureElement(root, PdfName.P);
+            cb.beginMarkedContentSequence(target);
+            Chunk chunk = new Chunk("The target", new Font(font, 12)).setLocalDestination("target");
+            ColumnText column = new ColumnText(cb);
+            column.setSimpleColumn(new Phrase(chunk), 72, 400, 500, 500, 14, Element.ALIGN_LEFT);
+            column.go();
+            cb.endMarkedContentSequence();
+
+            new PdfOutline(writer.getRootOutline(), PdfAction.gotoLocalPage("target", false), "The target");
+        }
+
+        assertCompliant(out.toByteArray(), PDFAFlavour.PDFUA_2);
     }
 
     @Test
