@@ -282,6 +282,13 @@ class FontDetails {
         return convertToBytes(glyphVector, 0, glyphVector.getNumGlyphs());
     }
 
+    /**
+     * Tells the glyph codes that AWT uses for characters without a glyph.
+     */
+    static boolean isAwtNonGlyph(int glyphCode) {
+        return glyphCode == 0xFFFE || glyphCode == 0xFFFF;
+    }
+
     byte[] convertToBytes(GlyphVector glyphVector, int beginIndex, int endIndex) {
         if (fontType != BaseFont.FONT_TYPE_TTUNI || symbolic) {
             throw new UnsupportedOperationException("Only supported for True Type Unicode fonts");
@@ -291,8 +298,7 @@ class FontDetails {
         int glyphCount = 0;
         for (int i = beginIndex; i < endIndex; i++) {
             int code = glyphVector.getGlyphCode(i);
-            if (code == 0xFFFE || code == 0xFFFF) {
-                // considered non-glyphs by AWT
+            if (isAwtNonGlyph(code)) {
                 continue;
             }
 
