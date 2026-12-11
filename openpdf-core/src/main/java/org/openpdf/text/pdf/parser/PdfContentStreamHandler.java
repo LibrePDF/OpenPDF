@@ -243,8 +243,10 @@ public abstract class PdfContentStreamHandler {
      */
     public void invokeOperator(PdfLiteral operator, List<PdfObject> operands, PdfDictionary resources) {
         String operatorName = operator.toString();
+        // a page or form XObject without a /Resources entry has no resources
+        PdfDictionary pageResources = resources != null ? resources : new PdfDictionary();
         lookupOperator(operatorName)
-                .ifPresent(contentOperator -> contentOperator.invoke(operands, this, resources));
+                .ifPresent(contentOperator -> contentOperator.invoke(operands, this, pageResources));
     }
 
     /**
@@ -318,6 +320,9 @@ public abstract class PdfContentStreamHandler {
      * @param string the text to display
      */
     void parsePdfString(PdfString string) {
+        if (graphicsState().getFont() == null) {
+            return; // no font was set, or the font is missing from the resources
+        }
         ParsedText renderInfo = ParsedText.create(string, graphicsState(), textMatrix);
         if (contextNames.peek() != null) {
             textFragments.add(renderInfo);
@@ -617,11 +622,14 @@ public abstract class PdfContentStreamHandler {
             float size = ((PdfNumber) operands.get(1)).floatValue();
 
             PdfDictionary fontsDictionary = resources.getAsDict(PdfName.FONT);
-            PdfObject pdfObject = fontsDictionary.get(fontResourceName);
+            PdfObject pdfObject = fontsDictionary != null ? fontsDictionary.get(fontResourceName) : null;
             // a font dictionary is usually an indirect object, but it may also be written directly in the resources
-            CMapAwareDocumentFont font = pdfObject instanceof PdfDictionary fontDictionary
-                    ? handler.getFont(fontDictionary)
-                    : handler.getFont((PRIndirectReference) pdfObject);
+            CMapAwareDocumentFont font = null;
+            if (pdfObject instanceof PdfDictionary fontDictionary) {
+                font = handler.getFont(fontDictionary);
+            } else if (pdfObject instanceof PRIndirectReference reference) {
+                font = handler.getFont(reference);
+            }
 
             handler.graphicsState().setFont(font);
             handler.graphicsState().setFontSize(size);
@@ -1094,7 +1102,9 @@ public abstract class PdfContentStreamHandler {
                 if (dictionary == null) {
                     return;
                 }
-                PdfStream stream = (PdfStream) dictionary.getDirectObject(name);
+                if (!(dictionary.getDirectObject(name) instanceof PdfStream stream)) {
+                    return; // missing XObject or not a stream
+                }
                 PdfName subType = stream.getAsName(PdfName.SUBTYPE);
                 Object formKey = formXObjectKey(dictionary.get(name), stream);
                 if (PdfName.FORM.equals(subType) && handler.enterFormXObject(formKey)) {

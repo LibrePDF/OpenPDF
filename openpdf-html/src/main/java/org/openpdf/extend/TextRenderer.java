@@ -20,6 +20,7 @@
  */
 package org.openpdf.extend;
 
+import org.jspecify.annotations.Nullable;
 import org.openpdf.render.FSFont;
 import org.openpdf.render.FSFontMetrics;
 import org.openpdf.render.JustificationInfo;
@@ -33,6 +34,28 @@ public interface TextRenderer {
 
     void drawString(
             OutputDevice outputDevice, String string, float x, float y, JustificationInfo info);
+
+    /**
+     * Draws the string with extra space after every character, which is how the CSS property letter-spacing is
+     * rendered. This implementation adds the space to the justification of the line.
+     *
+     * @param info          the justification of the line, or null if the line is not justified
+     * @param letterSpacing the extra space after every character, 0 for none
+     */
+    default void drawString(
+            OutputDevice outputDevice, String string, float x, float y, @Nullable JustificationInfo info,
+            float letterSpacing) {
+        if (letterSpacing != 0f) {
+            float nonSpaceAdjust = info == null ? 0f : info.nonSpaceAdjust();
+            float spaceAdjust = info == null ? 0f : info.spaceAdjust();
+            drawString(outputDevice, string, x, y,
+                    new JustificationInfo(nonSpaceAdjust + letterSpacing, spaceAdjust + letterSpacing));
+        } else if (info != null) {
+            drawString(outputDevice, string, x, y, info);
+        } else {
+            drawString(outputDevice, string, x, y);
+        }
+    }
 
     void drawGlyphVector(OutputDevice outputDevice, FSGlyphVector vector, float x, float y);
 

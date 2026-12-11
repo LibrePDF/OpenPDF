@@ -354,7 +354,16 @@ public class PdfReader implements PdfViewerPreferences, Closeable {
         this.encryptionError = false;
     }
 
-    static int getPageRotation(PdfDictionary page) {
+    /**
+     * Gets the rotation of a page from its page dictionary. This value can be 0, 90, 180 or 270.
+     *
+     * @param page the page dictionary
+     * @return the page rotation
+     * @throws NullPointerException if the page dictionary is null
+     * @see #getPageRotation(int)
+     * @see #getPageSizeWithRotation(PdfDictionary)
+     */
+    public static int getPageRotation(PdfDictionary page) {
         if (page == null) {
             throw new NullPointerException("To get the rotation the page must not be null!");
         }

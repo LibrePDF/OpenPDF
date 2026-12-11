@@ -547,6 +547,18 @@ public class ITextOutputDevice extends AbstractOutputDevice implements OutputDev
     }
 
     public void drawString(String s, float x, float y, @Nullable JustificationInfo info) {
+        drawString(s, x, y, info, 0f);
+    }
+
+    /**
+     * Draws the string with extra space after every character, which is how the CSS property letter-spacing is
+     * rendered. The space is written as the character spacing of the text, so that the string is still shown as a
+     * whole and a glyph layout manager can lay it out.
+     *
+     * @param info          the justification of the line, or null if the line is not justified
+     * @param letterSpacing the extra space after every character, 0 for none
+     */
+    public void drawString(String s, float x, float y, @Nullable JustificationInfo info, float letterSpacing) {
         if (Configuration.isTrue("xr.renderer.replace-missing-characters", false)) {
             s = replaceMissingCharacters(s);
         }
@@ -589,11 +601,17 @@ public class ITextOutputDevice extends AbstractOutputDevice implements OutputDev
             }
         }
         cb.setTextMatrix((float) mx[0], b, c, (float) mx[3], (float) mx[4], (float) mx[5]);
+        if (letterSpacing != 0f) {
+            cb.setCharacterSpacing(letterSpacing / _dotsPerPoint);
+        }
         if (info == null) {
             cb.showText(s);
         } else {
             PdfTextArray array = makeJustificationArray(s, info);
             cb.showText(array);
+        }
+        if (letterSpacing != 0f) {
+            cb.setCharacterSpacing(0f);
         }
         if (resetMode) {
             cb.setTextRenderingMode(PdfContentByte.TEXT_RENDER_MODE_FILL);

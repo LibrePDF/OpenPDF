@@ -64,29 +64,16 @@ public abstract class AbstractOutputDevice implements OutputDevice {
             setFont(iB.getStyle().getFSFont(c));
             setFontSpecification(iB.getStyle().getFontSpecification());
 
-            if (inlineText.getParent().getStyle().isTextJustify()) {
-                JustificationInfo info = inlineText.getParent().getLineBox().getJustificationInfo();
-                if (info != null) {
-                    c.getTextRenderer().drawString(
-                            c.getOutputDevice(),
-                            text,
-                            (float) (iB.getAbsX() + inlineText.getX()),
-                            (float) (iB.getAbsY() + iB.getBaseline()),
-                            info);
-                } else {
-                    c.getTextRenderer().drawString(
-                            c.getOutputDevice(),
-                            text,
-                            (float) (iB.getAbsX() + inlineText.getX()),
-                            (float) (iB.getAbsY() + iB.getBaseline()));
-                }
-            } else {
-                c.getTextRenderer().drawString(
-                        c.getOutputDevice(),
-                        text,
-                        (float) (iB.getAbsX() + inlineText.getX()),
-                        (float) (iB.getAbsY() + iB.getBaseline()));
-            }
+            JustificationInfo info = iB.getStyle().isTextJustify() ?
+                    iB.getLineBox().getJustificationInfo() :
+                    null;
+            c.getTextRenderer().drawString(
+                    c.getOutputDevice(),
+                    text,
+                    (float) (iB.getAbsX() + inlineText.getX()),
+                    (float) (iB.getAbsY() + iB.getBaseline()),
+                    info,
+                    iB.getStyle().getLetterSpacing(c));
         }
 
         if (c.debugDrawFontMetrics()) {

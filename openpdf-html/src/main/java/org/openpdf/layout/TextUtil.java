@@ -23,6 +23,7 @@ import com.google.errorprone.annotations.CheckReturnValue;
 import org.openpdf.css.constants.CSSName;
 import org.openpdf.css.constants.IdentValue;
 import org.openpdf.css.style.CalculatedStyle;
+import org.openpdf.css.style.CssContext;
 import org.openpdf.util.XRLog;
 
 import static java.lang.Character.END_PUNCTUATION;
@@ -34,6 +35,22 @@ import static java.lang.Character.START_PUNCTUATION;
 import static java.util.Locale.ROOT;
 
 public class TextUtil {
+
+    /**
+     * Adds the letter-spacing of the style to the width of a text. The space is added after every character,
+     * also after the last one, which is where the text renderers put it.
+     *
+     * @param width the width of the text without letter-spacing
+     * @return the width of the text with letter-spacing
+     */
+    @CheckReturnValue
+    public static int addLetterSpacing(int width, String text, CalculatedStyle style, CssContext c) {
+        float letterSpacing = style.getLetterSpacing(c);
+        if (letterSpacing == 0f) {
+            return width;
+        }
+        return Math.max(0, width + Math.round(letterSpacing * text.codePointCount(0, text.length())));
+    }
 
     public static String transformText(String text, CalculatedStyle style) {
         IdentValue transform = style.getIdent(CSSName.TEXT_TRANSFORM);

@@ -23,9 +23,11 @@ package org.openpdf.render;
 import com.google.errorprone.annotations.CheckReturnValue;
 import org.jspecify.annotations.Nullable;
 import org.w3c.dom.Text;
+import org.openpdf.css.style.CalculatedStyle;
 import org.openpdf.extend.FSGlyphVector;
 import org.openpdf.layout.FunctionData;
 import org.openpdf.layout.LayoutContext;
+import org.openpdf.layout.TextUtil;
 import org.openpdf.layout.WhitespaceStripper;
 import org.openpdf.util.XRLog;
 
@@ -65,9 +67,11 @@ public class InlineText {
     public void trimTrailingSpace(LayoutContext c) {
         if (! isEmpty() && _masterText.charAt(_end - 1) == ' ') {
             _end--;
-            setWidth(c.getTextRenderer().getWidth(c.getFontContext(),
-                    getParent().getStyle().getFSFont(c),
-                    getSubstring()));
+            String text = getSubstring();
+            CalculatedStyle style = getParent().getStyle();
+            setWidth(TextUtil.addLetterSpacing(
+                    c.getTextRenderer().getWidth(c.getFontContext(), style.getFSFont(c), text),
+                    text, style, c));
             setTrimmedTrailingSpace();
         }
     }
@@ -166,9 +170,10 @@ public class InlineText {
         _start = 0;
         _end = value.length();
         _masterText = value;
-        _width = c.getTextRenderer().getWidth(
-                c.getFontContext(), getParent().getStyle().getFSFont(c),
-                value);
+        CalculatedStyle style = getParent().getStyle();
+        _width = TextUtil.addLetterSpacing(
+                c.getTextRenderer().getWidth(c.getFontContext(), style.getFSFont(c), value),
+                value, style, c);
     }
 
     @Override

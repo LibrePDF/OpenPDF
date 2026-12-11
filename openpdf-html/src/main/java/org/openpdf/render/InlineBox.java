@@ -179,10 +179,11 @@ public class InlineBox implements Styleable {
 
     @CheckReturnValue
     private int getTextWidth(LayoutContext c, String s) {
-        return c.getTextRenderer().getWidth(
+        int width = c.getTextRenderer().getWidth(
                 c.getFontContext(),
                 c.getFont(getStyle().getFont(c)),
                 s);
+        return TextUtil.addLetterSpacing(width, s, getStyle(), c);
     }
 
     @CheckReturnValue
@@ -236,11 +237,11 @@ public class InlineBox implements Styleable {
 
     @CheckReturnValue
     public int getSpaceWidth(LayoutContext c) {
-        return c.getTextRenderer().getWidth(
+        int width = c.getTextRenderer().getWidth(
                 c.getFontContext(),
                 getStyle().getFSFont(c),
                 WhitespaceStripper.SPACE);
-
+        return TextUtil.addLetterSpacing(width, WhitespaceStripper.SPACE, getStyle(), c);
     }
 
     @CheckReturnValue
