@@ -63,13 +63,17 @@ public class PdfA1Schema extends XmpSchema {
      */
     public static final String DEFAULT_XPATH_URI = "http://www.aiim.org/pdfa/ns/id/";
     /**
-     * Part, always 1.
+     * Part of ISO 19005: 1, 2, 3 or 4.
      */
     public static final String PART = "pdfaid:part";
     /**
-     * Conformance, A or B.
+     * Conformance: A, B or U for part 1 to 3, E or F for part 4.
      */
     public static final String CONFORMANCE = "pdfaid:conformance";
+    /**
+     * Revision, the year of publication of the part, which PDF/A-4 requires: 2020.
+     */
+    public static final String REV = "pdfaid:rev";
     private static final long serialVersionUID = 5300646133692948168L;
 
     public PdfA1Schema() {
@@ -93,5 +97,14 @@ public class PdfA1Schema extends XmpSchema {
      */
     public void addConformance(String conformance) {
         setProperty(CONFORMANCE, conformance);
+    }
+
+    /**
+     * Adds the revision, the four digit year of publication of the part, for example 2020 for PDF/A-4.
+     *
+     * @param rev revision
+     */
+    public void addRev(String rev) {
+        setProperty(REV, rev);
     }
 }

@@ -102,6 +102,69 @@ class VeraPdfConformanceTest {
     }
 
     @Test
+    void pdfA4WithTextImageTableLinkAndTransparency() throws Exception {
+        byte[] pdf = createPdfA(PdfWriter.PDFA4, true);
+
+        assertCompliant(pdf, PDFAFlavour.PDFA_4);
+        // PDF/A-4 has no conformance level, PDF/A-4e and PDF/A-4f require theirs
+        assertThat(validate(pdf, PDFAFlavour.PDFA_4_E)).isNotEmpty();
+        assertThat(validate(pdf, PDFAFlavour.PDFA_4_F)).isNotEmpty();
+    }
+
+    @Test
+    void pdfA4eWithTextImageTableLinkAndTransparency() throws Exception {
+        byte[] pdf = createPdfA(PdfWriter.PDFA4E, true);
+
+        assertCompliant(pdf, PDFAFlavour.PDFA_4_E);
+    }
+
+    @Test
+    void pdfA4WithImageWithAlphaChannelAndLayer() throws Exception {
+        byte[] pdf = createPdfAWithAlphaImageAndLayer(PdfWriter.PDFA4);
+
+        assertCompliant(pdf, PDFAFlavour.PDFA_4);
+    }
+
+    /**
+     * PDF/A-4 is based on PDF 2.0 and does not allow a document information dictionary, so a document of an earlier
+     * part of PDF/A is not PDF/A-4.
+     */
+    @Test
+    void pdfA2bIsNotPdfA4() throws Exception {
+        byte[] pdf = createPdfA(PdfWriter.PDFA2B, true);
+
+        assertThat(validate(pdf, PDFAFlavour.PDFA_4))
+                .anyMatch(failure -> failure.startsWith("6.1.2-1:"))
+                .anyMatch(failure -> failure.startsWith("6.1.3-4:"))
+                .anyMatch(failure -> failure.startsWith("6.7.3-2:"));
+    }
+
+    /**
+     * The XMP metadata of a PDF/A-4 document is created when the document is closed, here together with the
+     * identification of PDF/UA-2, which is based on PDF 2.0 as well.
+     */
+    @Test
+    void pdfA4AndPdfUa2WithPdfUAConformance() throws Exception {
+        String title = "OpenPDF PDF/A-4 and PDF/UA-2 test";
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        try (Document document = new Document(PageSize.A4)) {
+            PdfWriter writer = PdfWriter.getInstance(document, out);
+            writer.setPDFXConformance(PdfWriter.PDFA4);
+            writer.setPDFUAConformance(PdfWriter.PDFUA2);
+            writer.setLanguage("en-US");
+            document.addTitle(title);
+            document.open();
+            writer.setOutputIntents("sRGB IEC61966-2.1", null, "http://www.color.org", "sRGB IEC61966-2.1",
+                    ICC_Profile.getInstance(ColorSpace.CS_sRGB));
+            writeTaggedContent(writer, title);
+        }
+        byte[] pdf = out.toByteArray();
+
+        assertCompliant(pdf, PDFAFlavour.PDFA_4);
+        assertCompliant(pdf, PDFAFlavour.PDFUA_2);
+    }
+
+    @Test
     void pdfA1bStillRejectsTransparency() {
         assertThatThrownBy(() -> createPdfA(PdfWriter.PDFA1B, true))
                 .isInstanceOf(PdfXConformanceException.class)
