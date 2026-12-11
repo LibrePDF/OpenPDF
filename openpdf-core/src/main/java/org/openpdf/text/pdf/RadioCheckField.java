@@ -157,8 +157,8 @@ public class RadioCheckField extends BaseField {
             return getAppearanceRadioCircle(on, writer, box, rotation, backgroundColor, borderWidth, borderColor,
                     textColor);
         } else if (checkType == TYPE_CROSS) {
-            return getAppearanceRadioCross(on, writer, box, rotation, backgroundColor, borderWidth, borderColor,
-                    textColor);
+            return getAppearanceCross(on, writer, box, rotation, backgroundColor, borderStyle, borderWidth,
+                    borderColor, textColor);
         }
 
         //setting last two parameters (options and maxlength) to 0 since those are only valid for textfields
@@ -264,7 +264,7 @@ public class RadioCheckField extends BaseField {
     }
 
     /**
-     * Gets the special field appearance for the radio circle.
+     * Gets the special field appearance for the cross, with a solid border.
      *
      * @param on <CODE>true</CODE> for the checked state, <CODE>false</CODE>
      *           otherwise
@@ -272,73 +272,45 @@ public class RadioCheckField extends BaseField {
      */
     public static PdfAppearance getAppearanceRadioCross(boolean on, PdfWriter writer, Rectangle box, int rotation,
             Color backgroundColor, float borderWidth, Color borderColor, Color textColor) {
+        return getAppearanceCross(on, writer, box, rotation, backgroundColor, PdfBorderDictionary.STYLE_SOLID,
+                borderWidth, borderColor, textColor);
+    }
 
-        PdfAppearance app = PdfAppearance.createAppearance(writer, box.getWidth(), box.getHeight());
-        switch (rotation) {
-            case 90:
-                app.setMatrix(0, 1, -1, 0, box.getHeight(), 0);
-                break;
-            case 180:
-                app.setMatrix(-1, 0, 0, -1, box.getWidth(), box.getHeight());
-                break;
-            case 270:
-                app.setMatrix(0, -1, 1, 0, 0, box.getWidth());
-                break;
+    /**
+     * Gets the field appearance for the cross: the background and the border of the field, and in the checked state
+     * the two lines of the cross. The cross has the text color, or the color of the border if no text color is set.
+     */
+    private static PdfAppearance getAppearanceCross(boolean on, PdfWriter writer, Rectangle box, int rotation,
+            Color backgroundColor, int borderStyle, float borderWidth, Color borderColor, Color textColor) {
+        //setting last two parameters (options and maxlength) to 0 since those are only valid for textfields
+        PdfAppearance app = getBorderAppearance(writer, box, rotation, backgroundColor, borderStyle, borderWidth,
+                borderColor, 0, 0);
+        if (!on) {
+            return app;
         }
-
-        //"q"
         app.saveState();
-
-        if (backgroundColor != null) {
-            app.setColorFill(backgroundColor);
-        } else {
-            //"0 0 0 rg"
-            app.setRGBColorFillF(0, 0, 0);
-        }
-
         if (borderWidth > 0 && borderColor != null) {
+            // keep the cross inside the border
+            boolean borderExtra = borderStyle == PdfBorderDictionary.STYLE_BEVELED
+                    || borderStyle == PdfBorderDictionary.STYLE_INSET;
+            float inset = borderExtra ? 2 * borderWidth : borderWidth;
+            app.rectangle(inset, inset, box.getWidth() - 2 * inset, box.getHeight() - 2 * inset);
+            app.clip();
+            app.newPath();
             app.setLineWidth(borderWidth);
             app.setColorStroke(borderColor);
-            //draw surrounding rectangle
-            //"1 1 "+(width-2)+" "+(height-2)+" re"
-            app.rectangle(1, 1, box.getWidth() - 2, box.getHeight() - 2);
-
-            //"W"
-            app.clip();
         }
-
-        if (on) {
-            //"n"
-            app.newPath();
-
-            //draw lines of the cross:
-            //upper left corner
-            //"2 "+(height-2)+" m"
-            app.moveTo(2, box.getHeight() - 2);
-
-            if (textColor != null) {
-                app.setColorFill(textColor);
-            }
-            //lower right corner
-            //(width-2)+" 2"+ " l"
-            app.lineTo(box.getWidth() - 2, 2);
-
-            //upper right corner
-            //(width-2)+" "+(height-2)+" m"
-            app.moveTo(box.getWidth() - 2, box.getHeight() - 2);
-
-            //lower left corner
-            //"2 2 l"
-            app.lineTo(2, 2);
-
-            //"s"
-            app.closePathStroke();
-        } else {
-            //draw nothing since it is the Off appearance
+        if (textColor != null) {
+            app.setColorStroke(textColor);
         }
-        //"Q"
+        // from the upper left corner to the lower right corner
+        app.moveTo(2, box.getHeight() - 2);
+        app.lineTo(box.getWidth() - 2, 2);
+        // from the upper right corner to the lower left corner
+        app.moveTo(box.getWidth() - 2, box.getHeight() - 2);
+        app.lineTo(2, 2);
+        app.stroke();
         app.restoreState();
-
         return app;
     }
 
