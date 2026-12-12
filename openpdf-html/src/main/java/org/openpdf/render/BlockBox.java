@@ -133,6 +133,11 @@ public class BlockBox extends Box implements InlinePaintable {
 
     private boolean _fromCaptionedTable;
 
+    /**
+     * The height of the content box that a flex container gave to this flex item, or -1.
+     */
+    private int _flexHeight = -1;
+
     protected BlockBox() {
         this(null, null, false);
     }
@@ -681,7 +686,7 @@ public class BlockBox extends Box implements InlinePaintable {
             RectPropertySet padding = getPadding(c);
             BorderPropertySet border = getBorder(c);
 
-            if (cssWidth != -1 && !isAnonymous() &&
+            if (cssWidth != -1 && !isAnonymous() && !isFlexItem() &&
                     (getStyle().isIdent(CSSName.MARGIN_LEFT, IdentValue.AUTO) ||
                             getStyle().isIdent(CSSName.MARGIN_RIGHT, IdentValue.AUTO)) &&
                     getStyle().isNeedAutoMarginResolution()) {
@@ -720,7 +725,9 @@ public class BlockBox extends Box implements InlinePaintable {
                 }
 
                 int cssHeight = getCSSHeight(c);
-                if (cssHeight != -1) {
+                if (_flexHeight != -1) {
+                    setHeight(_flexHeight);
+                } else if (cssHeight != -1) {
                     if (borderBox) {
                         setHeight(cssHeight - (int) padding.height() - (int) border.height());
                     } else {
@@ -876,7 +883,7 @@ public class BlockBox extends Box implements InlinePaintable {
         setChildrenHeight(getHeight());
 
         if (! isReplaced()) {
-            if (! isAutoHeight()) {
+            if (! isAutoHeight() || _flexHeight != -1) {
                 int delta = originalHeight - getHeight();
                 if (delta > 0 || isAllowHeightToShrink()) {
                     setHeight(originalHeight);
@@ -984,7 +991,13 @@ public class BlockBox extends Box implements InlinePaintable {
 
         switch (getChildrenContentType()) {
             case INLINE -> layoutInlineChildren(c, contentStart, calcInitialBreakAtLine(c), true);
-            case BLOCK -> BlockBoxing.layoutContent(c, this, contentStart);
+            case BLOCK -> {
+                if (getStyle().isFlexContainer()) {
+                    FlexLayout.layoutContent(c, this);
+                } else {
+                    BlockBoxing.layoutContent(c, this, contentStart);
+                }
+            }
         }
 
         if (getFirstLetterStyle() != null) {
@@ -1118,6 +1131,13 @@ public class BlockBox extends Box implements InlinePaintable {
     // Should only ever collapse top margin and pick up collapsable
     // bottom margins by looking back up the tree.
     private void collapseMargins(LayoutContext c) {
+        if (isFlexItem()) {
+            // the margins of a flex item do not collapse
+            recalculateMargin(c);
+            setTopMarginCalculated(true);
+            setBottomMarginCalculated(true);
+            return;
+        }
         if (! isTopMarginCalculated() || ! isBottomMarginCalculated()) {
             recalculateMargin(c);
             RectPropertySet margin = getMargin(c);
@@ -1408,11 +1428,11 @@ public class BlockBox extends Box implements InlinePaintable {
         return getStyle().getMaxWidth(c, getContainingBlockWidth());
     }
 
-    private int getCSSMinHeight(CssContext c) {
+    int getCSSMinHeight(CssContext c) {
         return getStyle().getMinHeight(c, getContainingBlockCSSHeight(c));
     }
 
-    private int getCSSMaxHeight(CssContext c) {
+    int getCSSMaxHeight(CssContext c) {
         return getStyle().getMaxHeight(c, getContainingBlockCSSHeight(c));
     }
 
@@ -1462,7 +1482,8 @@ public class BlockBox extends Box implements InlinePaintable {
     }
 
     protected boolean isFixedWidthAdvisoryOnly() {
-        return false;
+        // the width of a flex item in a row is where the flexing starts: the item may get narrower
+        return isFlexItem() && !getParent().getStyle().isFlexDirectionColumn();
     }
 
 
@@ -1551,7 +1572,13 @@ public class BlockBox extends Box implements InlinePaintable {
                 ensureChildren(c);
 
                 switch (getChildrenContentType()) {
-                    case BLOCK -> calcMinMaxWidthBlockChildren(c);
+                    case BLOCK -> {
+                        if (getStyle().isFlexContainer() && !getStyle().isFlexDirectionColumn()) {
+                            calcMinMaxWidthFlexRowChildren(c);
+                        } else {
+                            calcMinMaxWidthBlockChildren(c);
+                        }
+                    }
                     case INLINE -> calcMinMaxWidthInlineChildren(c);
                 }
 
@@ -1624,6 +1651,66 @@ public class BlockBox extends Box implements InlinePaintable {
 
         _minWidth += childMinWidth;
         _maxWidth += childMaxWidth;
+    }
+
+    /**
+     * The items of a flex container with a horizontal main axis are next to each other: the widths add up,
+     * unless the items may wrap, in which case the widest item sets the minimum.
+     */
+    private void calcMinMaxWidthFlexRowChildren(LayoutContext c) {
+        boolean wrap = !getStyle().isIdent(CSSName.FLEX_WRAP, IdentValue.NOWRAP);
+        int gap = (int) getStyle().getFloatPropertyProportionalWidth(CSSName.COLUMN_GAP, 0, c);
+        long minWidth = 0;
+        long maxWidth = 0;
+        int count = 0;
+        for (Box box : getChildren()) {
+            BlockBox child = (BlockBox) box;
+            if (FlexLayout.isOutOfFlow(child)) {
+                continue;
+            }
+            child.calcMinMaxWidth(c);
+            minWidth = wrap ? Math.max(minWidth, child.getMinWidth()) : minWidth + child.getMinWidth();
+            maxWidth += child.getMaxWidth();
+            count++;
+        }
+        long gaps = (long) gap * Math.max(count - 1, 0);
+        _minWidth += (int) Math.min(wrap ? minWidth : minWidth + gaps, Integer.MAX_VALUE / 4);
+        _maxWidth += (int) Math.min(maxWidth + gaps, Integer.MAX_VALUE / 4);
+    }
+
+    /**
+     * Whether this box is a flex item: a child of a flex container.
+     */
+    public boolean isFlexItem() {
+        return getParent() instanceof BlockBox parent && parent.isStyled() && parent.getStyle().isFlexContainer();
+    }
+
+    /**
+     * The height that the flex container gave to the content of this flex item, or -1 if it gave none.
+     */
+    int getFlexHeight() {
+        return _flexHeight;
+    }
+
+    void setFlexHeight(int flexHeight) {
+        _flexHeight = flexHeight;
+    }
+
+    /**
+     * The height of the content box if the style or the flex container of this box sets one, or -1.
+     */
+    int getDefiniteContentHeight(LayoutContext c) {
+        if (_flexHeight != -1) {
+            return _flexHeight;
+        }
+        int cssHeight = getCSSHeight(c);
+        if (cssHeight == -1) {
+            return -1;
+        }
+        if (getStyle().isBorderBox()) {
+            cssHeight -= (int) getPadding(c).height() + (int) getBorder(c).height();
+        }
+        return Math.max(cssHeight, 0);
     }
 
     private void calcMinMaxWidthInlineChildren(LayoutContext c) {

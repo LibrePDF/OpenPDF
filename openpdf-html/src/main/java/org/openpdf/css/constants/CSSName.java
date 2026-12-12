@@ -29,7 +29,10 @@ import org.openpdf.css.parser.property.BorderPropertyBuilders;
 import org.openpdf.css.parser.property.BorderSpacingPropertyBuilder;
 import org.openpdf.css.parser.property.ContentPropertyBuilder;
 import org.openpdf.css.parser.property.CounterPropertyBuilder;
+import org.openpdf.css.parser.property.FlexFlowPropertyBuilder;
+import org.openpdf.css.parser.property.FlexPropertyBuilder;
 import org.openpdf.css.parser.property.FontPropertyBuilder;
+import org.openpdf.css.parser.property.GapPropertyBuilder;
 import org.openpdf.css.parser.property.ListStylePropertyBuilder;
 import org.openpdf.css.parser.property.OneToFourPropertyBuilders;
 import org.openpdf.css.parser.property.PrimitivePropertyBuilders;
@@ -1648,6 +1651,174 @@ public final class CSSName implements Comparable<CSSName> {
                     "content-box",
                     NOT_INHERITED,
                     new PrimitivePropertyBuilders.BoxSizing()
+            );
+
+    /**
+     * Unique CSSName instance for the CSS Flexible Box Layout property.
+     */
+    public static final CSSName FLEX_DIRECTION =
+            addProperty(
+                    "flex-direction",
+                    PRIMITIVE,
+                    "row",
+                    NOT_INHERITED,
+                    new PrimitivePropertyBuilders.FlexDirection()
+            );
+
+    /**
+     * Unique CSSName instance for the CSS Flexible Box Layout property.
+     */
+    public static final CSSName FLEX_WRAP =
+            addProperty(
+                    "flex-wrap",
+                    PRIMITIVE,
+                    "nowrap",
+                    NOT_INHERITED,
+                    new PrimitivePropertyBuilders.FlexWrap()
+            );
+
+    /**
+     * Unique CSSName instance for the CSS Flexible Box Layout property.
+     */
+    public static final CSSName JUSTIFY_CONTENT =
+            addProperty(
+                    "justify-content",
+                    PRIMITIVE,
+                    "flex-start",
+                    NOT_INHERITED,
+                    new PrimitivePropertyBuilders.JustifyContent()
+            );
+
+    /**
+     * Unique CSSName instance for the CSS Flexible Box Layout property.
+     */
+    public static final CSSName ALIGN_ITEMS =
+            addProperty(
+                    "align-items",
+                    PRIMITIVE,
+                    "stretch",
+                    NOT_INHERITED,
+                    new PrimitivePropertyBuilders.AlignItems()
+            );
+
+    /**
+     * Unique CSSName instance for the CSS Flexible Box Layout property.
+     */
+    public static final CSSName ALIGN_SELF =
+            addProperty(
+                    "align-self",
+                    PRIMITIVE,
+                    "auto",
+                    NOT_INHERITED,
+                    new PrimitivePropertyBuilders.AlignSelf()
+            );
+
+    /**
+     * Unique CSSName instance for the CSS Flexible Box Layout property.
+     */
+    public static final CSSName FLEX_GROW =
+            addProperty(
+                    "flex-grow",
+                    PRIMITIVE,
+                    "0",
+                    NOT_INHERITED,
+                    new PrimitivePropertyBuilders.FlexFactor()
+            );
+
+    /**
+     * Unique CSSName instance for the CSS Flexible Box Layout property.
+     */
+    public static final CSSName FLEX_SHRINK =
+            addProperty(
+                    "flex-shrink",
+                    PRIMITIVE,
+                    "1",
+                    NOT_INHERITED,
+                    new PrimitivePropertyBuilders.FlexFactor()
+            );
+
+    /**
+     * Unique CSSName instance for the CSS Flexible Box Layout property.
+     */
+    public static final CSSName FLEX_BASIS =
+            addProperty(
+                    "flex-basis",
+                    PRIMITIVE,
+                    "auto",
+                    NOT_INHERITED,
+                    new PrimitivePropertyBuilders.FlexBasis()
+            );
+
+    /**
+     * Unique CSSName instance for the CSS Flexible Box Layout property.
+     */
+    public static final CSSName ORDER =
+            addProperty(
+                    "order",
+                    PRIMITIVE,
+                    "0",
+                    NOT_INHERITED,
+                    new PrimitivePropertyBuilders.Order()
+            );
+
+    /**
+     * Unique CSSName instance for the CSS Flexible Box Layout property.
+     */
+    public static final CSSName ROW_GAP =
+            addProperty(
+                    "row-gap",
+                    PRIMITIVE,
+                    "0",
+                    NOT_INHERITED,
+                    new PrimitivePropertyBuilders.Gap()
+            );
+
+    /**
+     * Unique CSSName instance for the CSS Flexible Box Layout property.
+     */
+    public static final CSSName COLUMN_GAP =
+            addProperty(
+                    "column-gap",
+                    PRIMITIVE,
+                    "0",
+                    NOT_INHERITED,
+                    new PrimitivePropertyBuilders.Gap()
+            );
+
+    /**
+     * Unique CSSName instance for the CSS Flexible Box Layout property.
+     */
+    public static final CSSName FLEX =
+            addProperty(
+                    "flex",
+                    SHORTHAND,
+                    "0 1 auto",
+                    NOT_INHERITED,
+                    new FlexPropertyBuilder()
+            );
+
+    /**
+     * Unique CSSName instance for the CSS Flexible Box Layout property.
+     */
+    public static final CSSName FLEX_FLOW =
+            addProperty(
+                    "flex-flow",
+                    SHORTHAND,
+                    "row nowrap",
+                    NOT_INHERITED,
+                    new FlexFlowPropertyBuilder()
+            );
+
+    /**
+     * Unique CSSName instance for the CSS Flexible Box Layout property.
+     */
+    public static final CSSName GAP =
+            addProperty(
+                    "gap",
+                    SHORTHAND,
+                    "0",
+                    NOT_INHERITED,
+                    new GapPropertyBuilder()
             );
 
     public static final CSSSideProperties MARGIN_SIDE_PROPERTIES =

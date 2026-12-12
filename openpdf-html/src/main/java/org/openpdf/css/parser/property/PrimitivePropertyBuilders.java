@@ -977,7 +977,7 @@ public class PrimitivePropertyBuilders {
         // inline | block | list-item | run-in | inline-block | table | inline-table
         // | table-row-group | table-header-group
         // | table-footer-group | table-row | table-column-group | table-column
-        // | table-cell | table-caption | none | inherit
+        // | table-cell | table-caption | none | flex | inline-flex | inherit
         private static final BitSet ALLOWED = setFor(
             INLINE, BLOCK,
             LIST_ITEM, /* RUN_IN, */
@@ -986,7 +986,8 @@ public class PrimitivePropertyBuilders {
             TABLE_HEADER_GROUP, TABLE_FOOTER_GROUP,
             TABLE_ROW, TABLE_COLUMN_GROUP,
             TABLE_COLUMN, TABLE_CELL,
-            TABLE_CAPTION, NONE);
+            TABLE_CAPTION, NONE,
+            IdentValue.FLEX, IdentValue.INLINE_FLEX);
 
         @Override
         protected BitSet getAllowed() {
@@ -1800,5 +1801,119 @@ public class PrimitivePropertyBuilders {
             new PropertyDeclaration(cssName,
                 new PropertyValue(asList(value1, value2)), important, origin)
         );
+    }
+
+    public static class FlexDirection extends SingleIdent {
+        // row | row-reverse | column | column-reverse
+        private static final BitSet ALLOWED = setFor(
+                IdentValue.ROW, IdentValue.ROW_REVERSE, IdentValue.COLUMN, IdentValue.COLUMN_REVERSE);
+
+        @Override
+        protected BitSet getAllowed() {
+            return ALLOWED;
+        }
+    }
+
+    public static class FlexWrap extends SingleIdent {
+        // nowrap | wrap | wrap-reverse
+        private static final BitSet ALLOWED = setFor(IdentValue.NOWRAP, IdentValue.WRAP, IdentValue.WRAP_REVERSE);
+
+        @Override
+        protected BitSet getAllowed() {
+            return ALLOWED;
+        }
+    }
+
+    public static class JustifyContent extends SingleIdent {
+        // normal | flex-start | flex-end | start | end | left | right | center
+        // | space-between | space-around | space-evenly
+        private static final BitSet ALLOWED = setFor(
+                IdentValue.NORMAL, IdentValue.FLEX_START, IdentValue.FLEX_END, IdentValue.START, IdentValue.END,
+                IdentValue.LEFT, IdentValue.RIGHT, IdentValue.CENTER,
+                IdentValue.SPACE_BETWEEN, IdentValue.SPACE_AROUND, IdentValue.SPACE_EVENLY);
+
+        @Override
+        protected BitSet getAllowed() {
+            return ALLOWED;
+        }
+    }
+
+    public static class AlignItems extends SingleIdent {
+        // normal | stretch | flex-start | flex-end | start | end | center | baseline
+        private static final BitSet ALLOWED = setFor(
+                IdentValue.NORMAL, IdentValue.STRETCH, IdentValue.FLEX_START, IdentValue.FLEX_END,
+                IdentValue.START, IdentValue.END, IdentValue.CENTER, IdentValue.BASELINE);
+
+        @Override
+        protected BitSet getAllowed() {
+            return ALLOWED;
+        }
+    }
+
+    public static class AlignSelf extends SingleIdent {
+        // auto | normal | stretch | flex-start | flex-end | start | end | center | baseline
+        private static final BitSet ALLOWED = setFor(
+                IdentValue.AUTO, IdentValue.NORMAL, IdentValue.STRETCH, IdentValue.FLEX_START, IdentValue.FLEX_END,
+                IdentValue.START, IdentValue.END, IdentValue.CENTER, IdentValue.BASELINE);
+
+        @Override
+        protected BitSet getAllowed() {
+            return ALLOWED;
+        }
+    }
+
+    /**
+     * {@code flex-grow} and {@code flex-shrink}: a number that is not negative.
+     */
+    public static class FlexFactor extends AbstractPropertyBuilder {
+        @Override
+        public List<PropertyDeclaration> buildDeclarations(CSSName cssName, List<? extends CSSPrimitiveValue> values,
+                Origin origin, boolean important, boolean inheritAllowed) {
+            assertFoundSingleValue(cssName, values);
+            PropertyValue value = (PropertyValue) values.getFirst();
+            checkInheritAllowed(value, inheritAllowed);
+            if (value.getCssValueType() != CSS_INHERIT) {
+                checkNumberType(cssName, value);
+                if (value.getFloatValue() < 0.0f) {
+                    throw new CSSParseException(cssName + " may not be negative", -1);
+                }
+            }
+            return singletonList(new PropertyDeclaration(cssName, value, important, origin));
+        }
+    }
+
+    public static class FlexBasis extends LengthLikeWithIdent {
+        // <length> | <percentage> | auto | content
+        private static final BitSet ALLOWED = setFor(IdentValue.AUTO, IdentValue.CONTENT);
+
+        @Override
+        protected BitSet getAllowed() {
+            return ALLOWED;
+        }
+
+        @Override
+        protected boolean isNegativeValuesAllowed() {
+            return false;
+        }
+    }
+
+    public static class Order extends PlainInteger {
+    }
+
+    /**
+     * {@code row-gap} and {@code column-gap}: a length or a percentage, or {@code normal}, which is no gap.
+     */
+    public static class Gap extends AbstractPropertyBuilder {
+        @Override
+        public List<PropertyDeclaration> buildDeclarations(CSSName cssName, List<? extends CSSPrimitiveValue> values,
+                Origin origin, boolean important, boolean inheritAllowed) {
+            assertFoundSingleValue(cssName, values);
+            PropertyValue value = (PropertyValue) values.getFirst();
+            checkInheritAllowed(value, inheritAllowed);
+            if (value.getCssValueType() != CSS_INHERIT) {
+                value = GapPropertyBuilder.checkGap(this, cssName, value);
+            }
+            return singletonList(new PropertyDeclaration(cssName, value, important, origin));
+        }
     }
 }
