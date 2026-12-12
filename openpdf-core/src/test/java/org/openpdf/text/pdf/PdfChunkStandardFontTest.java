@@ -84,6 +84,48 @@ class PdfChunkStandardFontTest {
     }
 
     @Test
+    void fallbackFontKeepsBoldAndItalicStyle() {
+        // Polish letters are not in WinAnsiEncoding. The fallback font has no bold or italic face,
+        // so the style is simulated. See issue #1251.
+        String polish = "a\u0105c\u0107e\u0119l\u0142";
+
+        PdfChunk bold = new PdfChunk(new Chunk(polish, new Font(Font.HELVETICA, 20, Font.BOLD)), null);
+        assertThat(bold.font().getFont().getPostscriptFontName()).isEqualTo("LiberationSans");
+        assertThat(bold.isAttribute(Chunk.TEXTRENDERMODE)).isTrue();
+        assertThat(bold.isAttribute(Chunk.SKEW)).isFalse();
+
+        PdfChunk italic = new PdfChunk(new Chunk(polish, new Font(Font.HELVETICA, 20, Font.ITALIC)), null);
+        assertThat(italic.isAttribute(Chunk.TEXTRENDERMODE)).isFalse();
+        assertThat(italic.isAttribute(Chunk.SKEW)).isTrue();
+
+        PdfChunk boldItalic = new PdfChunk(new Chunk(polish, new Font(Font.TIMES_ROMAN, 20, Font.BOLDITALIC)), null);
+        assertThat(boldItalic.isAttribute(Chunk.TEXTRENDERMODE)).isTrue();
+        assertThat(boldItalic.isAttribute(Chunk.SKEW)).isTrue();
+
+        PdfChunk normal = new PdfChunk(new Chunk(polish, new Font(Font.HELVETICA, 20, Font.NORMAL)), null);
+        assertThat(normal.isAttribute(Chunk.TEXTRENDERMODE)).isFalse();
+        assertThat(normal.isAttribute(Chunk.SKEW)).isFalse();
+    }
+
+    @Test
+    void standardFontDoesNotSimulateBoldAndItalic() {
+        // Helvetica-BoldOblique is a face of its own.
+        PdfChunk chunk = new PdfChunk(new Chunk("aacceell", new Font(Font.HELVETICA, 20, Font.BOLDITALIC)), null);
+
+        assertThat(chunk.font().getFont().getPostscriptFontName()).isEqualTo(BaseFont.HELVETICA_BOLDOBLIQUE);
+        assertThat(chunk.isAttribute(Chunk.TEXTRENDERMODE)).isFalse();
+        assertThat(chunk.isAttribute(Chunk.SKEW)).isFalse();
+    }
+
+    @Test
+    void documentWritesBoldTextInTheFallbackFontWithAStrokedOutline() throws Exception {
+        assertThat(pageContentOf(new Phrase("a\u0105c\u0107e\u0119l\u0142", new Font(Font.HELVETICA, 20, Font.BOLD))))
+                .contains("2 Tr");
+        assertThat(pageContentOf(new Phrase("a\u0105c\u0107e\u0119l\u0142", new Font(Font.HELVETICA, 20, Font.NORMAL))))
+                .doesNotContain("2 Tr");
+    }
+
+    @Test
     void defaultFontIsHelveticaForAsciiText() {
         assertThat(postscriptFontName(new Chunk("Hello", new Font())))
                 .isEqualTo(BaseFont.HELVETICA);
@@ -104,6 +146,18 @@ class PdfChunkStandardFontTest {
         String pdf = stream.toString(StandardCharsets.ISO_8859_1);
         assertThat(pdf).contains("/BaseFont/" + BaseFont.COURIER);
         assertThat(pdf).doesNotContain("LiberationSans");
+    }
+
+    private static String pageContentOf(Phrase phrase) throws Exception {
+        Document document = new Document();
+        ByteArrayOutputStream stream = new ByteArrayOutputStream();
+        PdfWriter.getInstance(document, stream);
+        document.open();
+        document.add(phrase);
+        document.close();
+        try (PdfReader reader = new PdfReader(stream.toByteArray())) {
+            return new String(reader.getPageContent(1), StandardCharsets.ISO_8859_1);
+        }
     }
 
     private static String postscriptFontName(Chunk chunk) {
