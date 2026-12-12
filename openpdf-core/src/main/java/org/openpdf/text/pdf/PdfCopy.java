@@ -56,9 +56,12 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.BitSet;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Make copies of PDF documents. Documents can be edited after reading and before writing them out.
@@ -80,18 +83,19 @@ public class PdfCopy extends PdfWriter {
      */
     private boolean rotateContents = true;
     /**
-     * The object translation of the reader that the first page was copied from, used to tell whether
-     * the structure tree of that reader describes the whole output.
+     * The object translations of the readers that pages were copied from, compared by identity, used
+     * to tell whether the structure tree of the current reader describes the whole output.
      */
-    private HashMap<RefKey, IndirectReferences> structureSourceIndirects;
+    private final Set<Map<RefKey, IndirectReferences>> structureSources =
+            Collections.newSetFromMap(new IdentityHashMap<>());
     /**
-     * The numbers of the pages copied from the reader of the first page.
+     * The numbers of the pages that were copied.
      */
     private final BitSet structureSourcePages = new BitSet();
     /**
-     * False when pages of more than one reader were copied, or a page was copied more than once.
+     * True when a page number was copied more than once.
      */
-    private boolean structureSourceIntact = true;
+    private boolean structureSourcePageRepeated;
 
     /**
      * Constructor
@@ -372,11 +376,9 @@ public class PdfCopy extends PdfWriter {
      * whether the copied pages are all the pages of one reader, each copied once.
      */
     private void trackStructureSource(int pageNum) {
-        if (structureSourceIndirects == null) {
-            structureSourceIndirects = indirects;
-        }
-        if (structureSourceIndirects != indirects || structureSourcePages.get(pageNum)) {
-            structureSourceIntact = false;
+        structureSources.add(indirects);
+        if (structureSourcePages.get(pageNum)) {
+            structureSourcePageRepeated = true;
         }
         structureSourcePages.set(pageNum);
     }
@@ -388,9 +390,9 @@ public class PdfCopy extends PdfWriter {
      * not fit a part of the document or pages of several documents.
      */
     private boolean isStructureSourceComplete() {
-        return structureSourceIntact
-                && structureSourceIndirects != null
-                && structureSourceIndirects == indirects
+        return structureSources.size() == 1
+                && structureSources.contains(indirects)
+                && !structureSourcePageRepeated
                 && structureSourcePages.cardinality() == reader.getNumberOfPages();
     }
 
