@@ -100,6 +100,10 @@ public final class CCITTFaxDecoder {
     private static final int MODE_HORIZONTAL = 101;
     private static final int MODE_INVALID = 102;
 
+    private static final int ROW_END = 0;
+    private static final int ROW_ONE_DIMENSIONAL = 1;
+    private static final int ROW_TWO_DIMENSIONAL = 2;
+
     private final byte[] data;
     private final int columns;
     private final int rowBytes;
@@ -114,6 +118,14 @@ public final class CCITTFaxDecoder {
     private int referenceCount;
     private int[] current = new int[64];
     private int currentCount;
+
+    /**
+     * The state of a row with two-dimensional coding: a0, the colour of the run that starts there, and the index
+     * of b1 in the changes of the row above.
+     */
+    private int rowPosition;
+    private boolean rowBlack;
+    private int referenceIndex;
 
     private CCITTFaxDecoder(byte[] data, int columns, boolean blackIs1) {
         this.data = data;
@@ -174,30 +186,14 @@ public final class CCITTFaxDecoder {
             if (encodedByteAlign) {
                 bitPosition = (bitPosition + 7) & ~7L;
             }
-            boolean twoDimensional = k < 0;
-            if (k >= 0) {
-                int endOfLines = skipEndOfLines(k > 0);
-                if (endOfLines > 1) {
-                    // the end of the data is marked with several end-of-line codes
-                    break;
-                }
-                twoDimensional = endOfLines == 1 && k > 0 && readBit() == 0;
-            } else if (peek(EOL_BITS) == 1) {
-                // the end-of-facsimile-block of Group 4
+            int coding = startRow(k);
+            if (coding == ROW_END) {
                 break;
             }
-            if (bitPosition >= bitCount) {
-                break;
-            }
-            if (size > MAX_DECODED_SIZE - rowBytes) {
-                throw new IOException("The CCITT fax data is too large: more than " + row + " rows of " + columns);
-            }
-            if (size + rowBytes > out.length) {
-                out = Arrays.copyOf(out, (int) Math.min((long) out.length * 2 + rowBytes, MAX_DECODED_SIZE));
-            }
+            out = ensureRoom(out, size, row);
             Arrays.fill(out, size, size + rowBytes, white);
             currentCount = 0;
-            boolean complete = twoDimensional
+            boolean complete = coding == ROW_TWO_DIMENSIONAL
                     ? decodeTwoDimensionalRow(out, size) : decodeOneDimensionalRow(out, size);
             if (!complete) {
                 // the row is damaged: it is left out, and so is what follows it
@@ -217,6 +213,44 @@ public final class CCITTFaxDecoder {
             Arrays.fill(result, size, wanted, white);
         }
         return result;
+    }
+
+    /**
+     * Reads what comes before a row: the end-of-line code and the tag bit of Group 3, or the end of the data.
+     *
+     * @return {@link #ROW_ONE_DIMENSIONAL}, {@link #ROW_TWO_DIMENSIONAL}, or {@link #ROW_END} if there are no more
+     *         rows
+     */
+    private int startRow(int k) {
+        int coding = ROW_TWO_DIMENSIONAL;
+        if (k >= 0) {
+            int endOfLines = skipEndOfLines(k > 0);
+            if (endOfLines > 1) {
+                // the end of the data is marked with several end-of-line codes
+                return ROW_END;
+            }
+            boolean tagged = endOfLines == 1 && k > 0;
+            coding = tagged && readBit() == 0 ? ROW_TWO_DIMENSIONAL : ROW_ONE_DIMENSIONAL;
+        } else if (peek(EOL_BITS) == 1) {
+            // the end-of-facsimile-block of Group 4
+            return ROW_END;
+        }
+        return bitPosition >= bitCount ? ROW_END : coding;
+    }
+
+    /**
+     * Makes room for one more row.
+     *
+     * @throws IOException if the result gets larger than {@link #MAX_DECODED_SIZE}
+     */
+    private byte[] ensureRoom(byte[] out, int size, int row) throws IOException {
+        if (size > MAX_DECODED_SIZE - rowBytes) {
+            throw new IOException("The CCITT fax data is too large: more than " + row + " rows of " + columns);
+        }
+        if (size + rowBytes <= out.length) {
+            return out;
+        }
+        return Arrays.copyOf(out, (int) Math.min((long) out.length * 2 + rowBytes, MAX_DECODED_SIZE));
     }
 
     /**
@@ -264,57 +298,94 @@ public final class CCITTFaxDecoder {
 
     private boolean decodeTwoDimensionalRow(byte[] out, int offset) {
         // a0 is the position where the next run starts: before the row at first
-        int a0 = -1;
-        boolean black = false;
-        int index = 0;
-        while (a0 < columns) {
-            // b1 is the first change in the row above after a0 to the colour that is not the current one
-            while (index > 0 && reference[index - 1] > a0) {
-                index--;
-            }
-            while (index < referenceCount && reference[index] <= a0) {
-                index++;
-            }
-            if ((index & 1) != (black ? 1 : 0)) {
-                index++;
-            }
-            int b1 = index < referenceCount ? reference[index] : columns;
-            int b2 = index + 1 < referenceCount ? reference[index + 1] : columns;
-            int start = Math.max(a0, 0);
+        rowPosition = -1;
+        rowBlack = false;
+        referenceIndex = 0;
+        while (rowPosition < columns) {
+            findReferenceChange();
             int mode = readMode();
+            boolean valid;
             if (mode == MODE_PASS) {
-                if (black) {
-                    paint(out, offset, start, b2);
-                }
-                a0 = b2;
+                valid = decodePass(out, offset);
             } else if (mode == MODE_HORIZONTAL) {
-                int first = readRun(black);
-                int second = first < 0 ? -1 : readRun(!black);
-                if (second < 0 || (first + second == 0 && a0 >= 0)) {
-                    return false;
-                }
-                int a1 = (int) Math.min((long) start + first, columns);
-                int a2 = (int) Math.min((long) a1 + second, columns);
-                paint(out, offset, black ? start : a1, black ? a1 : a2);
-                addChange(a1);
-                addChange(a2);
-                a0 = a2;
-            } else if (mode == MODE_INVALID) {
-                return false;
+                valid = decodeHorizontal(out, offset);
             } else {
-                // vertical mode: the change is at most 3 pixels to the left or the right of b1
-                int a1 = b1 + mode;
-                if (a1 > columns || a1 < 0 || (a1 <= a0 && a0 >= 0)) {
-                    return false;
-                }
-                if (black) {
-                    paint(out, offset, start, a1);
-                }
-                addChange(a1);
-                a0 = a1;
-                black = !black;
+                valid = mode != MODE_INVALID && decodeVertical(out, offset, mode);
+            }
+            if (!valid) {
+                return false;
             }
         }
+        return true;
+    }
+
+    /**
+     * Moves {@link #referenceIndex} to b1: the first change in the row above after a0 to the colour that is not
+     * the current one. The change after it is b2.
+     */
+    private void findReferenceChange() {
+        int index = referenceIndex;
+        while (index > 0 && reference[index - 1] > rowPosition) {
+            index--;
+        }
+        while (index < referenceCount && reference[index] <= rowPosition) {
+            index++;
+        }
+        if ((index & 1) != (rowBlack ? 1 : 0)) {
+            index++;
+        }
+        referenceIndex = index;
+    }
+
+    private int referenceChange(int index) {
+        return index < referenceCount ? reference[index] : columns;
+    }
+
+    /**
+     * Pass mode: the run goes on to b2, below a run of the row above.
+     */
+    private boolean decodePass(byte[] out, int offset) {
+        int b2 = referenceChange(referenceIndex + 1);
+        if (rowBlack) {
+            paint(out, offset, Math.max(rowPosition, 0), b2);
+        }
+        rowPosition = b2;
+        return true;
+    }
+
+    /**
+     * Horizontal mode: a run of the current colour and a run of the other colour, as in one-dimensional coding.
+     */
+    private boolean decodeHorizontal(byte[] out, int offset) {
+        int first = readRun(rowBlack);
+        int second = first < 0 ? -1 : readRun(!rowBlack);
+        if (second < 0 || (first + second == 0 && rowPosition >= 0)) {
+            return false;
+        }
+        int start = Math.max(rowPosition, 0);
+        int a1 = (int) Math.min((long) start + first, columns);
+        int a2 = (int) Math.min((long) a1 + second, columns);
+        paint(out, offset, rowBlack ? start : a1, rowBlack ? a1 : a2);
+        addChange(a1);
+        addChange(a2);
+        rowPosition = a2;
+        return true;
+    }
+
+    /**
+     * Vertical mode: the run ends at most 3 pixels to the left or the right of b1.
+     */
+    private boolean decodeVertical(byte[] out, int offset, int distance) {
+        int a1 = referenceChange(referenceIndex) + distance;
+        if (a1 > columns || a1 < 0 || (a1 <= rowPosition && rowPosition >= 0)) {
+            return false;
+        }
+        if (rowBlack) {
+            paint(out, offset, Math.max(rowPosition, 0), a1);
+        }
+        addChange(a1);
+        rowPosition = a1;
+        rowBlack = !rowBlack;
         return true;
     }
 
