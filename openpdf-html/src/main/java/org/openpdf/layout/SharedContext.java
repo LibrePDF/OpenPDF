@@ -26,6 +26,10 @@ import org.w3c.dom.Element;
 import org.w3c.dom.Node;
 import org.openpdf.context.AWTFontResolver;
 import org.openpdf.context.StyleReference;
+import org.openpdf.css.constants.CSSName;
+import org.openpdf.css.constants.IdentValue;
+import org.openpdf.css.newmatch.CascadedStyle;
+import org.openpdf.css.sheet.PropertyDeclaration;
 import org.openpdf.css.style.CalculatedStyle;
 import org.openpdf.css.style.EmptyStyle;
 import org.openpdf.css.value.FontSpecification;
@@ -502,7 +506,11 @@ public final class SharedContext {
                 parentCalculatedStyle = getStyle((Element) parent, false);
             }
 
-            result = parentCalculatedStyle.deriveStyle(getCss().getCascadedStyle(e, restyle));
+            CascadedStyle cascaded = getCss().getCascadedStyle(e, restyle);
+            result = parentCalculatedStyle.deriveStyle(cascaded);
+            if (parentCalculatedStyle.isFlexContainer()) {
+                result = blockifyFlexItem(parentCalculatedStyle, cascaded, result);
+            }
 
             localMap.put(e, result);
         }
@@ -510,6 +518,30 @@ public final class SharedContext {
         styleMap = localMap;
 
         return result;
+    }
+
+    /**
+     * The style of a child of a flex container: it is a block level box, also when it is specified as an inline
+     * level box, and it does not float.
+     */
+    private static CalculatedStyle blockifyFlexItem(
+            CalculatedStyle parent, CascadedStyle cascaded, CalculatedStyle style) {
+        IdentValue display = style.getIdent(CSSName.DISPLAY);
+        IdentValue blockLevel = display;
+        if (display == IdentValue.INLINE || display == IdentValue.INLINE_BLOCK) {
+            blockLevel = IdentValue.BLOCK;
+        } else if (display == IdentValue.INLINE_TABLE) {
+            blockLevel = IdentValue.TABLE;
+        } else if (display == IdentValue.INLINE_FLEX) {
+            blockLevel = IdentValue.FLEX;
+        }
+        boolean floated = !style.isIdent(CSSName.FLOAT, IdentValue.NONE);
+        if (blockLevel == display && !floated) {
+            return style;
+        }
+        return parent.deriveStyle(CascadedStyle.createLayoutStyle(cascaded, new PropertyDeclaration[] {
+                CascadedStyle.createLayoutPropertyDeclaration(CSSName.DISPLAY, blockLevel),
+                CascadedStyle.createLayoutPropertyDeclaration(CSSName.FLOAT, IdentValue.NONE)}));
     }
 
     public void reset() {

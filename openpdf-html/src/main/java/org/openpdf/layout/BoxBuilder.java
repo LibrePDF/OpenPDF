@@ -281,7 +281,10 @@ public class BoxBuilder {
     }
 
     private static void resolveChildren(BlockBox owner, List<Styleable> children, ChildBoxInfo info) {
-        if (!children.isEmpty()) {
+        if (!children.isEmpty() && owner.getStyle().isFlexContainer()) {
+            insertFlexItems(owner, children);
+            owner.setChildrenContentType(owner.getChildCount() == 0 ? ContentType.EMPTY : ContentType.BLOCK);
+        } else if (!children.isEmpty()) {
             if (info.isContainsBlockLevelContent()) {
                 insertAnonymousBlocks(owner, children, info.isLayoutRunningBlocks());
                 owner.setChildrenContentType(ContentType.BLOCK);
@@ -1239,6 +1242,36 @@ public class BoxBuilder {
         }
 
         createAnonymousBlock(parent, inline, savedParents);
+    }
+
+    /**
+     * Adds the children of a flex container. Every child is a flex item, so a run of text gets an anonymous
+     * block of its own. That block is a plain block box, not an {@link AnonymousBlockBox}, because a flex item
+     * has a width of its own.
+     */
+    private static void insertFlexItems(BlockBox parent, List<Styleable> children) {
+        List<Styleable> inline = new ArrayList<>();
+        for (Styleable child : children) {
+            if (child instanceof BlockBox block && !child.getStyle().isLaidOutInInlineContext()) {
+                createAnonymousFlexItem(parent, inline);
+                inline = new ArrayList<>();
+                parent.addChild(block);
+            } else {
+                inline.add(child);
+            }
+        }
+        createAnonymousFlexItem(parent, inline);
+    }
+
+    private static void createAnonymousFlexItem(BlockBox parent, List<Styleable> inline) {
+        WhitespaceStripper.stripInlineContent(inline);
+        if (!inline.isEmpty()) {
+            BlockBox item = new BlockBox(
+                    parent.getElement(), parent.getStyle().createAnonymousStyle(IdentValue.BLOCK), true);
+            item.setChildrenContentType(ContentType.INLINE);
+            item.setInlineContent(inline);
+            parent.addChild(item);
+        }
     }
 
     private static void createAnonymousBlock(Box parent, List<Styleable> inline, List<InlineBox> savedParents) {

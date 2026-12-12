@@ -754,8 +754,36 @@ public class CalculatedStyle {
                 ! (isFloated() || isAbsolute() || isFixed() || isRunning());
     }
 
+    /**
+     * Whether the box is laid out as an inline-block. That is also the case for {@code display: inline-flex},
+     * which is an inline-block on the outside and a flex container on the inside.
+     */
     public boolean isInlineBlock() {
-        return isIdent(CSSName.DISPLAY, IdentValue.INLINE_BLOCK);
+        IdentValue display = getDisplay();
+        return display == IdentValue.INLINE_BLOCK || display == IdentValue.INLINE_FLEX;
+    }
+
+    /**
+     * Whether the box is a flex container: {@code display: flex} or {@code display: inline-flex}.
+     */
+    public boolean isFlexContainer() {
+        IdentValue display = getDisplay();
+        return display == IdentValue.FLEX || display == IdentValue.INLINE_FLEX;
+    }
+
+    /**
+     * Whether this is the style of a child of a flex container.
+     */
+    public boolean isChildOfFlexContainer() {
+        return _parent != null && _parent.isFlexContainer();
+    }
+
+    /**
+     * Whether the main axis of a flex container is the vertical one.
+     */
+    public boolean isFlexDirectionColumn() {
+        IdentValue direction = getIdent(CSSName.FLEX_DIRECTION);
+        return direction == IdentValue.COLUMN || direction == IdentValue.COLUMN_REVERSE;
     }
 
     public boolean isTable() {
@@ -894,6 +922,8 @@ public class CalculatedStyle {
             return isFloated() ||
                     position == IdentValue.ABSOLUTE || position == IdentValue.FIXED ||
                     display == IdentValue.INLINE_BLOCK || display == IdentValue.TABLE_CELL ||
+                    display == IdentValue.FLEX || display == IdentValue.INLINE_FLEX ||
+                    isChildOfFlexContainer() ||
                     ! isIdent(CSSName.OVERFLOW, IdentValue.VISIBLE);
         }
     }
@@ -1010,7 +1040,8 @@ public class CalculatedStyle {
 
     public boolean isMayCollapseMarginsWithChildren() {
         return isIdent(CSSName.OVERFLOW, IdentValue.VISIBLE) &&
-                ! (isFloated() || isAbsolute() || isFixed() || isInlineBlock());
+                ! (isFloated() || isAbsolute() || isFixed() || isInlineBlock()
+                        || isFlexContainer() || isChildOfFlexContainer());
     }
 
     public boolean isAbsFixedOrInlineBlockEquiv() {

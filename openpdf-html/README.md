@@ -38,6 +38,7 @@ This project is licensed under the **GNU Lesser General Public License (LGPL)**.
 - API compatible with Flying Saucer, except that the package names are `org.openpdf` instead of `org.xhtmlrenderer`.
 - Written in modern Java, with a hand-written CSS tokenizer that handles malformed style sheets in linear time.
 - SVG images, inline `<svg>` or in `<img>`, drawn as vector graphics without extra dependencies, see [SVG](#svg).
+- CSS flexbox layout with `display: flex`, see [Flexbox](#flexbox).
 - Support of glyph layout for [DIN 91379](https://en.wikipedia.org/wiki/DIN_91379) and complex scripts, see [Wiki](https://github.com/LibrePDF/OpenPDF/wiki/Accents,-DIN-91379,-non-Latin-scripts).
 
 ### htmlunit-neko Parser Integration
@@ -154,6 +155,28 @@ opacity and dashes, set with attributes or `style`, linear and radial gradients,
 Text uses the fonts of the document. Gradients on strokes and text are drawn in one color, the average of their stops.
 Patterns, filters, `image` and CSS style sheets inside SVG are not supported yet. Filters such as blurs work on pixels,
 which PDF can't draw, so elements with a filter are drawn without it.
+
+## Flexbox
+
+`display: flex` and `display: inline-flex` lay out the children of an element in a row or a column, as in
+[CSS Flexible Box Layout](https://www.w3.org/TR/css-flexbox-1/).
+
+```html
+<div style="display: flex; gap: 12px; align-items: center">
+  <img src="logo.svg" style="width: 60px"/>
+  <div style="flex: 1">Takes the space that is left</div>
+  <div style="margin-left: auto">On the right</div>
+</div>
+```
+
+Supported are `flex-direction`, `flex-wrap` for rows, `flex-flow`, `justify-content`, `align-items`, `align-self`,
+`flex-grow`, `flex-shrink`, `flex-basis`, `flex`, `order`, `gap`, `row-gap`, `column-gap` and `auto` margins. Flex
+containers can be nested, and the items of a column follow `page-break-before`, `page-break-after` and
+`page-break-inside`.
+
+Not supported yet are `align-content`, wrapping of columns, and alignment on the baseline, which aligns the items at
+the start. `min-width` has no `auto` value: an item does not get narrower than its longest word, unless it has an
+`overflow` other than `visible`. CSS grid is not supported.
 
 ## Logging
 

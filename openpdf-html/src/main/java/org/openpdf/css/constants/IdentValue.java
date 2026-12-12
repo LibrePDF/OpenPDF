@@ -220,6 +220,24 @@ public class IdentValue implements FSDerivedValue {
     public static final IdentValue XX_SMALL = addValue("xx-small");
     public static final IdentValue MANUAL = addValue("manual");
 
+    // CSS Flexible Box Layout
+    public static final IdentValue FLEX = addValue("flex");
+    public static final IdentValue INLINE_FLEX = addValue("inline-flex");
+    public static final IdentValue ROW = addValue("row");
+    public static final IdentValue ROW_REVERSE = addValue("row-reverse");
+    public static final IdentValue COLUMN = addValue("column");
+    public static final IdentValue COLUMN_REVERSE = addValue("column-reverse");
+    public static final IdentValue WRAP = addValue("wrap");
+    public static final IdentValue WRAP_REVERSE = addValue("wrap-reverse");
+    public static final IdentValue FLEX_START = addValue("flex-start");
+    public static final IdentValue FLEX_END = addValue("flex-end");
+    public static final IdentValue END = addValue("end");
+    public static final IdentValue SPACE_BETWEEN = addValue("space-between");
+    public static final IdentValue SPACE_AROUND = addValue("space-around");
+    public static final IdentValue SPACE_EVENLY = addValue("space-evenly");
+    public static final IdentValue STRETCH = addValue("stretch");
+    public static final IdentValue CONTENT = addValue("content");
+
     private IdentValue(String ident) {
         this.ident = ident;
         this.FS_ID = maxAssigned++;
