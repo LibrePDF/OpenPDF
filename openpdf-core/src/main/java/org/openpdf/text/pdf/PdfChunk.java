@@ -227,10 +227,17 @@ public class PdfChunk {
             This type of content has no font, the chunk is set with default Helvetica basefont.
             Helvetica BaseFont cannot be embedded, the result won't never be compliant.
             Proposal: Use Liberation Sans instead of Helvetica
+
+            The Liberation Sans fallback must only replace the default font (family UNDEFINED).
+            A font created with an explicit standard family, for example
+            new Font(Font.COURIER, size, Font.NORMAL), has no BaseFont yet but must keep that
+            family, exactly like a FontFactory font for the same family (issue #970).
              */
 
-            // Check if the chunk content is text
-            if (chunk.getContent().chars().allMatch(c -> (c >= 0x0 && c <= 0xFF))) {
+            // Check if the chunk content is text that the standard font can represent, or the
+            // user explicitly requested a standard font family
+            boolean hasExplicitFamily = f.getFamily() != Font.UNDEFINED;
+            if (hasExplicitFamily || chunk.getContent().chars().allMatch(c -> (c >= 0x0 && c <= 0xFF))) {
                 // translation of the font-family to a PDF font-family
                 baseFont = f.getCalculatedBaseFont(false);
             } else {
