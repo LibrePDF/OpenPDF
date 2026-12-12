@@ -420,6 +420,7 @@ public class PdfCopy extends PdfWriter {
                 addFieldResources(theCat);
             }
             copyOcProperties(theCat);
+            copyMarkInfoAndStructTreeRoot(theCat);
             return theCat;
         } catch (IOException e) {
             throw new ExceptionConverter(e);
@@ -447,6 +448,36 @@ public class PdfCopy extends PdfWriter {
             return;
         }
         catalog.put(PdfName.OCPROPERTIES, copyObject(ocProperties));
+    }
+
+    /**
+     * Copies the /MarkInfo dictionary and the /StructTreeRoot from the catalog of the reader that
+     * pages were copied from last, so the logical structure ("tagging") of a source document
+     * survives a copy. Without it, a copied document loses both catalog entries and fails PDF/A
+     * validation with "The key MarkInfo is required but missing" and "The key StructTreeRoot is
+     * required but missing". The tree is copied with the same object translation used for the
+     * pages, so the /Pg references of the structure elements and the parent tree entries point at
+     * the copied pages of the output. Documents that are not tagged are copied unchanged; when
+     * pages of several tagged documents are merged, the structure tree of the document read last
+     * is kept, as with the AcroForm.
+     *
+     * @param catalog the catalog dictionary of the output document
+     * @throws IOException           on error reading the source document
+     * @throws BadPdfFormatException on error with the Pdf format
+     */
+    protected void copyMarkInfoAndStructTreeRoot(PdfDictionary catalog) throws IOException, BadPdfFormatException {
+        if (reader == null) {
+            return;
+        }
+        PdfDictionary sourceCatalog = reader.getCatalog();
+        PdfObject markInfo = sourceCatalog.get(PdfName.MARKINFO);
+        if (markInfo != null) {
+            catalog.put(PdfName.MARKINFO, copyObject(markInfo));
+        }
+        PdfObject structTreeRoot = sourceCatalog.get(PdfName.STRUCTTREEROOT);
+        if (structTreeRoot != null) {
+            catalog.put(PdfName.STRUCTTREEROOT, copyObject(structTreeRoot));
+        }
     }
 
     private void addFieldResources(PdfDictionary catalog) throws IOException {
