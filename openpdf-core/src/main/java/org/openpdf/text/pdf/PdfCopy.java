@@ -55,9 +55,13 @@ import org.openpdf.text.Rectangle;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.util.ArrayList;
+import java.util.BitSet;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Make copies of PDF documents. Documents can be edited after reading and before writing them out.
@@ -78,6 +82,20 @@ public class PdfCopy extends PdfWriter {
      * Holds value of property rotateContents.
      */
     private boolean rotateContents = true;
+    /**
+     * The object translations of the readers that pages were copied from, compared by identity, used
+     * to tell whether the structure tree of the current reader describes the whole output.
+     */
+    private final Set<Map<RefKey, IndirectReferences>> structureSources =
+            Collections.newSetFromMap(new IdentityHashMap<>());
+    /**
+     * The numbers of the pages that were copied.
+     */
+    private final BitSet structureSourcePages = new BitSet();
+    /**
+     * True when a page number was copied more than once.
+     */
+    private boolean structureSourcePageRepeated;
 
     /**
      * Constructor
@@ -330,6 +348,7 @@ public class PdfCopy extends PdfWriter {
      */
     public void addPage(PdfImportedPage iPage) throws IOException, BadPdfFormatException {
         int pageNum = setFromIPage(iPage);
+        trackStructureSource(pageNum);
 
         PdfDictionary thePage = reader.getPageN(pageNum);
         PRIndirectReference origRef = reader.getPageOrigRef(pageNum);
@@ -350,6 +369,31 @@ public class PdfCopy extends PdfWriter {
         PdfDictionary newPage = copyDictionary(thePage);
         root.addPage(newPage);
         ++currentPageNumber;
+    }
+
+    /**
+     * Records the page that is about to be copied from the current reader, to know at the end
+     * whether the copied pages are all the pages of one reader, each copied once.
+     */
+    private void trackStructureSource(int pageNum) {
+        structureSources.add(indirects);
+        if (structureSourcePages.get(pageNum)) {
+            structureSourcePageRepeated = true;
+        }
+        structureSourcePages.set(pageNum);
+    }
+
+    /**
+     * Tells whether the structure tree of the current reader describes the pages of the output: all
+     * the copied pages come from that reader, and every page of it was copied once. A structure tree
+     * covers all the pages of its document and addresses them by their /StructParents key, so it does
+     * not fit a part of the document or pages of several documents.
+     */
+    private boolean isStructureSourceComplete() {
+        return structureSources.size() == 1
+                && structureSources.contains(indirects)
+                && !structureSourcePageRepeated
+                && structureSourcePages.cardinality() == reader.getNumberOfPages();
     }
 
     /**
@@ -451,22 +495,24 @@ public class PdfCopy extends PdfWriter {
     }
 
     /**
-     * Copies the /MarkInfo dictionary and the /StructTreeRoot from the catalog of the reader that
-     * pages were copied from last, so the logical structure ("tagging") of a source document
-     * survives a copy. Without it, a copied document loses both catalog entries and fails PDF/A
-     * validation with "The key MarkInfo is required but missing" and "The key StructTreeRoot is
-     * required but missing". The tree is copied with the same object translation used for the
-     * pages, so the /Pg references of the structure elements and the parent tree entries point at
-     * the copied pages of the output. Documents that are not tagged are copied unchanged; when
-     * pages of several tagged documents are merged, the structure tree of the document read last
-     * is kept, as with the AcroForm.
+     * Copies the /MarkInfo dictionary and the /StructTreeRoot from the catalog of the source
+     * document, so the logical structure ("tagging") of a document survives a copy of all its pages.
+     * The tree is copied with the same object translation used for the pages, so the /Pg references
+     * of the structure elements and the parent tree entries point at the copied pages of the output.
+     * <p>
+     * The entries are copied only when the output has all the pages of one document, each copied
+     * once, in any order. A structure tree describes all the pages of its document, so the tree of
+     * one document is wrong for pages of another document, and for a part of the pages it would keep
+     * the elements, with their alternate and actual text, of the pages that were left out. In these
+     * cases, and for a document that is not tagged, the output has neither entry: structure trees are
+     * not merged or cut.
      *
      * @param catalog the catalog dictionary of the output document
      * @throws IOException           on error reading the source document
      * @throws BadPdfFormatException on error with the Pdf format
      */
     protected void copyMarkInfoAndStructTreeRoot(PdfDictionary catalog) throws IOException, BadPdfFormatException {
-        if (reader == null) {
+        if (reader == null || !isStructureSourceComplete()) {
             return;
         }
         PdfDictionary sourceCatalog = reader.getCatalog();

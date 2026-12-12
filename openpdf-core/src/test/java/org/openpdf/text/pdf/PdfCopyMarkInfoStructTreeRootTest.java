@@ -1,20 +1,21 @@
 package org.openpdf.text.pdf;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.Test;
 import org.openpdf.text.Document;
 import org.openpdf.text.DocumentException;
 
 /**
- * PdfCopy must preserve the /MarkInfo dictionary and the /StructTreeRoot of a tagged source document,
- * so the output of a merge stays PDF/A compliant. Before the fix, a copied document lost both catalog
- * entries, which the PDF/A validator reports as "The key MarkInfo is required but missing" and
- * "The key StructTreeRoot is required but missing".
+ * PdfCopy preserves the /MarkInfo dictionary and the /StructTreeRoot of a tagged source document when
+ * all its pages, and no pages of another document, are copied. The structure tree of one document does
+ * not describe a part of its pages or pages of another document, so the output has neither entry then.
  */
 class PdfCopyMarkInfoStructTreeRootTest {
 
@@ -74,25 +75,157 @@ class PdfCopyMarkInfoStructTreeRootTest {
     }
 
     /**
-     * Creates a one-page document that is marked for tagging and carries one structure element
-     * (/Span) holding the marked-content identifier of the page text.
+     * The structure tree of one document does not describe the pages of another document: the pages
+     * of both have the same /StructParents keys. A merge of two tagged documents must not claim to be
+     * tagged with the tree of one of them.
      */
+    @Test
+    void mergeOfTwoTaggedDocumentsHasNoStructTreeRoot()
+            throws IOException, DocumentException, BadPdfFormatException {
+        PdfReader first = new PdfReader(createTaggedDocument(1));
+        PdfReader second = new PdfReader(createTaggedDocument(1));
+        try {
+            ByteArrayOutputStream outBytes = new ByteArrayOutputStream();
+            Document outDocument = new Document();
+            PdfCopy copy = new PdfCopy(outDocument, outBytes);
+            outDocument.open();
+            copy.addPage(copy.getImportedPage(first, 1));
+            copy.addPage(copy.getImportedPage(second, 1));
+            outDocument.close();
+
+            assertNotTagged(outBytes.toByteArray(), 2);
+        } finally {
+            first.close();
+            second.close();
+        }
+    }
+
+    /**
+     * The structure tree covers all the pages of the source. A copy of one page must not carry the
+     * structure elements, with their alternate text, of the pages that were left out.
+     */
+    @Test
+    void copyOfSomePagesOfTaggedDocumentHasNoStructTreeRoot()
+            throws IOException, DocumentException, BadPdfFormatException {
+        PdfReader source = new PdfReader(createTaggedDocument(3));
+        try {
+            ByteArrayOutputStream outBytes = new ByteArrayOutputStream();
+            Document outDocument = new Document();
+            PdfCopy copy = new PdfCopy(outDocument, outBytes);
+            outDocument.open();
+            copy.addPage(copy.getImportedPage(source, 1));
+            outDocument.close();
+
+            assertNotTagged(outBytes.toByteArray(), 1);
+            assertFalse(new String(outBytes.toByteArray(), StandardCharsets.ISO_8859_1).contains("Alternate text"),
+                    "The alternate text of the pages that were left out must not be in the output");
+        } finally {
+            source.close();
+        }
+    }
+
+    @Test
+    void copyOfTheSamePageTwiceHasNoStructTreeRoot()
+            throws IOException, DocumentException, BadPdfFormatException {
+        PdfReader source = new PdfReader(createTaggedDocument(2));
+        try {
+            ByteArrayOutputStream outBytes = new ByteArrayOutputStream();
+            Document outDocument = new Document();
+            PdfCopy copy = new PdfCopy(outDocument, outBytes);
+            outDocument.open();
+            copy.addPage(copy.getImportedPage(source, 1));
+            copy.addPage(copy.getImportedPage(source, 1));
+            outDocument.close();
+
+            assertNotTagged(outBytes.toByteArray(), 2);
+        } finally {
+            source.close();
+        }
+    }
+
+    /**
+     * All the pages of one document, in another order, are still described by its structure tree.
+     */
+    @Test
+    void copyOfAllPagesInAnotherOrderPreservesStructTreeRoot()
+            throws IOException, DocumentException, BadPdfFormatException {
+        PdfReader source = new PdfReader(createTaggedDocument(3));
+        try {
+            ByteArrayOutputStream outBytes = new ByteArrayOutputStream();
+            Document outDocument = new Document();
+            PdfCopy copy = new PdfCopy(outDocument, outBytes);
+            outDocument.open();
+            for (int page = 3; page >= 1; page--) {
+                copy.addPage(copy.getImportedPage(source, page));
+            }
+            outDocument.close();
+
+            PdfReader output = new PdfReader(outBytes.toByteArray());
+            try {
+                assertNotNull(output.getCatalog().getAsDict(PdfName.MARKINFO));
+                PdfDictionary structTreeRoot = output.getCatalog().getAsDict(PdfName.STRUCTTREEROOT);
+                assertNotNull(structTreeRoot);
+                PdfArray kids = structTreeRoot.getAsArray(PdfName.K);
+                assertEquals(3, kids.size());
+                for (int i = 0; i < kids.size(); i++) {
+                    PdfDictionary elem = kids.getAsDict(i);
+                    // The element of source page i + 1 is on output page 3 - i.
+                    PRIndirectReference pgRef = (PRIndirectReference) elem.get(PdfName.PG);
+                    assertEquals(output.getPageOrigRef(3 - i).getNumber(), pgRef.getNumber(),
+                            "Every structure element must reference its copied page");
+                }
+            } finally {
+                output.close();
+            }
+        } finally {
+            source.close();
+        }
+    }
+
+    private void assertNotTagged(byte[] pdf, int expectedPages) throws IOException {
+        PdfReader output = new PdfReader(pdf);
+        try {
+            assertEquals(expectedPages, output.getNumberOfPages());
+            assertNull(output.getCatalog().get(PdfName.MARKINFO),
+                    "The output must not be marked with a structure tree that does not describe its pages");
+            assertNull(output.getCatalog().get(PdfName.STRUCTTREEROOT),
+                    "The output must not carry a structure tree that does not describe its pages");
+        } finally {
+            output.close();
+        }
+    }
+
     private byte[] createTaggedDocument() throws IOException, DocumentException {
+        return createTaggedDocument(1);
+    }
+
+    /**
+     * Creates a document that is marked for tagging and carries one structure element (/Span) for
+     * every page, holding the marked-content identifier of the page text.
+     */
+    private byte[] createTaggedDocument(int pages) throws IOException, DocumentException {
         Document document = new Document();
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         PdfWriter writer = PdfWriter.getInstance(document, bytes);
         writer.setTagged();
         document.open();
-        PdfStructureElement span = new PdfStructureElement(writer.getStructureTreeRoot(), PdfName.SPAN);
+        BaseFont font = BaseFont.createFont(BaseFont.HELVETICA, BaseFont.WINANSI, BaseFont.NOT_EMBEDDED);
+        for (int page = 1; page <= pages; page++) {
+            if (page > 1) {
+                document.newPage();
+            }
+            PdfStructureElement span = new PdfStructureElement(writer.getStructureTreeRoot(), PdfName.SPAN);
+            span.put(PdfName.ALT, new PdfString("Alternate text of page " + page));
 
-        PdfContentByte cb = writer.getDirectContent();
-        cb.beginMarkedContentSequence(span);
-        cb.beginText();
-        cb.setFontAndSize(BaseFont.createFont(BaseFont.HELVETICA, BaseFont.WINANSI, BaseFont.NOT_EMBEDDED), 12);
-        cb.setTextMatrix(36, 750);
-        cb.showText("Tagged text");
-        cb.endText();
-        cb.endMarkedContentSequence();
+            PdfContentByte cb = writer.getDirectContent();
+            cb.beginMarkedContentSequence(span);
+            cb.beginText();
+            cb.setFontAndSize(font, 12);
+            cb.setTextMatrix(36, 750);
+            cb.showText("Tagged text");
+            cb.endText();
+            cb.endMarkedContentSequence();
+        }
         document.close();
         return bytes.toByteArray();
     }
