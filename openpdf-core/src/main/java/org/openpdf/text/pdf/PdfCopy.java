@@ -419,10 +419,34 @@ public class PdfCopy extends PdfWriter {
             } else {
                 addFieldResources(theCat);
             }
+            copyOcProperties(theCat);
             return theCat;
         } catch (IOException e) {
             throw new ExceptionConverter(e);
         }
+    }
+
+    /**
+     * Copies the /OCProperties dictionary ("layers", optional content groups) from the catalog of the
+     * reader that pages were copied from last, so optional content keeps its initial visibility after
+     * a copy. Without it, a copied document loses /OCProperties and initially hidden layers become
+     * visible. The dictionary is copied with the same object translation used for the pages, so the
+     * group references in the page /Resources /Properties entries and in /OCProperties stay the same
+     * objects in the output.
+     *
+     * @param catalog the catalog dictionary of the output document
+     * @throws IOException           on error reading the source document
+     * @throws BadPdfFormatException on error with the Pdf format
+     */
+    protected void copyOcProperties(PdfDictionary catalog) throws IOException, BadPdfFormatException {
+        if (reader == null) {
+            return;
+        }
+        PdfObject ocProperties = reader.getCatalog().get(PdfName.OCPROPERTIES);
+        if (ocProperties == null) {
+            return;
+        }
+        catalog.put(PdfName.OCPROPERTIES, copyObject(ocProperties));
     }
 
     private void addFieldResources(PdfDictionary catalog) throws IOException {
