@@ -188,9 +188,10 @@ public class Font implements Comparable {
     /**
      * Constructs a Font for one of the standard font families ({@link #COURIER}, {@link #HELVETICA},
      * {@link #TIMES_ROMAN}, {@link #SYMBOL} or {@link #ZAPFDINGBATS}). The corresponding built-in
-     * <CODE>BaseFont</CODE> is resolved when the font is rendered, so an explicitly chosen family is
-     * kept also for text that contains characters outside the WinAnsi range. Only a font without a
-     * family ({@link #UNDEFINED}) falls back to an embedded font for such text.
+     * <CODE>BaseFont</CODE> is resolved when the font is rendered. An explicitly chosen family is kept
+     * for all the text it can encode, which includes characters above U+00FF such as the bullet and
+     * the euro sign. Text with a character the standard font cannot encode, such as Greek or
+     * Cyrillic, is written with an embedded fallback font instead, so that no character is lost.
      *
      * @param family the family to which this font belongs
      * @param size   the size of this font

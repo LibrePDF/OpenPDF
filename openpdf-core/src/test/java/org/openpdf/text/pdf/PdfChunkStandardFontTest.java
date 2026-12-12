@@ -59,6 +59,31 @@ class PdfChunkStandardFontTest {
     }
 
     @Test
+    void explicitStandardFamilyFallsBackForTextTheFontCannotEncode() {
+        // Greek and Cyrillic are not in WinAnsiEncoding, so Helvetica would drop these characters.
+        assertThat(postscriptFontName(new Chunk("Greek \u03b1\u03b2\u03b3",
+                new Font(Font.HELVETICA, 12, Font.NORMAL))))
+                .isEqualTo("LiberationSans");
+        assertThat(postscriptFontName(new Chunk("Cyrillic \u0416\u0438",
+                new Font(Font.COURIER, 12, Font.NORMAL))))
+                .isEqualTo("LiberationSans");
+    }
+
+    @Test
+    void documentWithTextTheStandardFontCannotEncodeUsesTheFallbackFont() throws Exception {
+        Document document = new Document();
+        ByteArrayOutputStream stream = new ByteArrayOutputStream();
+        PdfWriter.getInstance(document, stream);
+        document.open();
+        document.add(new Phrase("Greek \u03b1\u03b2\u03b3 end", new Font(Font.HELVETICA, 12, Font.NORMAL)));
+        document.close();
+
+        String pdf = stream.toString(StandardCharsets.ISO_8859_1);
+        assertThat(pdf).contains("LiberationSans");
+        assertThat(pdf).doesNotContain("/BaseFont/" + BaseFont.HELVETICA);
+    }
+
+    @Test
     void defaultFontIsHelveticaForAsciiText() {
         assertThat(postscriptFontName(new Chunk("Hello", new Font())))
                 .isEqualTo(BaseFont.HELVETICA);
