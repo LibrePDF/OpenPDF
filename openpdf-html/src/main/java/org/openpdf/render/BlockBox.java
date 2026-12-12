@@ -1571,16 +1571,7 @@ public class BlockBox extends Box implements InlinePaintable {
 
                 ensureChildren(c);
 
-                switch (getChildrenContentType()) {
-                    case BLOCK -> {
-                        if (getStyle().isFlexContainer() && !getStyle().isFlexDirectionColumn()) {
-                            calcMinMaxWidthFlexRowChildren(c);
-                        } else {
-                            calcMinMaxWidthBlockChildren(c);
-                        }
-                    }
-                    case INLINE -> calcMinMaxWidthInlineChildren(c);
-                }
+                calcMinMaxWidthChildren(c);
 
                 if (minimumMaxWidth > _maxWidth) {
                     _maxWidth = minimumMaxWidth;
@@ -1651,6 +1642,19 @@ public class BlockBox extends Box implements InlinePaintable {
 
         _minWidth += childMinWidth;
         _maxWidth += childMaxWidth;
+    }
+
+    private void calcMinMaxWidthChildren(LayoutContext c) {
+        switch (getChildrenContentType()) {
+            case BLOCK -> {
+                if (getStyle().isFlexContainer() && !getStyle().isFlexDirectionColumn()) {
+                    calcMinMaxWidthFlexRowChildren(c);
+                } else {
+                    calcMinMaxWidthBlockChildren(c);
+                }
+            }
+            case INLINE -> calcMinMaxWidthInlineChildren(c);
+        }
     }
 
     /**

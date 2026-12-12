@@ -298,44 +298,63 @@ final class FlexLayout {
 
     private static void alignInRow(LayoutContext c, BlockBox container, Item item, int lineTop, int cross) {
         BlockBox box = item.box;
-        CalculatedStyle style = box.getStyle();
         Alignment alignment = alignment(container, box);
         if (!box.isAnonymous()) {
-            boolean autoTop = style.isIdent(CSSName.MARGIN_TOP, IdentValue.AUTO);
-            boolean autoBottom = style.isIdent(CSSName.MARGIN_BOTTOM, IdentValue.AUTO);
-            if (autoTop || autoBottom) {
-                alignment = autoTop && autoBottom ? Alignment.CENTER : autoTop ? Alignment.END : Alignment.START;
-            }
+            boolean autoTop = box.getStyle().isIdent(CSSName.MARGIN_TOP, IdentValue.AUTO);
+            boolean autoBottom = box.getStyle().isIdent(CSSName.MARGIN_BOTTOM, IdentValue.AUTO);
+            alignment = alignmentOfAutoMargins(alignment, autoTop, autoBottom);
         }
 
         int height = box.getHeight();
         if (alignment == Alignment.STRETCH) {
-            boolean autoHeight = box.isAnonymous() || style.isAutoHeight();
-            if (!autoHeight || box.isReplaced() || height >= cross) {
-                return;
-            }
-            int content = cross - verticalExtra(c, box);
-            if (!box.isAnonymous() && !style.isMaxHeightNone()) {
-                content = Math.min(content, Math.max(0, box.getCSSMaxHeight(c)));
-            }
-            if (content <= height - verticalExtra(c, box)) {
-                return;
-            }
-            if (box.isStyled() && style.isFlexContainer() && isSecondLayoutAllowed(container)) {
-                // the items of a nested flex container depend on its height
-                box.setFlexHeight(content);
-                place(c, container, item, item.position, lineTop, item.main, false);
-            } else {
-                box.setHeight(content + verticalExtra(c, box));
-            }
+            stretchInRow(c, container, item, lineTop, cross);
+            return;
+        }
+        int offset = alignment == Alignment.CENTER ? (cross - height) / 2
+                : alignment == Alignment.END ? cross - height : 0;
+        if (offset != 0 && isSecondLayoutAllowed(container)) {
+            place(c, container, item, item.position, lineTop + offset, item.main, false);
+        } else if (offset != 0) {
+            moveTo(box, lineTop + offset);
+        }
+    }
+
+    /**
+     * An {@code auto} margin on the cross axis takes the free space, so it sets the alignment.
+     */
+    private static Alignment alignmentOfAutoMargins(Alignment alignment, boolean autoStart, boolean autoEnd) {
+        if (autoStart && autoEnd) {
+            return Alignment.CENTER;
+        } else if (autoStart) {
+            return Alignment.END;
+        }
+        return autoEnd ? Alignment.START : alignment;
+    }
+
+    /**
+     * Makes an item without a height of its own as high as its line.
+     */
+    private static void stretchInRow(LayoutContext c, BlockBox container, Item item, int lineTop, int cross) {
+        BlockBox box = item.box;
+        CalculatedStyle style = box.getStyle();
+        boolean autoHeight = box.isAnonymous() || style.isAutoHeight();
+        if (!autoHeight || box.isReplaced()) {
+            return;
+        }
+        int extra = verticalExtra(c, box);
+        int content = cross - extra;
+        if (!box.isAnonymous() && !style.isMaxHeightNone()) {
+            content = Math.min(content, Math.max(0, box.getCSSMaxHeight(c)));
+        }
+        if (content <= box.getHeight() - extra) {
+            return;
+        }
+        if (style.isFlexContainer() && isSecondLayoutAllowed(container)) {
+            // the items of a nested flex container depend on its height
+            box.setFlexHeight(content);
+            place(c, container, item, item.position, lineTop, item.main, false);
         } else {
-            int offset = alignment == Alignment.CENTER ? (cross - height) / 2
-                    : alignment == Alignment.END ? cross - height : 0;
-            if (offset != 0 && isSecondLayoutAllowed(container)) {
-                place(c, container, item, item.position, lineTop + offset, item.main, false);
-            } else if (offset != 0) {
-                moveTo(box, lineTop + offset);
-            }
+            box.setHeight(content + extra);
         }
     }
 
@@ -365,28 +384,9 @@ final class FlexLayout {
     // ---- columns ----
 
     private static void layoutColumn(LayoutContext c, BlockBox container, List<Item> items) {
-        int available = container.getContentWidth();
         int gap = gap(c, container, CSSName.ROW_GAP);
         int definite = container.getDefiniteContentHeight(c);
-
-        // first every item at its own height, one below the other
-        int y = 0;
-        int count = 0;
-        for (Item item : items) {
-            if (count++ > 0) {
-                y += gap;
-            }
-            measureForColumn(c, container, item, available, definite);
-            item.box.setFlexHeight(item.basisHeight);
-            place(c, container, item, item.crossPosition, y, item.crossSize, true);
-            y = item.box.getY() + item.box.getHeight();
-            container.setHeight(y);
-            if (c.isPrint() && !item.box.isAnonymous() && item.box.getStyle().isForcePageBreakAfter()) {
-                container.forcePageBreakAfter(c, item.box.getStyle().getIdent(CSSName.PAGE_BREAK_AFTER));
-                y = container.getHeight();
-            }
-        }
-        int total = y;
+        int total = stackColumn(c, container, items, gap, definite);
 
         int mainSize = definite;
         if (mainSize == -1) {
@@ -401,31 +401,17 @@ final class FlexLayout {
         }
 
         for (Item item : items) {
-            BlockBox box = item.box;
-            item.extra = verticalExtra(c, box);
-            item.base = Math.max(0, box.getHeight() - item.extra);
-            boolean fixedHeight = !box.isAnonymous() && (item.basisHeight != -1 || !box.getStyle().isAutoHeight());
-            item.min = fixedHeight ? Math.max(0, box.getCSSMinHeight(c)) : item.base;
-            if (box.isAnonymous() || box.isReplaced()) {
-                item.min = item.base;
-                item.max = item.base;
-            } else {
-                CalculatedStyle style = box.getStyle();
-                item.grow = style.asFloat(CSSName.FLEX_GROW);
-                item.shrink = style.asFloat(CSSName.FLEX_SHRINK);
-                item.max = style.isMaxHeightNone() ? NO_LIMIT : Math.max(item.min, box.getCSSMaxHeight(c));
-                item.autoMarginStart = style.isIdent(CSSName.MARGIN_TOP, IdentValue.AUTO);
-                item.autoMarginEnd = style.isIdent(CSSName.MARGIN_BOTTOM, IdentValue.AUTO);
-            }
+            measureHeightForColumn(c, item);
         }
         resolveFlexibleLengths(items, mainSize, gap);
         positionOnMainAxis(container, items, mainSize, gap, true);
 
+        boolean secondLayout = isSecondLayoutAllowed(container);
         int height = 0;
         for (Item item : items) {
             BlockBox box = item.box;
             boolean resized = item.main != item.base;
-            if (!isSecondLayoutAllowed(container)) {
+            if (!secondLayout) {
                 moveTo(box, item.position);
             } else if (resized || item.position != box.getY()) {
                 if (resized) {
@@ -438,6 +424,56 @@ final class FlexLayout {
         container.setHeight(Math.max(height, 0));
     }
 
+    /**
+     * Lays out every item of a column at its own height, one below the other.
+     *
+     * @return the height of the items and the gaps
+     */
+    private static int stackColumn(LayoutContext c, BlockBox container, List<Item> items, int gap, int definite) {
+        int available = container.getContentWidth();
+        int y = 0;
+        boolean first = true;
+        for (Item item : items) {
+            if (!first) {
+                y += gap;
+            }
+            first = false;
+            measureForColumn(c, container, item, available, definite);
+            item.box.setFlexHeight(item.basisHeight);
+            place(c, container, item, item.crossPosition, y, item.crossSize, true);
+            y = item.box.getY() + item.box.getHeight();
+            container.setHeight(y);
+            if (c.isPrint() && !item.box.isAnonymous() && item.box.getStyle().isForcePageBreakAfter()) {
+                container.forcePageBreakAfter(c, item.box.getStyle().getIdent(CSSName.PAGE_BREAK_AFTER));
+                y = container.getHeight();
+            }
+        }
+        return y;
+    }
+
+    /**
+     * The sizes of an item of a column on the main axis, after it was laid out at its own height.
+     */
+    private static void measureHeightForColumn(LayoutContext c, Item item) {
+        BlockBox box = item.box;
+        item.extra = verticalExtra(c, box);
+        item.base = Math.max(0, box.getHeight() - item.extra);
+        if (box.isAnonymous() || box.isReplaced()) {
+            item.min = item.base;
+            item.max = item.base;
+            return;
+        }
+        CalculatedStyle style = box.getStyle();
+        // an item with a height of its own may get smaller than its content
+        boolean fixedHeight = item.basisHeight != -1 || !style.isAutoHeight();
+        item.min = fixedHeight ? Math.max(0, box.getCSSMinHeight(c)) : item.base;
+        item.max = style.isMaxHeightNone() ? NO_LIMIT : Math.max(item.min, box.getCSSMaxHeight(c));
+        item.grow = style.asFloat(CSSName.FLEX_GROW);
+        item.shrink = style.asFloat(CSSName.FLEX_SHRINK);
+        item.autoMarginStart = style.isIdent(CSSName.MARGIN_TOP, IdentValue.AUTO);
+        item.autoMarginEnd = style.isIdent(CSSName.MARGIN_BOTTOM, IdentValue.AUTO);
+    }
+
     private static void measureForColumn(
             LayoutContext c, BlockBox container, Item item, int available, int definiteHeight) {
         BlockBox box = item.box;
@@ -446,9 +482,8 @@ final class FlexLayout {
         int extra = box.getLeftMBP() + box.getRightMBP();
 
         Alignment alignment = alignment(container, box);
-        if (!box.isAnonymous() && (style.isAutoLeftMargin() || style.isAutoRightMargin())) {
-            alignment = style.isAutoLeftMargin() && style.isAutoRightMargin() ? Alignment.CENTER
-                    : style.isAutoLeftMargin() ? Alignment.END : Alignment.START;
+        if (!box.isAnonymous()) {
+            alignment = alignmentOfAutoMargins(alignment, style.isAutoLeftMargin(), style.isAutoRightMargin());
         }
 
         int width = box.getContentWidth();
@@ -499,42 +534,8 @@ final class FlexLayout {
 
         // every round freezes an item, so this ends
         for (int round = 0; round <= line.size(); round++) {
-            float factors = 0;
-            float scaledShrink = 0;
-            for (Item item : line) {
-                if (!item.frozen) {
-                    factors += growing ? item.grow : item.shrink;
-                    scaledShrink += item.shrink * item.base;
-                }
-            }
-            if (factors == 0) {
+            if (!distributeFreeSpace(line, growing, freeSpace(line, available - fixed), initialFree)) {
                 break;
-            }
-            float free = freeSpace(line, available - fixed);
-            if (factors < 1 && Math.abs(initialFree * factors) < Math.abs(free)) {
-                free = initialFree * factors;
-            }
-
-            float violation = 0;
-            for (Item item : line) {
-                if (item.frozen) {
-                    continue;
-                }
-                float size = item.base;
-                if (growing) {
-                    size += free * item.grow / factors;
-                } else if (scaledShrink > 0) {
-                    size += free * item.shrink * item.base / scaledShrink;
-                }
-                item.target = Math.clamp(size, item.min, Math.max(item.min, item.max));
-                violation += item.target - size;
-            }
-            for (Item item : line) {
-                if (!item.frozen) {
-                    boolean atMinimum = item.target <= item.min;
-                    boolean atMaximum = item.target >= item.max;
-                    item.frozen = violation == 0 || (violation > 0 ? atMinimum : atMaximum);
-                }
             }
         }
 
@@ -544,6 +545,48 @@ final class FlexLayout {
             item.main = Math.max(0, Math.round(exact));
             carry = exact - item.main;
         }
+    }
+
+    /**
+     * One round of the loop of section 9.7: gives the free space to the items that are not frozen, and freezes
+     * those that reach their minimum or maximum size.
+     *
+     * @return false if no item was left to flex
+     */
+    private static boolean distributeFreeSpace(List<Item> line, boolean growing, float freeSpace, float initialFree) {
+        float factors = 0;
+        float scaledShrink = 0;
+        for (Item item : line) {
+            if (!item.frozen) {
+                factors += growing ? item.grow : item.shrink;
+                scaledShrink += item.shrink * item.base;
+            }
+        }
+        if (factors == 0) {
+            return false;
+        }
+        float free = freeSpace;
+        if (factors < 1 && Math.abs(initialFree * factors) < Math.abs(free)) {
+            free = initialFree * factors;
+        }
+
+        float violation = 0;
+        for (Item item : line) {
+            if (!item.frozen) {
+                float share = growing ? item.grow / factors
+                        : scaledShrink > 0 ? item.shrink * item.base / scaledShrink : 0;
+                float size = item.base + free * share;
+                item.target = Math.clamp(size, item.min, Math.max(item.min, item.max));
+                violation += item.target - size;
+            }
+        }
+        for (Item item : line) {
+            if (!item.frozen) {
+                boolean atLimit = violation > 0 ? item.target <= item.min : item.target >= item.max;
+                item.frozen = violation == 0 || atLimit;
+            }
+        }
+        return true;
     }
 
     private static float freeSpace(List<Item> line, long space) {
@@ -569,41 +612,18 @@ final class FlexLayout {
         float free = available - used;
         boolean reverse = isReverse(container);
 
-        float offset = 0;
-        float between = 0;
-        float autoMargin = 0;
-        int count = line.size();
-        if (autoMargins > 0 && free > 0) {
-            autoMargin = free / autoMargins;
-        } else {
-            IdentValue justify = container.getStyle().getIdent(CSSName.JUSTIFY_CONTENT);
-            if (justify == IdentValue.LEFT) {
-                justify = reverse && !column ? IdentValue.FLEX_END : IdentValue.FLEX_START;
-            } else if (justify == IdentValue.RIGHT) {
-                justify = reverse || column ? IdentValue.FLEX_START : IdentValue.FLEX_END;
-            }
-            if (justify == IdentValue.FLEX_END || justify == IdentValue.END) {
-                offset = free;
-            } else if (justify == IdentValue.CENTER) {
-                offset = free / 2;
-            } else if (justify == IdentValue.SPACE_BETWEEN) {
-                between = free > 0 && count > 1 ? free / (count - 1) : 0;
-            } else if (justify == IdentValue.SPACE_AROUND) {
-                between = free > 0 ? free / count : 0;
-                offset = free > 0 ? between / 2 : free / 2;
-            } else if (justify == IdentValue.SPACE_EVENLY) {
-                between = free > 0 ? free / (count + 1) : 0;
-                offset = free > 0 ? between : free / 2;
-            }
-        }
+        float autoMargin = autoMargins > 0 && free > 0 ? free / autoMargins : 0;
+        // {offset before the first item, space between two items}
+        float[] spacing = autoMargin > 0 ? new float[2]
+                : justify(justifyContent(container, reverse, column), free, line.size());
 
-        float position = offset;
+        float position = spacing[0];
         for (Item item : line) {
             if (item.autoMarginStart) {
                 position += autoMargin;
             }
             item.position = Math.round(position);
-            position += item.outer() + gap + between;
+            position += item.outer() + gap + spacing[1];
             if (item.autoMarginEnd) {
                 position += autoMargin;
             }
@@ -613,6 +633,39 @@ final class FlexLayout {
                 item.position = available - item.position - item.outer();
             }
         }
+    }
+
+    /**
+     * The value of {@code justify-content}, with {@code left} and {@code right} as the start or the end of the
+     * main axis.
+     */
+    private static IdentValue justifyContent(BlockBox container, boolean reverse, boolean column) {
+        IdentValue justify = container.getStyle().getIdent(CSSName.JUSTIFY_CONTENT);
+        if (justify == IdentValue.LEFT) {
+            return reverse && !column ? IdentValue.FLEX_END : IdentValue.FLEX_START;
+        } else if (justify == IdentValue.RIGHT) {
+            return reverse || column ? IdentValue.FLEX_START : IdentValue.FLEX_END;
+        }
+        return justify;
+    }
+
+    /**
+     * The offset before the first item and the space between two items, in addition to the gap.
+     */
+    private static float[] justify(IdentValue justify, float free, int count) {
+        if (justify == IdentValue.FLEX_END || justify == IdentValue.END) {
+            return new float[] {free, 0};
+        } else if (justify == IdentValue.CENTER) {
+            return new float[] {free / 2, 0};
+        } else if (justify == IdentValue.SPACE_BETWEEN) {
+            return new float[] {0, free > 0 && count > 1 ? free / (count - 1) : 0};
+        } else if (justify == IdentValue.SPACE_AROUND) {
+            // without free space both are centered
+            return free > 0 ? new float[] {free / count / 2, free / count} : new float[] {free / 2, 0};
+        } else if (justify == IdentValue.SPACE_EVENLY) {
+            return free > 0 ? new float[] {free / (count + 1), free / (count + 1)} : new float[] {free / 2, 0};
+        }
+        return new float[2];
     }
 
     /**

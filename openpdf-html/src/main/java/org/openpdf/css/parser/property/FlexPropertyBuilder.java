@@ -47,47 +47,57 @@ public class FlexPropertyBuilder extends AbstractPropertyBuilder {
         }
         assertFoundUpToValues(cssName, values, 3);
 
+        if (values.size() == 1 && isIdent(values.getFirst(), IdentValue.NONE)) {
+            return declarations(number(0), number(0), new PropertyValue(IdentValue.AUTO), important, origin);
+        }
+
         PropertyValue grow = null;
         PropertyValue shrink = null;
         PropertyValue basis = null;
         for (CSSPrimitiveValue primitive : values) {
             PropertyValue value = (PropertyValue) primitive;
-            int type = value.getPrimitiveType();
-            if (type == CSSPrimitiveValue.CSS_IDENT) {
-                IdentValue ident = checkIdent(value);
-                if (ident == IdentValue.NONE && values.size() == 1) {
-                    grow = number(0);
-                    shrink = number(0);
-                    basis = new PropertyValue(IdentValue.AUTO);
-                } else if ((ident == IdentValue.AUTO || ident == IdentValue.CONTENT) && basis == null) {
-                    basis = value;
-                } else {
-                    throw new CSSParseException("Value " + ident + " is not valid for " + cssName, -1);
-                }
-            } else if (type == CSSPrimitiveValue.CSS_NUMBER && grow == null) {
+            boolean number = value.getPrimitiveType() == CSSPrimitiveValue.CSS_NUMBER;
+            if (number && grow == null) {
                 grow = checkFactor(cssName, value);
-            } else if (type == CSSPrimitiveValue.CSS_NUMBER && shrink == null && basis == null) {
+            } else if (number && shrink == null && basis == null) {
                 shrink = checkFactor(cssName, value);
             } else if (basis == null) {
-                // a length, a percentage, or a zero without a unit after the two numbers
-                checkLengthOrPercentType(cssName, value);
-                checkFactor(cssName, value);
-                basis = value;
+                basis = checkBasis(cssName, value);
             } else {
                 throw new CSSParseException("Value " + value.getCssText() + " is not valid for " + cssName, -1);
             }
         }
 
-        if (basis == null) {
-            // the basis is zero when the shorthand has numbers only
-            basis = new PropertyValue(CSSPrimitiveValue.CSS_PX, 0f, "0px");
+        // the basis is zero when the shorthand has numbers only
+        return declarations(
+                grow == null ? number(1) : grow,
+                shrink == null ? number(1) : shrink,
+                basis == null ? new PropertyValue(CSSPrimitiveValue.CSS_PX, 0f, "0px") : basis,
+                important, origin);
+    }
+
+    private boolean isIdent(CSSPrimitiveValue value, IdentValue ident) {
+        return value.getPrimitiveType() == CSSPrimitiveValue.CSS_IDENT && checkIdent(value) == ident;
+    }
+
+    /**
+     * Checks a {@code flex-basis}: {@code auto}, {@code content}, a length, a percentage, or a zero without a
+     * unit after the two numbers.
+     */
+    private PropertyValue checkBasis(CSSName cssName, PropertyValue value) {
+        if (value.getPrimitiveType() == CSSPrimitiveValue.CSS_IDENT) {
+            IdentValue ident = checkIdent(value);
+            if (ident != IdentValue.AUTO && ident != IdentValue.CONTENT) {
+                throw new CSSParseException("Value " + ident + " is not valid for " + cssName, -1);
+            }
+            return value;
         }
-        if (grow == null) {
-            grow = number(1);
-        }
-        if (shrink == null) {
-            shrink = number(1);
-        }
+        checkLengthOrPercentType(cssName, value);
+        return checkFactor(cssName, value);
+    }
+
+    private static List<PropertyDeclaration> declarations(
+            PropertyValue grow, PropertyValue shrink, PropertyValue basis, boolean important, Origin origin) {
         return asList(
                 new PropertyDeclaration(CSSName.FLEX_GROW, grow, important, origin),
                 new PropertyDeclaration(CSSName.FLEX_SHRINK, shrink, important, origin),
