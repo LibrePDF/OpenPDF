@@ -27,7 +27,9 @@ import java.awt.geom.Path2D;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
+import java.awt.image.DataBuffer;
 import java.awt.image.DataBufferByte;
+import java.awt.image.IndexColorModel;
 import java.awt.image.WritableRaster;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -57,6 +59,7 @@ import org.openpdf.text.pdf.PRIndirectReference;
 import org.openpdf.text.pdf.PRStream;
 import org.openpdf.text.pdf.PRTokeniser;
 import org.openpdf.text.pdf.PdfArray;
+import org.openpdf.text.pdf.PdfBoolean;
 import org.openpdf.text.pdf.PdfContentParser;
 import org.openpdf.text.pdf.PdfDictionary;
 import org.openpdf.text.pdf.PdfLiteral;
@@ -101,9 +104,13 @@ import org.openpdf.text.pdf.PdfString;
  *   <li>XObjects ({@code Do}): Form XObjects (recursive content streams with
  *       their own {@code BBox} / {@code Matrix}) and Image XObjects
  *       (JPEG via {@code DCTDecode}, JPEG2000 via {@code JPXDecode} when
- *       supported by {@code ImageIO}, uncompressed / Flate-decoded 8-bit
- *       DeviceGray / DeviceRGB / DeviceCMYK images, and 8-bit Indexed
- *       images expanded through the palette into their base color space).
+ *       supported by {@code ImageIO}, and DeviceGray / DeviceRGB / DeviceCMYK
+ *       and Indexed images with 1, 2, 4 or 8 bits per component that are
+ *       uncompressed or have Flate, LZW or CCITT fax compression, which
+ *       includes the black and white images of scanned documents; Indexed
+ *       images are expanded through the palette into their base color space).
+ *       An image mask ({@code /ImageMask true}) is painted like a stencil
+ *       with the fill color.
  *       An image's {@code /SMask} (soft mask), if present, is decoded as an
  *       8-bit DeviceGray alpha channel and composited onto it. Without a soft
  *       mask, a {@code /Mask} is applied: the pixels in the colour ranges of a
@@ -1735,7 +1742,72 @@ final class OpenPdfCorePageRenderer {
         if (img == null) {
             return;
         }
-        drawUnitSquareImage(img);
+        drawUnitSquareImage(reduceBilevelImage(img));
+    }
+
+    /**
+     * Makes an image of one bit per pixel smaller when it is drawn at less than half its size, which is how a
+     * scanned page of 300 or 600 dpi is shown on a screen. Every pixel of the result is the average of the block
+     * of pixels that it stands for, so thin lines and small text become grey and stay readable. Java2D would pick
+     * one pixel of every block, which drops lines and breaks up letters.
+     */
+    private BufferedImage reduceBilevelImage(BufferedImage img) {
+        if (img.getType() != BufferedImage.TYPE_BYTE_BINARY || img.getColorModel().getPixelSize() != 1) {
+            return img;
+        }
+        // the image fills the unit square, so these are its width and height on the device
+        AffineTransform transform = g2.getTransform();
+        double deviceWidth = Math.hypot(transform.getScaleX(), transform.getShearY());
+        double deviceHeight = Math.hypot(transform.getShearX(), transform.getScaleY());
+        int width = img.getWidth();
+        int height = img.getHeight();
+        int factor = (int) Math.min(width / Math.max(deviceWidth, 1d), height / Math.max(deviceHeight, 1d));
+        if (factor < 2) {
+            return img;
+        }
+        int zero = img.getColorModel().getRGB(0);
+        int one = img.getColorModel().getRGB(1);
+        int outWidth = (width + factor - 1) / factor;
+        int outHeight = (height + factor - 1) / factor;
+        BufferedImage out = new BufferedImage(outWidth, outHeight, BufferedImage.TYPE_INT_ARGB);
+        byte[] bits = ((DataBufferByte) img.getRaster().getDataBuffer()).getData();
+        int rowBytes = (width + 7) / 8;
+        int[] ones = new int[outWidth];
+        for (int outY = 0; outY < outHeight; outY++) {
+            Arrays.fill(ones, 0);
+            int rows = Math.min(factor, height - outY * factor);
+            for (int y = outY * factor; y < outY * factor + rows; y++) {
+                int row = y * rowBytes;
+                for (int x = 0; x < width; x++) {
+                    ones[x / factor] += (bits[row + (x >> 3)] >> (7 - (x & 7))) & 1;
+                }
+            }
+            for (int outX = 0; outX < outWidth; outX++) {
+                int total = rows * Math.min(factor, width - outX * factor);
+                out.setRGB(outX, outY, blend(zero, one, ones[outX] / (float) total));
+            }
+        }
+        return out;
+    }
+
+    /**
+     * Mixes two colours with alpha.
+     *
+     * @param share the share of the second colour, from 0 to 1
+     */
+    private static int blend(int first, int second, float share) {
+        float firstAlpha = (first >>> 24) * (1f - share);
+        float secondAlpha = (second >>> 24) * share;
+        float alpha = firstAlpha + secondAlpha;
+        if (alpha <= 0f) {
+            return 0;
+        }
+        int argb = Math.round(alpha) << 24;
+        for (int shift = 16; shift >= 0; shift -= 8) {
+            float channel = (((first >> shift) & 0xFF) * firstAlpha + ((second >> shift) & 0xFF) * secondAlpha) / alpha;
+            argb |= Math.round(channel) << shift;
+        }
+        return argb;
     }
 
     /**
@@ -1819,15 +1891,16 @@ final class OpenPdfCorePageRenderer {
      * colour component, and a pixel whose components are all in their range is not painted. The
      * ranges are compared with the samples of the image as they are stored, before they are
      * converted to a colour, so for an Indexed image they are a range of palette indices. This
-     * supports the images whose samples are read here: 8 bits per component, not JPEG or JPEG 2000,
-     * whose samples are changed by the compression and which the PDF specification advises against
-     * for this kind of mask.
+     * supports the images whose samples are read here: 1, 2, 4 or 8 bits per component, not JPEG or
+     * JPEG 2000, whose samples are changed by the compression and which the PDF specification
+     * advises against for this kind of mask.
      */
     private BufferedImage applyColorKeyMask(BufferedImage base, PRStream imageStream, PdfArray ranges)
             throws IOException {
         PdfObject filterObj = imageStream.get(PdfName.FILTER);
+        int bpc = readBitsPerComponent(imageStream);
         if (hasFilter(filterObj, PdfName.DCTDECODE) || hasFilter(filterObj, PdfName.JPXDECODE)
-                || readBitsPerComponent(imageStream) != 8) {
+                || (bpc != 8 && !isPackedDepth(bpc))) {
             return base;
         }
         PdfObject colorSpace = imageStream.get(PdfName.COLORSPACE);
@@ -1845,7 +1918,11 @@ final class OpenPdfCorePageRenderer {
             limits[i] = limit.intValue();
         }
         byte[] samples = PdfReader.getStreamBytes(imageStream);
-        if (!holdsRaster(samples, width, height, components)) {
+        if (bpc != 8) {
+            // the ranges are compared with the samples as they are stored, so they are not scaled
+            samples = unpackSamples(samples, width, height, components, bpc, false);
+        }
+        if (samples == null || !holdsRaster(samples, width, height, components)) {
             return base;
         }
         BufferedImage out = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
@@ -1876,7 +1953,7 @@ final class OpenPdfCorePageRenderer {
      * is not painted where it has a 1, or the other way round with a {@code /Decode} array of
      * {@code [1 0]}. The mask need not have the size of the image; it is scaled to it with the
      * nearest neighbour. A mask with a compression that {@link PdfReader#getStreamBytes(PRStream)}
-     * does not read, which are CCITT and JBIG2, is not applied.
+     * does not read, which is JBIG2, is not applied.
      */
     private BufferedImage applyStencilMask(BufferedImage base, PRStream maskStream) throws IOException {
         PdfNumber maskWidthN = maskStream.getAsNumber(PdfName.WIDTH);
@@ -1924,11 +2001,113 @@ final class OpenPdfCorePageRenderer {
         if (hasFilter(filterObj, PdfName.DCTDECODE) || hasFilter(filterObj, PdfName.JPXDECODE)) {
             return decodeViaImageIO(stream);
         }
+        if (isImageMask(stream)) {
+            return decodeStencilImage(stream, width, height);
+        }
         PdfArray indexedCs = asIndexedColorSpace(stream.get(PdfName.COLORSPACE));
         if (indexedCs != null) {
             return decodeIndexedImage(stream, width, height, indexedCs);
         }
         return decodeRawRaster(stream, width, height);
+    }
+
+    private static boolean isImageMask(PRStream stream) {
+        PdfBoolean imageMask = stream.getAsBoolean(PdfName.IMAGEMASK);
+        return imageMask != null && imageMask.booleanValue();
+    }
+
+    /**
+     * Tells whether the {@code /Decode} array of an image with one component turns its samples around, which is
+     * {@code [1 0]}.
+     */
+    private static boolean isDecodeInverted(PRStream stream) {
+        PdfArray decode = stream.getAsArray(PdfName.DECODE);
+        return decode != null && decode.size() == 2 && decode.getDirectObject(0) instanceof PdfNumber first
+                && first.intValue() == 1;
+    }
+
+    /**
+     * Decodes an image mask (PDF §8.9.6.2), an image of one bit per pixel that is painted like a stencil: the
+     * current fill colour goes where the mask has a 0, or a 1 with a {@code /Decode} array of {@code [1 0]}, and
+     * the rest of the page is left as it is. Scanned text is often stored like this.
+     */
+    private BufferedImage decodeStencilImage(PRStream stream, int width, int height) {
+        try {
+            PdfNumber bpc = stream.getAsNumber(PdfName.BITSPERCOMPONENT);
+            if (bpc != null && bpc.intValue() != 1) {
+                return null;
+            }
+            // the alpha of the fill colour is applied when the image is drawn
+            int paint = 0xFF000000 | state.fillColor.getRGB();
+            boolean inverted = isDecodeInverted(stream);
+            return buildBilevelImage(PdfReader.getStreamBytes(stream), width, height,
+                    inverted ? 0 : paint, inverted ? paint : 0);
+        } catch (IOException | RuntimeException e) {
+            LOG.log(Level.DEBUG, "Skipping image mask due to: {0}", e.toString());
+            return null;
+        }
+    }
+
+    /**
+     * Builds an image from samples of one bit, in rows that start at a byte boundary, without unpacking them.
+     *
+     * @param zero the colour of a 0 bit, with alpha
+     * @param one  the colour of a 1 bit, with alpha
+     * @return the image, or {@code null} if the data is smaller than the size says
+     */
+    private static BufferedImage buildBilevelImage(byte[] packed, int width, int height, int zero, int one) {
+        if (!holdsPackedRaster(packed, width, height, 1, 1)) {
+            return null;
+        }
+        IndexColorModel colors = new IndexColorModel(1, 2, new int[]{zero, one}, 0, true, -1,
+                DataBuffer.TYPE_BYTE);
+        BufferedImage img = new BufferedImage(width, height, BufferedImage.TYPE_BYTE_BINARY, colors);
+        byte[] target = ((DataBufferByte) img.getRaster().getDataBuffer()).getData();
+        System.arraycopy(packed, 0, target, 0, Math.min(target.length, packed.length));
+        return img;
+    }
+
+    /**
+     * Tells whether image data with less than 8 bits per component holds the pixels of the declared size, and the
+     * size is one that is unpacked. The rows start at a byte boundary.
+     */
+    static boolean holdsPackedRaster(byte[] data, int width, int height, int components, int bpc) {
+        if (width <= 0 || height <= 0 || components <= 0 || components > 4
+                || (long) width * height > MAX_ENCODED_IMAGE_PIXELS) {
+            return false;
+        }
+        long rowBytes = ((long) width * components * bpc + 7) / 8;
+        return rowBytes * height <= data.length;
+    }
+
+    /**
+     * Unpacks samples of 1, 2 or 4 bits into one byte per sample.
+     *
+     * @param scale true to scale the samples to the range of a byte, so that the largest sample is 255, and false
+     *              to keep their values, for the indices of a palette
+     * @return the samples, or {@code null} if the data is smaller than the size says
+     */
+    static byte[] unpackSamples(byte[] packed, int width, int height, int components, int bpc, boolean scale) {
+        if (!holdsPackedRaster(packed, width, height, components, bpc)) {
+            return null;
+        }
+        int rowSamples = width * components;
+        int rowBytes = (rowSamples * bpc + 7) / 8;
+        int max = (1 << bpc) - 1;
+        byte[] samples = new byte[Math.multiplyExact(rowSamples, height)];
+        for (int y = 0, out = 0; y < height; y++) {
+            int row = y * rowBytes;
+            for (int i = 0; i < rowSamples; i++, out++) {
+                int bit = i * bpc;
+                int sample = ((packed[row + (bit >> 3)] & 0xFF) >> (8 - bpc - (bit & 7))) & max;
+                samples[out] = (byte) (scale ? sample * 255 / max : sample);
+            }
+        }
+        return samples;
+    }
+
+    private static boolean isPackedDepth(int bpc) {
+        return bpc == 1 || bpc == 2 || bpc == 4;
     }
 
     /**
@@ -1994,8 +2173,8 @@ final class OpenPdfCorePageRenderer {
     /**
      * Decodes a soft-mask stream's pixel data into a flat 8-bit gray byte array (one byte per
      * pixel, row-major). Soft masks are DeviceGray by definition (PDF §11.6.5.3); this supports
-     * the same JPEG / Flate / uncompressed encodings as the base image raster path. Bit depths
-     * other than 8 are rare for soft masks and not yet supported.
+     * the same JPEG / Flate / uncompressed encodings as the base image raster path, with 1, 2, 4
+     * or 8 bits per pixel.
      */
     private GrayRaster readSoftMaskGray(PRStream smaskStream, int width, int height) throws IOException {
         PdfObject filterObj = smaskStream.get(PdfName.FILTER);
@@ -2009,13 +2188,15 @@ final class OpenPdfCorePageRenderer {
             return new GrayRaster(grayBytesFrom(decoded, decoded.getWidth(), decoded.getHeight()),
                     decoded.getWidth(), decoded.getHeight());
         }
-        PdfNumber bpcN = smaskStream.getAsNumber(PdfName.BITSPERCOMPONENT);
-        int bpc = bpcN == null ? 8 : bpcN.intValue();
-        if (bpc != 8) {
+        int bpc = readBitsPerComponent(smaskStream);
+        if (bpc != 8 && !isPackedDepth(bpc)) {
             return null;
         }
         byte[] decoded = PdfReader.getStreamBytes(smaskStream);
-        if (!holdsRaster(decoded, width, height, 1)) {
+        if (bpc != 8) {
+            decoded = unpackSamples(decoded, width, height, 1, bpc, true);
+        }
+        if (decoded == null || !holdsRaster(decoded, width, height, 1)) {
             return null;
         }
         int expected = width * height;
@@ -2087,9 +2268,9 @@ final class OpenPdfCorePageRenderer {
 
     /**
      * Decodes an Indexed image XObject: each pixel is a 1-byte palette index, expanded
-     * via the lookup table into pixel values in the base color space. Supports 8-bit
-     * indices and DeviceGray / DeviceRGB / DeviceCMYK base color spaces (the overwhelming
-     * majority of indexed images produced by PNG-to-PDF conversion).
+     * via the lookup table into pixel values in the base color space. Supports indices of
+     * 1, 2, 4 and 8 bits and DeviceGray / DeviceRGB / DeviceCMYK base color spaces (the
+     * overwhelming majority of indexed images produced by PNG-to-PDF conversion).
      */
     private BufferedImage decodeIndexedImage(PRStream stream, int width, int height, PdfArray indexedCs) {
         try {
@@ -2102,9 +2283,8 @@ final class OpenPdfCorePageRenderer {
 
     private BufferedImage decodeIndexedImageOrThrow(PRStream stream, int width, int height,
             PdfArray indexedCs) throws IOException {
-        // Bit-packed indices (1/2/4-bit) are legal but rare; not yet supported.
         int bpc = readBitsPerComponent(stream);
-        if (bpc != 8) {
+        if (bpc != 8 && !isPackedDepth(bpc)) {
             return null;
         }
         int baseComponents = imageComponents(indexedCs.getDirectObject(1));
@@ -2114,7 +2294,11 @@ final class OpenPdfCorePageRenderer {
             return null;
         }
         byte[] indices = PdfReader.getStreamBytes(stream);
-        if (!holdsRaster(indices, width, height, 1)) {
+        if (bpc != 8) {
+            // a palette of 2, 4 or 16 colours, as in a PNG with few colours
+            indices = unpackSamples(indices, width, height, 1, bpc, false);
+        }
+        if (indices == null || !holdsRaster(indices, width, height, 1)) {
             return null;
         }
         int pixels = width * height;
@@ -2247,23 +2431,29 @@ final class OpenPdfCorePageRenderer {
     }
 
     /**
-     * Decodes an uncompressed / Flate-decoded image XObject into a {@link BufferedImage}.
-     * Supports 8-bit DeviceGray, DeviceRGB and DeviceCMYK; bit depths and color spaces
-     * outside that set yield {@code null}.
+     * Decodes an image XObject whose samples {@link PdfReader#getStreamBytes(PRStream)} reads, which
+     * are uncompressed or have Flate, LZW or CCITT fax compression, into a {@link BufferedImage}.
+     * Supports DeviceGray, DeviceRGB and DeviceCMYK with 1, 2, 4 or 8 bits per component; bit depths
+     * and color spaces outside that set yield {@code null}.
      */
     private BufferedImage decodeRawRaster(PRStream stream, int width, int height) {
         try {
-            PdfNumber bpcN = stream.getAsNumber(PdfName.BITSPERCOMPONENT);
-            int bpc = bpcN == null ? 8 : bpcN.intValue();
-            if (bpc != 8) {
-                return null;
-            }
+            int bpc = readBitsPerComponent(stream);
             int components = imageComponents(stream.get(PdfName.COLORSPACE));
-            if (components <= 0) {
+            if (components <= 0 || (bpc != 8 && !isPackedDepth(bpc))) {
                 return null;
             }
             byte[] decoded = PdfReader.getStreamBytes(stream);
-            if (!holdsRaster(decoded, width, height, components)) {
+            if (bpc == 1 && components == 1) {
+                // black and white, which is what a scanned page is: 0 is black
+                boolean inverted = isDecodeInverted(stream);
+                return buildBilevelImage(decoded, width, height,
+                        inverted ? 0xFFFFFFFF : 0xFF000000, inverted ? 0xFF000000 : 0xFFFFFFFF);
+            }
+            if (bpc != 8) {
+                decoded = unpackSamples(decoded, width, height, components, bpc, true);
+            }
+            if (decoded == null || !holdsRaster(decoded, width, height, components)) {
                 return null;
             }
             return switch (components) {

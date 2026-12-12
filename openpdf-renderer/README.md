@@ -113,10 +113,18 @@ XObject coverage:
   under the current CTM with full state save/restore.
 - Image XObjects decode via `ImageIO` for JPEG (`DCTDecode`) and JPEG 2000
   (`JPXDecode`, where the runtime supports it), and via a manual raster
-  builder for uncompressed / Flate-decoded 8-bit DeviceGray, DeviceRGB and
-  DeviceCMYK streams (CMYK approximated to sRGB on the fly). 8-bit Indexed
-  color images are expanded through their palette into the base color space
-  (DeviceGray / DeviceRGB / DeviceCMYK).
+  builder for DeviceGray, DeviceRGB and DeviceCMYK streams with 1, 2, 4 or
+  8 bits per component that are uncompressed or have Flate, LZW or CCITT
+  fax compression (CMYK approximated to sRGB on the fly). Indexed color
+  images with 1, 2, 4 or 8 bits per pixel are expanded through their palette
+  into the base color space (DeviceGray / DeviceRGB / DeviceCMYK).
+- Scanned documents: black and white images with CCITT Group 3 or Group 4
+  compression (`CCITTFaxDecode`) are drawn, and so are image masks
+  (`/ImageMask true`), which are painted like a stencil with the fill color.
+  An image of one bit per pixel that is drawn at less than half its size,
+  such as a 300 dpi scan on a screen, is averaged to gray, so thin lines and
+  small text stay readable. JBIG2 compression is not supported yet, and
+  neither are inline images with less than 8 bits per component.
 - An image's `/SMask` (soft mask, PDF §11.6.5.3) is decoded as an 8-bit
   DeviceGray alpha channel and composited onto it &mdash; the mechanism behind
   transparent-background PNGs (logos, product photos, ...) embedded in a PDF.
@@ -129,8 +137,8 @@ XObject coverage:
   that are not JPEG or JPEG 2000, and for an Indexed image the ranges are
   palette indices. With explicit masking (a 1-bit image mask, PDF §8.9.6.3)
   the pixels that the mask leaves out are transparent, and the mask is
-  scaled to the image when their sizes differ. An image mask with CCITT or
-  JBIG2 compression is not read, and the image is drawn without it.
+  scaled to the image when their sizes differ. An image mask with JBIG2
+  compression is not read, and the image is drawn without it.
 
 Color spaces: `cs`/`CS` resolve literal device names (`/DeviceGray`,
 `/DeviceRGB`, `/DeviceCMYK`) directly, and also resolve any other name

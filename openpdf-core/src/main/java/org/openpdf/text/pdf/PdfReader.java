@@ -55,6 +55,7 @@ import org.openpdf.text.PageSize;
 import org.openpdf.text.Rectangle;
 import org.openpdf.text.error_messages.MessageLocalization;
 import org.openpdf.text.pdf.codec.BrotliFilter;
+import org.openpdf.text.pdf.codec.CCITTFaxDecoder;
 import org.openpdf.text.exceptions.BadPasswordException;
 import org.openpdf.text.exceptions.InvalidPdfException;
 import org.openpdf.text.exceptions.UnsupportedPdfException;
@@ -969,6 +970,7 @@ public class PdfReader implements PdfViewerPreferences, Closeable {
                         b = decodePredictor(b, dp.get(j));
                     }
                 }
+                case "/CCITTFaxDecode", "/CCF" -> b = ccittFaxDecode(b, j < dp.size() ? dp.get(j) : null, stream);
                 default -> {
                     throw new UnsupportedPdfException(
                             MessageLocalization.getComposedMessage(
@@ -977,6 +979,31 @@ public class PdfReader implements PdfViewerPreferences, Closeable {
             }
         }
         return b;
+    }
+
+    /**
+     * Decodes the data of a stream that has the CCITTFaxDecode filter.
+     *
+     * @param in     the encoded data
+     * @param params the decode parameters of the filter, or null
+     * @param stream the stream, an image whose height is the number of rows if the parameters have none
+     * @return one bit per pixel, in rows that start at a byte boundary
+     * @throws IOException if the parameters are not valid or the decoded data is too large
+     */
+    private static byte[] ccittFaxDecode(byte[] in, PdfObject params, PRStream stream) throws IOException {
+        PdfObject direct = getPdfObjectRelease(params);
+        PdfDictionary parameters = direct instanceof PdfDictionary dictionary ? dictionary : new PdfDictionary();
+        PdfNumber columns = parameters.getAsNumber(PdfName.COLUMNS);
+        PdfNumber rows = parameters.getAsNumber(PdfName.ROWS);
+        if (rows == null) {
+            rows = stream.getAsNumber(PdfName.HEIGHT);
+        }
+        PdfNumber k = parameters.getAsNumber(PdfName.K);
+        PdfBoolean byteAlign = parameters.getAsBoolean(PdfName.ENCODEDBYTEALIGN);
+        PdfBoolean blackIs1 = parameters.getAsBoolean(PdfName.BLACKIS1);
+        return CCITTFaxDecoder.decode(in, columns == null ? 1728 : columns.intValue(),
+                rows == null ? 0 : rows.intValue(), k == null ? 0 : k.intValue(),
+                byteAlign != null && byteAlign.booleanValue(), blackIs1 != null && blackIs1.booleanValue());
     }
 
     /**

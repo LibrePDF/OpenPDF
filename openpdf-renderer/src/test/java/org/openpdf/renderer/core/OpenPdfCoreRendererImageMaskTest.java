@@ -123,6 +123,25 @@ class OpenPdfCoreRendererImageMaskTest {
         assertGreen(page, 200, "the half where the mask is 0");
     }
 
+    /**
+     * OpenPDF writes an image mask with CCITT Group 4 compression.
+     */
+    @Test
+    void imageMaskWithCcittCompressionIsApplied() throws Exception {
+        Image image = redImage();
+        byte[] bits = new byte[2 * 8];
+        for (int y = 0; y < 8; y++) {
+            bits[y * 2] = (byte) 0xFF;
+        }
+        Image mask = Image.getInstance(16, 8, 1, 1, bits);
+        mask.makeMask();
+        image.setImageMask(mask);
+        BufferedImage page = render(pdfWithImage(image));
+
+        assertGreen(page, 100, "the half where the mask is 1");
+        assertRed(page, 200, "the half where the mask is 0");
+    }
+
     @Test
     void imageMaskWithLessDataThanItsSizeIsIgnored() throws Exception {
         byte[] pdf = withImageChanged(pdfWithImageMask(false),
