@@ -195,22 +195,9 @@ final class FlexLayout {
             item.autoMarginEnd = style.isAutoRightMargin();
         }
 
-        if (box.isReplaced()) {
-            // an image keeps its size
-            item.base = box.getContentWidth();
-            item.min = item.base;
-            item.max = item.base;
-            return;
-        }
-
         int specified = specifiedWidth(c, box, available);
-        if (box instanceof TableBox) {
-            // a table sets its own width
-            box.calcMinMaxWidth(c);
-            int width = specified != -1 ? specified : box.getMaxWidth() - item.extra;
-            item.base = Math.max(0, Math.min(width, Math.max(available, box.getMinWidth()) - item.extra));
-            item.min = item.base;
-            item.max = item.base;
+        if (box.isReplaced() || box instanceof TableBox) {
+            measureInflexibleForRow(c, item, available, specified);
             return;
         }
 
@@ -220,9 +207,7 @@ final class FlexLayout {
             item.grow = style.asFloat(CSSName.FLEX_GROW);
             item.shrink = style.asFloat(CSSName.FLEX_SHRINK);
             item.min = Math.max(0, style.getMinWidth(c, available));
-            if (!style.isMaxWidthNone()) {
-                item.max = Math.max(0, style.getMaxWidth(c, available));
-            }
+            item.max = style.isMaxWidthNone() ? NO_LIMIT : Math.max(0, style.getMaxWidth(c, available));
         }
         if (style.isIdent(CSSName.OVERFLOW, IdentValue.VISIBLE)) {
             // the automatic minimum size: an item does not get narrower than its longest word
@@ -230,6 +215,22 @@ final class FlexLayout {
             item.min = Math.max(item.min, specified != -1 ? Math.min(content, specified) : content);
         }
         item.min = Math.min(item.min, item.max);
+    }
+
+    /**
+     * An image keeps its size, and a table sets its own width.
+     */
+    private static void measureInflexibleForRow(LayoutContext c, Item item, int available, int specified) {
+        BlockBox box = item.box;
+        if (box.isReplaced()) {
+            item.base = box.getContentWidth();
+        } else {
+            box.calcMinMaxWidth(c);
+            int width = specified != -1 ? specified : box.getMaxWidth() - item.extra;
+            item.base = Math.max(0, Math.min(width, Math.max(available, box.getMinWidth()) - item.extra));
+        }
+        item.min = item.base;
+        item.max = item.base;
     }
 
     /**
@@ -268,7 +269,7 @@ final class FlexLayout {
         int end = start;
         while (end < items.size()) {
             Item item = items.get(end);
-            long size = item.hypothetical() + item.extra + (end > start ? gap : 0);
+            long size = (long) item.hypothetical() + item.extra + (end > start ? gap : 0);
             if (end > start && used + size > available) {
                 break;
             }
@@ -573,20 +574,41 @@ final class FlexLayout {
         float violation = 0;
         for (Item item : line) {
             if (!item.frozen) {
-                float share = growing ? item.grow / factors
-                        : scaledShrink > 0 ? item.shrink * item.base / scaledShrink : 0;
-                float size = item.base + free * share;
+                float size = item.base + free * share(item, growing, factors, scaledShrink);
                 item.target = Math.clamp(size, item.min, Math.max(item.min, item.max));
                 violation += item.target - size;
             }
         }
+        freezeItems(line, violation);
+        return true;
+    }
+
+    /**
+     * The part of the free space that an item gets.
+     */
+    private static float share(Item item, boolean growing, float factors, float scaledShrink) {
+        if (growing) {
+            return item.grow / factors;
+        }
+        return scaledShrink > 0 ? item.shrink * item.base / scaledShrink : 0;
+    }
+
+    /**
+     * Freezes every item if the sizes add up, and otherwise those that were held at their minimum or maximum.
+     */
+    private static void freezeItems(List<Item> line, float violation) {
         for (Item item : line) {
-            if (!item.frozen) {
-                boolean atLimit = violation > 0 ? item.target <= item.min : item.target >= item.max;
-                item.frozen = violation == 0 || atLimit;
+            if (item.frozen) {
+                continue;
+            }
+            if (violation > 0) {
+                item.frozen = item.target <= item.min;
+            } else if (violation < 0) {
+                item.frozen = item.target >= item.max;
+            } else {
+                item.frozen = true;
             }
         }
-        return true;
     }
 
     private static float freeSpace(List<Item> line, long space) {
@@ -609,14 +631,22 @@ final class FlexLayout {
             used += item.outer();
             autoMargins += (item.autoMarginStart ? 1 : 0) + (item.autoMarginEnd ? 1 : 0);
         }
-        float free = available - used;
+        float free = (float) available - used;
         boolean reverse = isReverse(container);
 
         float autoMargin = autoMargins > 0 && free > 0 ? free / autoMargins : 0;
-        // {offset before the first item, space between two items}
+        // the offset before the first item, and the space between two items
         float[] spacing = autoMargin > 0 ? new float[2]
                 : justify(justifyContent(container, reverse, column), free, line.size());
+        placeOnMainAxis(line, spacing, autoMargin, gap);
+        if (reverse) {
+            for (Item item : line) {
+                item.position = available - item.position - item.outer();
+            }
+        }
+    }
 
+    private static void placeOnMainAxis(List<Item> line, float[] spacing, float autoMargin, int gap) {
         float position = spacing[0];
         for (Item item : line) {
             if (item.autoMarginStart) {
@@ -626,11 +656,6 @@ final class FlexLayout {
             position += item.outer() + gap + spacing[1];
             if (item.autoMarginEnd) {
                 position += autoMargin;
-            }
-        }
-        if (reverse) {
-            for (Item item : line) {
-                item.position = available - item.position - item.outer();
             }
         }
     }

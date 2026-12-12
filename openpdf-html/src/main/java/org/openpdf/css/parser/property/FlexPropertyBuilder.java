@@ -51,29 +51,31 @@ public class FlexPropertyBuilder extends AbstractPropertyBuilder {
             return declarations(number(0), number(0), new PropertyValue(IdentValue.AUTO), important, origin);
         }
 
-        PropertyValue grow = null;
-        PropertyValue shrink = null;
-        PropertyValue basis = null;
+        // grow, shrink and basis
+        PropertyValue[] parts = new PropertyValue[3];
         for (CSSPrimitiveValue primitive : values) {
-            PropertyValue value = (PropertyValue) primitive;
-            boolean number = value.getPrimitiveType() == CSSPrimitiveValue.CSS_NUMBER;
-            if (number && grow == null) {
-                grow = checkFactor(cssName, value);
-            } else if (number && shrink == null && basis == null) {
-                shrink = checkFactor(cssName, value);
-            } else if (basis == null) {
-                basis = checkBasis(cssName, value);
-            } else {
-                throw new CSSParseException("Value " + value.getCssText() + " is not valid for " + cssName, -1);
-            }
+            addPart(cssName, (PropertyValue) primitive, parts);
         }
 
         // the basis is zero when the shorthand has numbers only
         return declarations(
-                grow == null ? number(1) : grow,
-                shrink == null ? number(1) : shrink,
-                basis == null ? new PropertyValue(CSSPrimitiveValue.CSS_PX, 0f, "0px") : basis,
+                parts[0] == null ? number(1) : parts[0],
+                parts[1] == null ? number(1) : parts[1],
+                parts[2] == null ? new PropertyValue(CSSPrimitiveValue.CSS_PX, 0f, "0px") : parts[2],
                 important, origin);
+    }
+
+    private void addPart(CSSName cssName, PropertyValue value, PropertyValue[] parts) {
+        boolean number = value.getPrimitiveType() == CSSPrimitiveValue.CSS_NUMBER;
+        if (number && parts[0] == null) {
+            parts[0] = checkFactor(cssName, value);
+        } else if (number && parts[1] == null && parts[2] == null) {
+            parts[1] = checkFactor(cssName, value);
+        } else if (parts[2] == null) {
+            parts[2] = checkBasis(cssName, value);
+        } else {
+            throw new CSSParseException("Value " + value.getCssText() + " is not valid for " + cssName, -1);
+        }
     }
 
     private boolean isIdent(CSSPrimitiveValue value, IdentValue ident) {

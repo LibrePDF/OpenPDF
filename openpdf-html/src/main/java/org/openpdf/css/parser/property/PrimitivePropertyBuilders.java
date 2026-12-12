@@ -1816,7 +1816,7 @@ public class PrimitivePropertyBuilders {
 
     public static class FlexWrap extends SingleIdent {
         // nowrap | wrap | wrap-reverse
-        private static final BitSet ALLOWED = setFor(IdentValue.NOWRAP, IdentValue.WRAP, IdentValue.WRAP_REVERSE);
+        private static final BitSet ALLOWED = setFor(NOWRAP, IdentValue.WRAP, IdentValue.WRAP_REVERSE);
 
         @Override
         protected BitSet getAllowed() {
@@ -1828,8 +1828,8 @@ public class PrimitivePropertyBuilders {
         // normal | flex-start | flex-end | start | end | left | right | center
         // | space-between | space-around | space-evenly
         private static final BitSet ALLOWED = setFor(
-                IdentValue.NORMAL, IdentValue.FLEX_START, IdentValue.FLEX_END, IdentValue.START, IdentValue.END,
-                IdentValue.LEFT, IdentValue.RIGHT, IdentValue.CENTER,
+                NORMAL, IdentValue.FLEX_START, IdentValue.FLEX_END, START, IdentValue.END,
+                LEFT, RIGHT, CENTER,
                 IdentValue.SPACE_BETWEEN, IdentValue.SPACE_AROUND, IdentValue.SPACE_EVENLY);
 
         @Override
@@ -1841,8 +1841,8 @@ public class PrimitivePropertyBuilders {
     public static class AlignItems extends SingleIdent {
         // normal | stretch | flex-start | flex-end | start | end | center | baseline
         private static final BitSet ALLOWED = setFor(
-                IdentValue.NORMAL, IdentValue.STRETCH, IdentValue.FLEX_START, IdentValue.FLEX_END,
-                IdentValue.START, IdentValue.END, IdentValue.CENTER, IdentValue.BASELINE);
+                NORMAL, IdentValue.STRETCH, IdentValue.FLEX_START, IdentValue.FLEX_END,
+                START, IdentValue.END, CENTER, BASELINE);
 
         @Override
         protected BitSet getAllowed() {
@@ -1853,8 +1853,8 @@ public class PrimitivePropertyBuilders {
     public static class AlignSelf extends SingleIdent {
         // auto | normal | stretch | flex-start | flex-end | start | end | center | baseline
         private static final BitSet ALLOWED = setFor(
-                IdentValue.AUTO, IdentValue.NORMAL, IdentValue.STRETCH, IdentValue.FLEX_START, IdentValue.FLEX_END,
-                IdentValue.START, IdentValue.END, IdentValue.CENTER, IdentValue.BASELINE);
+                AUTO, NORMAL, IdentValue.STRETCH, IdentValue.FLEX_START, IdentValue.FLEX_END,
+                START, IdentValue.END, CENTER, BASELINE);
 
         @Override
         protected BitSet getAllowed() {
@@ -1884,7 +1884,7 @@ public class PrimitivePropertyBuilders {
 
     public static class FlexBasis extends LengthLikeWithIdent {
         // <length> | <percentage> | auto | content
-        private static final BitSet ALLOWED = setFor(IdentValue.AUTO, IdentValue.CONTENT);
+        private static final BitSet ALLOWED = setFor(AUTO, IdentValue.CONTENT);
 
         @Override
         protected BitSet getAllowed() {
