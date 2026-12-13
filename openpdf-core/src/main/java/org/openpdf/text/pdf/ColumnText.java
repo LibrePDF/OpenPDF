@@ -1485,8 +1485,15 @@ public class ColumnText {
 
                 // make sure the header and footer fit on the page
                 boolean skipHeader = (!firstPass && table.isSkipFirstHeader() && listIdx <= headerRows);
+                // the content directly follows the header rows in the first part of a table without footer rows
+                boolean headerJoinsContent = !skipHeader && realHeaderRows > 0 && footerRows == 0
+                        && listIdx <= headerRows;
+                // otherwise a cell in the header rows with a rowspan reaching beyond them ends at the last header
+                // row, which is extended when the cell needs more height than the header rows have
+                float headerOverflow = skipHeader || headerJoinsContent
+                        ? 0 : table.getHeaderRowspanOverflow(realHeaderRows);
                 if (!skipHeader) {
-                    yTemp -= headerHeight;
+                    yTemp -= headerHeight + headerOverflow;
                     if (yTemp < minY || yTemp > maxY) {
                         if (firstPass) {
                             compositeElements.removeFirst();
@@ -1559,7 +1566,7 @@ public class ColumnText {
                     PdfPTable nt = PdfPTable.shallowCopy(table);
                     List<PdfPRow> sub = nt.getRows();
 
-                    if (!skipHeader && realHeaderRows > 0 && footerRows == 0 && listIdx == headerRows) {
+                    if (headerJoinsContent) {
                         // the content directly follows the header rows, so we add them as one selection;
                         // otherwise a cell in the header rows with a rowspan reaching into the content
                         // would be split as if there was a page break after the header rows
@@ -1567,7 +1574,7 @@ public class ColumnText {
                     } else {
                         // first we add the real header rows (if necessary)
                         if (!skipHeader && realHeaderRows > 0) {
-                            sub.addAll(table.getRows(0, realHeaderRows));
+                            sub.addAll(table.getHeaderRows(realHeaderRows, headerOverflow));
                         } else {
                             nt.setHeaderRows(footerRows);
                         }

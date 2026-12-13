@@ -1273,6 +1273,70 @@ public class PdfPTable implements LargeElement {
     }
 
     /**
+     * Gets the height that the first rows lack when they are written without the rows that follow them, as the header
+     * rows are when they are repeated. A cell in these rows with a rowspan that reaches beyond them ends at the last
+     * of them, and the heights of the rows don't take the content of a cell with a rowspan into account.
+     *
+     * @param end the first row that isn't one of these rows
+     * @return the height to add to the last of these rows, so that the content of every cell fits; 0 if it fits
+     */
+    float getHeaderRowspanOverflow(int end) {
+        float overflow = 0;
+        int stop = Math.min(end, rows.size());
+        for (int rowIndex = 0; rowIndex < stop; rowIndex++) {
+            PdfPRow row = rows.get(rowIndex);
+            if (row == null) {
+                continue;
+            }
+            for (PdfPCell cell : row.getCells()) {
+                if (cell == null || rowIndex + cell.getRowspan() <= stop) {
+                    continue;
+                }
+                float available = 0;
+                for (int k = rowIndex; k < stop; k++) {
+                    available += getRowHeight(k);
+                }
+                overflow = Math.max(overflow, cell.getMaxHeight() - available);
+            }
+        }
+        return overflow;
+    }
+
+    /**
+     * Gets the first rows of the table as they are written without the rows that follow them.
+     *
+     * @param end         the first row that isn't part of the selection
+     * @param extraHeight the height to add to the last row, see {@link #getHeaderRowspanOverflow(int)}
+     * @return a selection of rows
+     */
+    ArrayList<PdfPRow> getHeaderRows(int end, float extraHeight) {
+        ArrayList<PdfPRow> list = getRows(0, end);
+        if (extraHeight <= 0 || list.isEmpty()) {
+            return list;
+        }
+        int lastIndex = list.size() - 1;
+        PdfPRow last = list.get(lastIndex);
+        if (last == null) {
+            return list;
+        }
+        last.setMaxHeights(last.getMaxHeights() + extraHeight);
+        // the cells that reach the last row get higher with it
+        for (int rowIndex = 0; rowIndex < lastIndex; rowIndex++) {
+            PdfPRow row = list.get(rowIndex);
+            if (row == null) {
+                continue;
+            }
+            PdfPCell[] cells = row.getCells();
+            for (int i = 0; i < cells.length; i++) {
+                if (cells[i] != null && rowIndex + cells[i].getRowspan() > lastIndex) {
+                    row.setExtraHeight(i, row.extraHeights[i] + extraHeight);
+                }
+            }
+        }
+        return list;
+    }
+
+    /**
      * Calculates the extra height needed in a row because of rowspans.
      *
      * @param start the index of the start row (the one to adjust)
