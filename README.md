@@ -18,9 +18,9 @@ and bugreports to this GitHub repository.
 
 [![Join the chat at https://gitter.im/LibrePDF/OpenPDF](https://badges.gitter.im/LibrePDF/OpenPDF.svg)](https://gitter.im/LibrePDF/OpenPDF)
 
-## OpenPDF version 2.0.5 released 2025-05-26
+## OpenPDF version 2.0.7 released
 
-Get version 2.0.5 here: https://github.com/LibrePDF/OpenPDF/releases/tag/2.0.5
+Get the version here: https://github.com/LibrePDF/OpenPDF/releases
 
 Please note: Repositories like Maven Central and others may take a few days to update.
 
@@ -53,7 +53,7 @@ Add this to your pom.xml file to use the latest version of OpenPDF:
 <dependency>
   <groupId>com.github.librepdf</groupId>
   <artifactId>openpdf</artifactId>
-  <version>2.0.5</version>
+  <version>2.0.7</version>
 </dependency>
 ```
 
@@ -177,9 +177,9 @@ See: [wiki](https://github.com/LibrePDF/OpenPDF/wiki/Accents,-DIN-91379,-non-Lat
 
 - [BouncyCastle](https://www.bouncycastle.org/) (BouncyCastle is used to sign PDF files, so it's a recommended
   dependency)
-  - Provider (`org.bouncycastle:bcprov-jdk18on` or `org.bouncycastle:bcprov-ext-jdk18on` depending
-    on which algorithm you are using)
-  - PKIX/CMS (`org.bouncycastle:bcpkix-jdk18on`)
+    - Provider (`org.bouncycastle:bcprov-jdk18on` or `org.bouncycastle:bcprov-ext-jdk18on` depending
+      on which algorithm you are using)
+    - PKIX/CMS (`org.bouncycastle:bcpkix-jdk18on`)
 - Apache FOP (`org.apache.xmlgraphics:fop`)
 - Please refer to our [pom.xml](pom.xml) to see what version is needed.
 
