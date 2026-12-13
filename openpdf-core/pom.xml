@@ -81,6 +81,11 @@
         <configuration>
           <!-- unpack bundle, so humans can see the manifest without unpacking the jar -->
           <unpackBundle>true</unpackBundle>
+          <instructions>
+            <!-- BouncyCastleHelper looks up the provider of BouncyCastle FIPS by name. Bnd imports the package
+                 of that class, and it is in no dependency, so it has to be marked as optional here. -->
+            <Import-Package>org.bouncycastle.jcajce.provider;resolution:=optional,*</Import-Package>
+          </instructions>
         </configuration>
       </plugin>
       <plugin>
