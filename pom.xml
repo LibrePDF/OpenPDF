@@ -286,7 +286,8 @@
         <artifactId>maven-surefire-plugin</artifactId>
         <version>${maven-surefire-plugin.version}</version>
         <configuration>
-          <argLine>-Dnet.bytebuddy.experimental=true</argLine>
+          <!-- Mockito loads the agent of Byte Buddy at run time, and Brotli4j loads a native library -->
+          <argLine>-Dnet.bytebuddy.experimental=true -XX:+EnableDynamicAgentLoading --enable-native-access=ALL-UNNAMED</argLine>
         </configuration>
       </plugin>
       <plugin>

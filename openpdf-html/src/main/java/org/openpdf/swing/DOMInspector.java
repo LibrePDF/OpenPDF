@@ -189,7 +189,7 @@ final class ElementPropertiesPanel extends JPanel {
                 label.setFont(propLabelFont);
             } else if (col == 2) {
                 PropertiesTableModel model = (PropertiesTableModel) getModel();
-                Map.Entry<String, CSSPrimitiveValue> me = (Map.Entry<String, CSSPrimitiveValue>) model._properties.entrySet().toArray()[row];
+                Map.Entry<String, CSSPrimitiveValue> me = List.copyOf(model._properties.entrySet()).get(row);
                 CSSPrimitiveValue cpv = me.getValue();
                 if (cpv.getCssText().startsWith("rgb")) {
                     label.setBackground(org.openpdf.css.util.ConversionUtil.rgbToColor(cpv.getRGBColorValue()));
@@ -240,7 +240,7 @@ final class ElementPropertiesPanel extends JPanel {
         @CheckReturnValue
         @Override
         public Object getValueAt(int row, int col) {
-            Map.Entry<String, CSSPrimitiveValue> me = (Map.Entry<String, CSSPrimitiveValue>) _properties.entrySet().toArray()[row];
+            Map.Entry<String, CSSPrimitiveValue> me = List.copyOf(_properties.entrySet()).get(row);
             CSSPrimitiveValue cpv = me.getValue();
 
             return switch (col) {
