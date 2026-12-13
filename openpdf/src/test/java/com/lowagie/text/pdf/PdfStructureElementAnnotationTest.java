@@ -2,12 +2,12 @@ package com.lowagie.text.pdf;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.io.ByteArrayOutputStream;
-import java.util.Map;
-import org.junit.jupiter.api.Test;
 import com.lowagie.text.Document;
 import com.lowagie.text.PageSize;
 import com.lowagie.text.Rectangle;
+import java.io.ByteArrayOutputStream;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
 
 /**
  * Tests tagging annotations in the structure tree with {@link PdfStructureElement#addAnnotation(PdfAnnotation)}.

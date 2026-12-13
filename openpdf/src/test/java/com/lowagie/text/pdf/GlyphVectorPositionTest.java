@@ -5,6 +5,8 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.lowagie.text.Document;
+import com.lowagie.text.PageSize;
 import java.awt.Font;
 import java.awt.font.FontRenderContext;
 import java.awt.font.GlyphMetrics;
@@ -17,8 +19,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.Test;
-import com.lowagie.text.Document;
-import com.lowagie.text.PageSize;
 
 /**
  * Tests that {@link PdfContentByte#showText(GlyphVector, int, int)} honors the X positions of the glyphs in a glyph
