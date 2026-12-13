@@ -1484,7 +1484,7 @@ public class ColumnText {
                 float footerHeight = table.getFooterHeight();
 
                 // make sure the header and footer fit on the page
-                boolean skipHeader = (!firstPass && table.isSkipFirstHeader() && listIdx <= headerRows);
+                boolean skipHeader = table.isSkipFirstHeader() && listIdx <= headerRows;
                 // the content directly follows the header rows in the first part of a table without footer rows
                 boolean headerJoinsContent = !skipHeader && realHeaderRows > 0 && footerRows == 0
                         && listIdx <= headerRows;
