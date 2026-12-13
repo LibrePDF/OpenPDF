@@ -36,12 +36,9 @@ import org.openpdf.text.pdf.parser.PdfTextExtractor;
  * underlying PDF parser <em>and</em> as the source of operators driving Java2D
  * rendering for the renderer module.
  *
- * <p>This class is the recommended replacement for the legacy in-tree parser
- * stack made up of {@link org.openpdf.renderer.PDFFile PDFFile},
- * {@link org.openpdf.renderer.PDFPage PDFPage},
- * {@link org.openpdf.renderer.PDFParser PDFParser} and
- * {@link org.openpdf.renderer.decode.PDFDecoder PDFDecoder}, which are all
- * deprecated as of 3.0.5.</p>
+ * <p>This class replaces the legacy in-tree parser stack made up of
+ * {@code PDFFile}, {@code PDFPage}, {@code PDFParser} and {@code PDFDecoder},
+ * which was deprecated in 3.0.5 and removed in 4.0.0.</p>
  *
  * <h2>Implementation</h2>
  * <p>All public methods are now backed entirely by {@code openpdf-core}:</p>
