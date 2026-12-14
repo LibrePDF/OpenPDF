@@ -1952,6 +1952,9 @@ public class PdfWriter extends DocWriter implements
 
     /**
      * Use this method to creates XMP Metadata based on the metadata in the PdfDocument.
+     * <p>
+     * A PDF/A, PDF/X-4 or PDF/UA document needs XMP metadata. If it has none when it is closed, the metadata of
+     * this method is created then.
      */
     public void createXmpMetadata() {
         setXmpMetadata(createXmpMetadataBytes());
@@ -2263,11 +2266,11 @@ public class PdfWriter extends DocWriter implements
     }
 
     /**
-     * Creates the XMP metadata if the document has none and PDF/X-4, PDF/UA or PDF/A-4 requires it for their
+     * Creates the XMP metadata if the document has none and PDF/X-4, PDF/UA or PDF/A requires it for their
      * identification. The XMP metadata of a PDF/A-4 document also replaces its document information dictionary.
      */
     private void createRequiredXmpMetadata() {
-        if (xmpMetadata == null && (isPdfX4() || isPdfUA() || isPdfA4())) {
+        if (xmpMetadata == null && (isPdfX4() || isPdfUA() || isPdfA())) {
             createXmpMetadata();
         }
     }

@@ -165,6 +165,12 @@ class VeraPdfConformanceTest {
     }
 
     @Test
+    void pdfAGetsXmpMetadataWhenTheDocumentIsClosed() throws Exception {
+        assertCompliant(createPdfAWithoutXmpMetadata(PdfWriter.PDFA1B), PDFAFlavour.PDFA_1_B);
+        assertCompliant(createPdfAWithoutXmpMetadata(PdfWriter.PDFA2B), PDFAFlavour.PDFA_2_B);
+    }
+
+    @Test
     void pdfA1bStillRejectsTransparency() {
         assertThatThrownBy(() -> createPdfA(PdfWriter.PDFA1B, true))
                 .isInstanceOf(PdfXConformanceException.class)
@@ -395,6 +401,26 @@ class VeraPdfConformanceTest {
             writer.createXmpMetadata();
         } finally {
             closeQuietly(document);
+        }
+        return out.toByteArray();
+    }
+
+    /**
+     * Creates a PDF/A document without a call to {@link PdfWriter#createXmpMetadata()}.
+     */
+    private static byte[] createPdfAWithoutXmpMetadata(int conformance) throws Exception {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        try (Document document = new Document(PageSize.A4)) {
+            PdfWriter writer = PdfWriter.getInstance(document, out);
+            writer.setPDFXConformance(conformance);
+            document.addTitle("OpenPDF PDF/A test");
+            document.addAuthor("OpenPDF");
+            document.open();
+            writer.setOutputIntents("sRGB IEC61966-2.1", null, "http://www.color.org", "sRGB IEC61966-2.1",
+                    ICC_Profile.getInstance(ColorSpace.CS_sRGB));
+            Font font = new Font(BaseFont.createFont("LiberationSerif-Regular.ttf", BaseFont.IDENTITY_H,
+                    BaseFont.EMBEDDED, true, readResource(FONT), null), 12);
+            document.add(new Paragraph("PDF/A document with XMP metadata that OpenPDF creates.", font));
         }
         return out.toByteArray();
     }

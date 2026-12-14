@@ -273,6 +273,22 @@ class TaggedPdfTest {
 
     // ---- helpers, also used by TaggedPdfConformanceTest
 
+    @Test
+    void rowGroupsAreLeftOutOfPdfA1a() throws Exception {
+        String table = """
+                <table><thead><tr><th>Head</th><th>Head</th></tr></thead>
+                <tfoot><tr><td colspan="2">Foot</td></tr></tfoot>
+                <tbody><tr><td>Body</td><td>Body</td></tr></tbody></table>""";
+
+        byte[] pdfA2a = render(html("", table), renderer -> renderer.setPDFXConformance(PdfWriter.PDFA2A));
+        // PDF 1.4, which PDF/A-1 is based on, has no structure types for the row groups of a table
+        byte[] pdfA1a = render(html("", table), renderer -> renderer.setPDFXConformance(PdfWriter.PDFA1A));
+
+        assertThat(structure(pdfA2a))
+                .isEqualTo("Document(Table(THead(TR(TH TH)) TBody(TR(TD TD)) TFoot(TR(TD))))");
+        assertThat(structure(pdfA1a)).isEqualTo("Document(Table(TR(TH TH) TR(TD TD) TR(TD)))");
+    }
+
     static String html(String style, String body) {
         return """
                 <html lang="en"><head><title>Tagged PDF</title><style>
@@ -296,7 +312,7 @@ class TaggedPdfTest {
         return out.toByteArray();
     }
 
-    private static ITextRenderer newRenderer() throws Exception {
+    static ITextRenderer newRenderer() throws Exception {
         ITextRenderer renderer = new ITextRenderer();
         for (String font : List.of("Arimo-Regular.ttf", "Arimo-Bold.ttf", "Arimo-Italic.ttf")) {
             URL url = TaggedPdfTest.class.getResource("fonts/arimo/" + font);

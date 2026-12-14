@@ -40,6 +40,7 @@ import org.openpdf.text.pdf.PdfReader;
 import org.openpdf.text.pdf.PdfString;
 import org.openpdf.text.pdf.PdfTextArray;
 import org.openpdf.text.pdf.PdfWriter;
+import org.openpdf.text.pdf.PdfXConformanceException;
 import org.jspecify.annotations.Nullable;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
@@ -1018,6 +1019,10 @@ public class ITextOutputDevice extends AbstractOutputDevice implements OutputDev
             try {
                 _currentPage.addImage(image, (float) mx[0], (float) mx[1], (float) mx[2], (float) mx[3], (float) mx[4], (float) mx[5]);
             } catch (DocumentException e) {
+                if (e.getCause() instanceof PdfXConformanceException conformance) {
+                    // an image that PDF/A or PDF/X does not allow, for example one with an alpha channel
+                    throw conformance;
+                }
                 throw new XRRuntimeException(e.getMessage(), e);
             } finally {
                 endContent();

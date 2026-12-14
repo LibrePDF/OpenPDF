@@ -120,6 +120,8 @@ final class PdfStructureBuilder {
     private static final Set<PdfName> TABLE_CELLS = Set.of(PdfName.TH, PdfName.TD);
 
     /** The row groups, rows and cells of a table. */
+    private static final Set<PdfName> ROW_GROUPS = Set.of(PdfName.THEAD, PdfName.TBODY, PdfName.TFOOT);
+
     private static final Set<PdfName> TABLE_PARTS = Set.of(PdfName.THEAD, PdfName.TBODY, PdfName.TFOOT,
             PdfName.TABLEROW, PdfName.TH, PdfName.TD);
 
@@ -202,6 +204,8 @@ final class PdfStructureBuilder {
     private final NamespaceHandler handler;
     private final PdfDictionary paginationProperties = new PdfDictionary();
     private final StructNode root;
+    /** Whether the row groups of a table get a structure element. PDF 1.4, the base of PDF/A-1, has none for them. */
+    private final boolean rowGroups;
     private final Map<Node, StructNode> textNodes = new IdentityHashMap<>();
     private final Map<Element, StructNode> elementNodes = new IdentityHashMap<>();
     private final Map<Element, StructNode> labels = new IdentityHashMap<>();
@@ -218,6 +222,7 @@ final class PdfStructureBuilder {
     PdfStructureBuilder(PdfWriter writer, SharedContext sharedContext, Document document) {
         this.sharedContext = sharedContext;
         this.handler = sharedContext.getNamespaceHandler();
+        this.rowGroups = !writer.isPdfA1();
         paginationProperties.put(PdfName.TYPE, new PdfName("Pagination"));
 
         Element rootElement = document.getDocumentElement();
@@ -397,6 +402,12 @@ final class PdfStructureBuilder {
             StructNode body = newNode(listItem, PdfName.LBODY);
             elementNodes.put(element, body);
             fill(element, body);
+            return;
+        }
+        if (!rowGroups && ROW_GROUPS.contains(role)) {
+            // the rows of the row group are rows of the table
+            elementNodes.put(element, parent);
+            fill(element, parent);
             return;
         }
         StructNode node = newNode(parent, role);
