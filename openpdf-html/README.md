@@ -39,6 +39,7 @@ This project is licensed under the **GNU Lesser General Public License (LGPL)**.
 - Written in modern Java, with a hand-written CSS tokenizer that handles malformed style sheets in linear time.
 - SVG images, inline `<svg>` or in `<img>`, drawn as vector graphics without extra dependencies, see [SVG](#svg).
 - CSS flexbox layout with `display: flex`, see [Flexbox](#flexbox).
+- CSS custom properties and `var()`, see [CSS custom properties](#css-custom-properties).
 - Tagged PDF for accessibility, with output that conforms to PDF/UA-1, see [Tagged PDF and PDF/UA](#tagged-pdf-and-pdfua).
 - PDF/A for archiving, from PDF/A-1 to PDF/A-4, see [PDF/A](#pdfa).
 - Support of glyph layout for [DIN 91379](https://en.wikipedia.org/wiki/DIN_91379) and complex scripts, see [Wiki](https://github.com/LibrePDF/OpenPDF/wiki/Accents,-DIN-91379,-non-Latin-scripts).
@@ -179,6 +180,40 @@ containers can be nested, and the items of a column follow `page-break-before`, 
 Not supported yet are `align-content`, wrapping of columns, and alignment on the baseline, which aligns the items at
 the start. `min-width` has no `auto` value: an item does not get narrower than its longest word, unless it has an
 `overflow` other than `visible`. CSS grid is not supported.
+
+## CSS custom properties
+
+A custom property is a value with a name. Other declarations use it with `var()`, as in
+[CSS Custom Properties for Cascading Variables](https://www.w3.org/TR/css-variables-1/).
+
+```html
+<style>
+  :root { --accent: #0a7; --gap: 12px; --title: "Report"; }
+  h1 { color: var(--accent); margin: 0 0 var(--gap); }
+  .note { border: 1px solid var(--accent); padding: var(--gap, 8px); }
+  .warning { --accent: #c00; }
+  @page { margin: 20mm; @top-right { content: var(--title); color: var(--accent); } }
+</style>
+```
+
+- A custom property is inherited, and an element can give it another value for itself and its children, as
+  `.warning` does here. The name is case-sensitive.
+- `var(--name, fallback)` has the fallback value when the custom property has no value.
+- `var()` can be in the value of every property, also of a shorthand property such as `margin` or `font`, in an
+  argument of a function such as `rgb()`, in the `content` of `::before` and `::after`, in a `style` attribute
+  and in the value of another custom property.
+- An `@page` rule and its margin boxes have the custom properties of the root element, and an `@page` rule can
+  declare custom properties for its pages.
+- A declaration is ignored if its custom property has no value and there is no fallback value, or if the value is
+  not valid for the property with the custom property in it. The property is then inherited or has its initial
+  value, also when another rule has a declaration for it. The log has a warning.
+- Custom properties that refer to each other in a circle have no value.
+
+`CalculatedStyle.getCustomProperties()` returns the custom properties of an element. The `:root` pseudo-class
+selects the root element.
+
+Not supported are `calc()`, the `@property` rule, `var()` in an `@font-face` rule and the declaration of a
+custom property in a margin box of a page.
 
 ## Tagged PDF and PDF/UA
 

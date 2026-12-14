@@ -119,6 +119,13 @@ abstract class Condition {
     }
 
     /**
+     * the CSS condition that element has pseudo-class :root
+     */
+    static Condition createRootCondition() {
+        return new RootCondition();
+    }
+
+    /**
      * the CSS condition that element has pseudo-class :last-child
      */
     static Condition createLastChildCondition() {
@@ -360,6 +367,13 @@ abstract class Condition {
         @Override
         boolean matches(Node e, AttributeResolver attRes, TreeResolver treeRes) {
             return treeRes.isFirstChildElement(e);
+        }
+    }
+
+    private static class RootCondition extends Condition {
+        @Override
+        boolean matches(Node e, AttributeResolver attRes, TreeResolver treeRes) {
+            return treeRes.getParentElement(e) == null;
         }
     }
 

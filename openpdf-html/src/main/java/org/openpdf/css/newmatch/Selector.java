@@ -165,6 +165,14 @@ public class Selector {
     }
 
     /**
+     * the CSS condition that element has pseudo-class :root
+     */
+    public void addRootCondition() {
+        _specificityC++;
+        addCondition(Condition.createRootCondition());
+    }
+
+    /**
      * the CSS condition that element has pseudo-class :last-child
      */
     public void addLastChildCondition() {
