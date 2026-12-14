@@ -39,6 +39,7 @@ This project is licensed under the **GNU Lesser General Public License (LGPL)**.
 - Written in modern Java, with a hand-written CSS tokenizer that handles malformed style sheets in linear time.
 - SVG images, inline `<svg>` or in `<img>`, drawn as vector graphics without extra dependencies, see [SVG](#svg).
 - CSS flexbox layout with `display: flex`, see [Flexbox](#flexbox).
+- Tagged PDF for accessibility, with output that conforms to PDF/UA-1, see [Tagged PDF and PDF/UA](#tagged-pdf-and-pdfua).
 - Support of glyph layout for [DIN 91379](https://en.wikipedia.org/wiki/DIN_91379) and complex scripts, see [Wiki](https://github.com/LibrePDF/OpenPDF/wiki/Accents,-DIN-91379,-non-Latin-scripts).
 
 ### htmlunit-neko Parser Integration
@@ -177,6 +178,55 @@ containers can be nested, and the items of a column follow `page-break-before`, 
 Not supported yet are `align-content`, wrapping of columns, and alignment on the baseline, which aligns the items at
 the start. `min-width` has no `auto` value: an item does not get narrower than its longest word, unless it has an
 `overflow` other than `visible`. CSS grid is not supported.
+
+## Tagged PDF and PDF/UA
+
+A tagged PDF has a structure tree that tells what the content of the pages is, in the order in which it is
+read. Assistive technology such as a screen reader needs it, and PDF/UA and the level A of PDF/A require it.
+Tagging is off by default:
+
+```java
+ITextRenderer renderer = new ITextRenderer();
+renderer.getFontResolver().addFont("fonts/Arimo-Regular.ttf", BaseFont.IDENTITY_H, true);
+renderer.setPDFUAConformance(PdfWriter.PDFUA1);   // a tagged PDF that declares PDF/UA-1
+// renderer.setTagged(true);                      // or only a tagged PDF
+renderer.setDocumentFromString(html);
+renderer.layout();
+renderer.createPDF(outputStream);
+```
+
+The structure tree is built from the elements of the document:
+
+| HTML                                             | Structure                                                  |
+|--------------------------------------------------|------------------------------------------------------------|
+| `html`                                           | `Document`                                                 |
+| `h1` to `h6`, `p`, `pre`                         | `H1` to `H6`, `P`                                          |
+| `div` and other blocks, `section`, `article`     | `Div`, `Sect`, `Art`                                       |
+| `blockquote`                                     | `BlockQuote`                                               |
+| `ul`, `ol`, `li`                                 | `L`, `LI` with `Lbl` for the marker and `LBody`            |
+| `table`, `caption`, `thead`, `tbody`, `tfoot`    | `Table`, `Caption`, `THead`, `TBody`, `TFoot`              |
+| `tr`, `th`, `td`                                 | `TR`, `TH` with `Scope`, `TD`, both with their spans       |
+| `a` with `href`                                  | `Link` with the link annotation                            |
+| `img`, inline `svg` with a `title`               | `Figure` with the `alt` text                               |
+| text beside other elements                       | `Span` in a paragraph, `P` in a block                      |
+
+Backgrounds, borders, the content of the page margins, and a table header or footer that is repeated on the
+next page are marked as artifacts. So is an image with an empty `alt` attribute.
+
+A PDF/UA-1 document also needs what only its author can give. A validator such as
+[veraPDF](https://verapdf.org/) reports what is missing:
+
+- a title in the `title` element and a language in the `lang` attribute of the `html` element,
+- fonts that are embedded: the standard fonts of a PDF, which are the default, are not, so add fonts with
+  `ITextFontResolver.addFont` or with `-fs-pdf-font-embed: embed` in an `@font-face` rule,
+- an `alt` attribute for every image, and heading levels that are not skipped.
+
+PDF/UA-1 can be combined with PDF/A, for example `renderer.setPDFXConformance(PdfWriter.PDFA2A)` with an
+output intent that is set in a `PDFCreationListener`.
+
+Limitations: form controls are not tagged, generated content of `::before` in an element that also has child
+elements is read after them, and PDF/UA-2 is not supported. The structure tree makes the file larger;
+`PdfWriter.setFullCompression()` in a `PDFCreationListener` reduces that.
 
 ## Logging
 

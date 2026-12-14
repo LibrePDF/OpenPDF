@@ -267,7 +267,7 @@ public class BlockBox extends Box implements InlinePaintable {
         }
 
         if (getStyle().isListItem()) {
-            ListItemPainter.paint(c, this);
+            c.getOutputDevice().paintListMarker(c, this);
         }
     }
 
