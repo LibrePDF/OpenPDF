@@ -1397,77 +1397,126 @@ public class CSSParser {
         Token first = next();
         CssTokenizer.Mark mark = _tokenizer.mark();
         int from = _tokenizer.position();
-        int to = -1;
-        boolean variables = customProperty;
-        boolean important = false;
-        boolean valid = true;
-        // the closing characters of the brackets that are open
-        StringBuilder open = new StringBuilder();
-        int braces = 0;
+        ValueScan scan = new ValueScan(customProperty);
         Token t = first;
-        while (t != Token.TK_EOF) {
-            Token.Type type = t.getType();
-            if (braces == 0 && (type == Token.Type.SEMICOLON || type == Token.Type.RBRACE)) {
-                break;
+        while (!scan.isEnd(t)) {
+            scan.add(t, getRawTokenValue(), _tokenizer.position());
+            t = _tokenizer.next();
+        }
+        String value = _tokenizer.text(from, scan.end(_tokenizer.position())).strip();
+        if (scan.hasVariables() && scan.isValid() && CustomProperties.references(value) != null) {
+            push(t);
+            return new DeclarationText(value, scan.isImportant());
+        }
+        int line = getCurrentLine();
+        _tokenizer.reset(mark);
+        push(first);
+        if (!scan.hasVariables()) {
+            return null;
+        }
+        throw new CSSParseException("The value " + value + " is not valid.", line);
+    }
+
+    /**
+     * What the tokens of the value of a declaration tell about it: whether it has a <code>var()</code>, whether
+     * its brackets match, and where its <code>!important</code> is.
+     */
+    private static final class ValueScan {
+        /** The closing characters of the brackets that are open. */
+        private final StringBuilder open = new StringBuilder();
+        private int braces;
+        private boolean variables;
+        private boolean important;
+        private boolean valid = true;
+        /** The position of <code>!important</code>, or -1 if the value has none. */
+        private int importantAt = -1;
+
+        ValueScan(boolean customProperty) {
+            variables = customProperty;
+        }
+
+        /**
+         * Whether the token is after the value: the end of the style sheet, or a semicolon or a closing brace
+         * that is not in braces of the value.
+         */
+        boolean isEnd(Token token) {
+            if (token == Token.TK_EOF) {
+                return true;
             }
-            if (important && type != Token.Type.S) {
+            return braces == 0 && (token == Token.TK_SEMICOLON || token == Token.TK_RBRACE);
+        }
+
+        /** Takes the next token of the value, with its text and its position in the style sheet. */
+        void add(Token token, String text, int position) {
+            if (important && token != Token.TK_S) {
                 // only the end of the declaration may follow !important
                 valid = false;
             }
-            switch (type) {
+            switch (token.getType()) {
                 case FUNCTION -> {
                     open.append(')');
-                    variables |= getRawTokenValue().equalsIgnoreCase("var(");
+                    variables |= text.equalsIgnoreCase("var(");
                 }
                 case LBRACE -> {
                     open.append('}');
                     braces++;
                 }
                 case LBRACKET -> open.append(']');
-                case OTHER -> {
-                    if (getRawTokenValue().equals("(")) {
-                        open.append(')');
-                    }
-                }
-                case RPAREN, RBRACKET, RBRACE -> {
-                    int last = open.length() - 1;
-                    if (last >= 0 && open.charAt(last) == getRawTokenValue().charAt(0)) {
-                        open.setLength(last);
-                    } else {
-                        valid = false;
-                    }
-                    if (type == Token.Type.RBRACE) {
-                        braces--;
-                    }
-                }
-                case IMPORTANT_SYM -> {
-                    if (open.isEmpty() && !important) {
-                        important = true;
-                        to = _tokenizer.position();
-                    } else {
-                        valid = false;
-                    }
-                }
+                case OTHER -> openParenthesis(text);
+                case RPAREN, RBRACKET, RBRACE -> close(token, text);
+                case IMPORTANT_SYM -> important(position);
                 case INVALID -> valid = false;
                 default -> {
                     // part of the value
                 }
             }
-            t = _tokenizer.next();
         }
-        String value = _tokenizer.text(from, to < 0 ? _tokenizer.position() : to).strip();
-        valid &= open.isEmpty() && (!variables || CustomProperties.references(value) != null);
-        if (!variables || !valid) {
-            int line = getCurrentLine();
-            _tokenizer.reset(mark);
-            push(first);
-            if (!variables) {
-                return null;
+
+        private void openParenthesis(String text) {
+            if (text.equals("(")) {
+                open.append(')');
             }
-            throw new CSSParseException("The value " + value + " is not valid.", line);
         }
-        push(t);
-        return new DeclarationText(value, important);
+
+        private void close(Token token, String text) {
+            int last = open.length() - 1;
+            if (last >= 0 && open.charAt(last) == text.charAt(0)) {
+                open.setLength(last);
+            } else {
+                valid = false;
+            }
+            if (token == Token.TK_RBRACE) {
+                braces--;
+            }
+        }
+
+        private void important(int position) {
+            if (open.isEmpty() && !important) {
+                important = true;
+                importantAt = position;
+            } else {
+                valid = false;
+            }
+        }
+
+        /** Whether the value is that of a custom property or has a <code>var()</code>. */
+        boolean hasVariables() {
+            return variables;
+        }
+
+        boolean isImportant() {
+            return important;
+        }
+
+        /** Whether the brackets of the value match and nothing follows its <code>!important</code>. */
+        boolean isValid() {
+            return valid && open.isEmpty();
+        }
+
+        /** The end of the text of the value, which is before <code>!important</code>. */
+        int end(int endOfDeclaration) {
+            return important ? importantAt : endOfDeclaration;
+        }
     }
 
 //  prio
