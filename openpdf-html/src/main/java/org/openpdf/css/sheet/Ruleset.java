@@ -34,6 +34,7 @@ import java.util.List;
 public class Ruleset {
     private final Origin _origin;
     private final List<PropertyDeclaration> _props = new ArrayList<>();
+    private final List<CustomPropertyDeclaration> _customProperties = new ArrayList<>(0);
     private final List<Selector> _fsSelectors = new ArrayList<>();
 
     public Ruleset(Origin orig) {
@@ -58,6 +59,18 @@ public class Ruleset {
         _props.addAll(props);
     }
 
+    /**
+     * Returns the declarations of custom properties of the rule set, such as <code>--accent: #0a7</code>, in
+     * the order of the style sheet. They are not among the {@link #getPropertyDeclarations()}.
+     */
+    public List<CustomPropertyDeclaration> getCustomProperties() {
+        return _customProperties.isEmpty() ? List.of() : Collections.unmodifiableList(_customProperties);
+    }
+
+    public void addCustomProperty(CustomPropertyDeclaration declaration) {
+        _customProperties.add(declaration);
+    }
+
     public void addFSSelector(Selector selector) {
         _fsSelectors.add(selector);
     }
@@ -72,6 +85,7 @@ public class Ruleset {
 
     @Override
     public String toString() {
-        return "%s{%s %s %s}".formatted(getClass().getSimpleName(), _origin, _props, _fsSelectors);
+        return "%s{%s %s %s %s}".formatted(
+                getClass().getSimpleName(), _origin, _props, _customProperties, _fsSelectors);
     }
 }

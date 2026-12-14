@@ -153,7 +153,7 @@ public class BoxBuilder {
         Element source = c.getRootLayer().getMaster().getElement(); // HACK
 
         ChildBoxInfo info = new ChildBoxInfo();
-        CalculatedStyle pageStyle = new EmptyStyle().deriveStyle(pageInfo.getPageStyle());
+        CalculatedStyle pageStyle = c.getCss().getPageParentStyle().deriveStyle(pageInfo.getPageStyle());
 
         CalculatedStyle tableStyle = pageStyle.deriveStyle(
                 CascadedStyle.createLayoutStyle(
@@ -195,7 +195,9 @@ public class BoxBuilder {
         for (MarginBoxName name : names) {
             CascadedStyle cellStyle = pageInfo.createMarginBoxStyle(name, alwaysCreate);
             if (cellStyle != null) {
-                TableCellBox cell = createMarginBox(c, cellStyle, alwaysCreate);
+                // a margin box can refer to the custom properties of the page
+                TableCellBox cell = createMarginBox(
+                        c, cellStyle.resolve(pageStyle.getCustomProperties()), alwaysCreate);
                 if (cell != null) {
                     if (direction == VERTICAL) {
                         CalculatedStyle tableRowStyle = pageStyle.createAnonymousStyle(IdentValue.TABLE_ROW);
@@ -866,6 +868,8 @@ public class BoxBuilder {
             String peName, List<Styleable> children, ChildBoxInfo info) {
         CascadedStyle peStyle = c.getCss().getPseudoElementStyle(element, peName);
         if (peStyle != null) {
+            // the content and the counters may refer to the custom properties of the element
+            peStyle = peStyle.resolve(parentStyle.getCustomProperties());
             PropertyDeclaration contentDecl = peStyle.propertyByName(CSSName.CONTENT);
             PropertyDeclaration counterResetDecl = peStyle.propertyByName(CSSName.COUNTER_RESET);
             PropertyDeclaration counterIncrDecl = peStyle.propertyByName(CSSName.COUNTER_INCREMENT);

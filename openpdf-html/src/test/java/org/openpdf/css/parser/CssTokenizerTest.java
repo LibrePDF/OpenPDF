@@ -38,7 +38,8 @@ class CssTokenizerTest {
 
     /**
      * The token streams of input that is easy to tokenize wrongly. The generated JFlex lexer that this tokenizer
-     * replaced returned the same tokens, which was checked on 200,000 random inputs.
+     * replaced returned the same tokens, which was checked on 200,000 random inputs. The one difference is an
+     * identifier that starts with two hyphens, as the name of a custom property does: the lexer did not know it.
      */
     static Stream<Arguments> tokenStreams() {
         return Stream.of(
@@ -57,7 +58,9 @@ class CssTokenizerTest {
                 arguments("@charset \"utf-8\"; @charset; @Media @font-face @x-y",
                         "CHARSET_SYM STRING SEMICOLON S AT_RULE SEMICOLON S MEDIA_SYM S FONT_FACE_SYM S AT_RULE"),
                 arguments("<!-- a --> -->", "CDO S IDENT S CDC S CDC"),
-                arguments("-moz-x(1) -5 --x", "FUNCTION NUMBER RPAREN S MINUS NUMBER S MINUS IDENT"),
+                arguments("-moz-x(1) -5 --x", "FUNCTION NUMBER RPAREN S MINUS NUMBER S IDENT"),
+                arguments("--a:var(--B-1,--c) -- --> --x(", "IDENT COLON FUNCTION IDENT COMMA IDENT RPAREN S IDENT S "
+                        + "CDC S FUNCTION"),
                 arguments("#\\31 23 # a", "HASH S OTHER S IDENT"),
                 arguments("a\u000Bb\\\nc", "IDENT OTHER IDENT OTHER S IDENT"),
                 arguments("x\r\ny\rz\fw", "IDENT S IDENT S IDENT S IDENT"),
@@ -106,6 +109,11 @@ class CssTokenizerTest {
             url(a                 | FUNCTION      | url(
             rgb(                  | FUNCTION      | rgb(
             -moz-box              | IDENT         | -moz-box
+            --accent-Color_1 x    | IDENT         | --accent-Color_1
+            --1                   | IDENT         | --1
+            --\\41 b              | IDENT         | --\\41 b
+            --é                   | IDENT         | --é
+            var(--a)              | FUNCTION      | var(
             -->                   | CDC           | -->
             ` {`                  | LBRACE        | ` {`
             `#fff`                | HASH          | #fff
@@ -137,6 +145,51 @@ class CssTokenizerTest {
         }
 
         assertThat(tokens).containsExactly("0:a", "1:", "2:b", "2:", "3:c");
+    }
+
+    @Test
+    void goesBackToAMarkedToken() throws IOException {
+        CssTokenizer tokenizer = new CssTokenizer();
+        tokenizer.reset(new StringReader("a\n b\r\n/* c */ d"));
+        tokenizer.next();
+        tokenizer.next();
+        assertThat(tokenizer.next()).isEqualTo(Token.TK_IDENT);
+        CssTokenizer.Mark mark = tokenizer.mark();
+        int position = tokenizer.position();
+        List<String> first = new ArrayList<>();
+        for (Token token = tokenizer.next(); token != Token.TK_EOF; token = tokenizer.next()) {
+            first.add(tokenizer.line() + ":" + tokenizer.text());
+        }
+
+        tokenizer.reset(mark);
+
+        assertThat(tokenizer.text()).isEqualTo("b");
+        assertThat(tokenizer.line()).isEqualTo(1);
+        assertThat(tokenizer.position()).isEqualTo(position).isEqualTo(3);
+        assertThat(tokenizer.text(position, position + 1)).isEqualTo("b");
+        List<String> second = new ArrayList<>();
+        for (Token token = tokenizer.next(); token != Token.TK_EOF; token = tokenizer.next()) {
+            second.add(tokenizer.line() + ":" + tokenizer.text());
+        }
+        assertThat(second).isEqualTo(first).last().isEqualTo("2:d");
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', textBlock = """
+            p { color: var(--a) }           | true
+            p { color: VAR( --a ) }         | true
+            p { width: calc(1px + var(--a)) | true
+            p { color: red }                | false
+            p { --a: red; color: rgb(1,2,3) | false
+            var { color: red }              | false
+            p { content: 'var' }            | false
+            """)
+    void knowsWhetherTheStyleSheetMayReferToACustomProperty(String css, boolean expected) throws IOException {
+        CssTokenizer tokenizer = new CssTokenizer();
+        tokenizer.reset(new StringReader(css));
+        tokenizer.next();
+
+        assertThat(tokenizer.mayHaveVariables()).isEqualTo(expected);
     }
 
     @Test

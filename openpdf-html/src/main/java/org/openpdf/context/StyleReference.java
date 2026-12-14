@@ -36,6 +36,8 @@ import org.openpdf.css.sheet.FontFaceRule;
 import org.openpdf.css.sheet.PropertyDeclaration;
 import org.openpdf.css.sheet.Stylesheet;
 import org.openpdf.css.sheet.StylesheetInfo;
+import org.openpdf.css.style.CalculatedStyle;
+import org.openpdf.css.style.EmptyStyle;
 import org.openpdf.extend.NamespaceHandler;
 import org.openpdf.extend.UserAgentCallback;
 import org.openpdf.extend.UserInterface;
@@ -85,6 +87,13 @@ public class StyleReference {
     @Nullable
     private Matcher _matcher;
 
+    /**
+     * The custom properties of the root element of the document, which its pages have too. Null until a page
+     * asks for them.
+     */
+    @Nullable
+    private Map<String, String> _rootCustomProperties;
+
     private UserAgentCallback _uac;
 
     public StyleReference(UserAgentCallback userAgent) {
@@ -107,6 +116,7 @@ public class StyleReference {
 
         List<StylesheetInfo> infos = getStylesheets();
         XRLog.match("media = " + context.getMedia());
+        _rootCustomProperties = null;
         _matcher = new Matcher(
                 new DOMTreeResolver(),
                 attRes,
@@ -196,7 +206,8 @@ public class StyleReference {
      * Document.
      *
      * @param e The DOM Element for which to find properties
-     * @return Map of CSS property names to CSSValue instance assigned to it.
+     * @return Map of CSS property names to CSSValue instance assigned to it. A declaration that refers to a
+     *         custom property with <code>var()</code> is not in the map.
      */
     public Map<String, CSSPrimitiveValue> getCascadedPropertiesMap(Element e) {
         CascadedStyle cs = _matcher.getCascadedStyle(e, false); //this is only for debug, I think
@@ -240,6 +251,22 @@ public class StyleReference {
     @CheckReturnValue
     public PageInfo getPageStyle(@Nullable String pageName, String pseudoPage) {
         return _matcher.getPageCascadedStyle(pageName, pseudoPage);
+    }
+
+    /**
+     * Returns the style that the style of a page is derived from: a style without properties that has the
+     * custom properties of the root element of the document. A declaration of an <code>@page</code> rule or of
+     * one of its margin boxes can so refer to them with <code>var()</code>.
+     */
+    @NonNull
+    @CheckReturnValue
+    public CalculatedStyle getPageParentStyle() {
+        if (_rootCustomProperties == null) {
+            Element root = _doc == null ? null : _doc.getDocumentElement();
+            Map<String, String> ofRoot = getCascadedStyle(root, false).resolve(Map.of()).getCustomProperties();
+            _rootCustomProperties = ofRoot == null ? Map.of() : ofRoot;
+        }
+        return _rootCustomProperties.isEmpty() ? new EmptyStyle() : new EmptyStyle(_rootCustomProperties);
     }
 
     /**

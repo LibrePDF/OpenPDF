@@ -27,7 +27,6 @@ import org.openpdf.css.constants.PageElementPosition;
 import org.openpdf.css.newmatch.PageInfo;
 import org.openpdf.css.style.CalculatedStyle;
 import org.openpdf.css.style.CssContext;
-import org.openpdf.css.style.EmptyStyle;
 import org.openpdf.newtable.CollapsedBorderValue;
 import org.openpdf.newtable.TableBox;
 import org.openpdf.newtable.TableCellBox;
@@ -793,7 +792,7 @@ public final class Layer {
         }
 
         PageInfo pageInfo = c.getCss().getPageStyle(pageName, pseudoPage);
-        CalculatedStyle cs = new EmptyStyle().deriveStyle(pageInfo.getPageStyle());
+        CalculatedStyle cs = c.getCss().getPageParentStyle().deriveStyle(pageInfo.getPageStyle());
         return new PageBox(pageInfo, c, cs, top, pageNo);
     }
 

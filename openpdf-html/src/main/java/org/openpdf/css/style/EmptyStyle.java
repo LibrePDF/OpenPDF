@@ -19,6 +19,7 @@
  */
 package org.openpdf.css.style;
 
+import java.util.Map;
 
 /**
  * Represents the outer box to be used for evaluating positioning of internal
@@ -27,5 +28,18 @@ package org.openpdf.css.style;
  * @author Torbjoern Gannholm
  */
 public class EmptyStyle extends CalculatedStyle {
+
+    public EmptyStyle() {
+    }
+
+    /**
+     * Creates a style without properties that has custom properties. A style that is derived from it can refer
+     * to them with <code>var()</code>.
+     *
+     * @param customProperties the values of the custom properties, by name
+     */
+    public EmptyStyle(Map<String, String> customProperties) {
+        super(Map.copyOf(customProperties));
+    }
 }
 

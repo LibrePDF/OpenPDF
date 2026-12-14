@@ -143,9 +143,16 @@ public class CalculatedStyle {
     @Nullable
     private FontSpecification _font;
 
-    private CalculatedStyle(@Nullable CalculatedStyle parent) {
+    /**
+     * The values of the custom properties of the element, by name. They are those of the parent unless the
+     * element has declarations of custom properties.
+     */
+    private final Map<String, String> _customProperties;
+
+    private CalculatedStyle(@Nullable CalculatedStyle parent, Map<String, String> customProperties) {
         _derivedValuesById = new FSDerivedValue[CSSName.countCSSNames()];
         _parent = parent;
+        _customProperties = customProperties;
         // Lazily computed per-style values are never taken over from the parent style
         _border = null;
         _margin = null;
@@ -163,15 +170,27 @@ public class CalculatedStyle {
      * this for class instantiation externally.
      */
     protected CalculatedStyle() {
-        this(null);
+        this(Map.of());
+    }
+
+    /**
+     * Constructor of a style without properties and without a parent, that has custom properties.
+     *
+     * @param customProperties the values of the custom properties, by name
+     */
+    protected CalculatedStyle(Map<String, String> customProperties) {
+        this(null, customProperties);
     }
 
     /**
      * Constructor for the CalculatedStyle object. To get a derived style, use
      * the Styler objects getDerivedStyle which will cache styles
+     *
+     * @param matched the style of the element, resolved for the custom properties of the parent
      */
     private CalculatedStyle(CalculatedStyle parent, CascadedStyle matched) {
-        this(parent);
+        this(parent, matched.getCustomProperties() == null
+                ? parent._customProperties : matched.getCustomProperties());
 
         derive(matched);
 
@@ -211,7 +230,19 @@ public class CalculatedStyle {
     @CheckReturnValue
     public CalculatedStyle deriveStyle(CascadedStyle matched) {
         String fingerprint = matched.getFingerprint();
-        return _childCache.computeIfAbsent(fingerprint, (_) -> new CalculatedStyle(this, matched));
+        return _childCache.computeIfAbsent(fingerprint,
+                (_) -> new CalculatedStyle(this, matched.resolve(_customProperties)));
+    }
+
+    /**
+     * Returns the values of the custom properties of the element, such as <code>--accent</code>, by name. A
+     * declaration of the element or of its children refers to them with <code>var()</code>. A custom property
+     * that has no value is not in the map.
+     *
+     * @return the values, with the <code>var()</code> functions in them substituted. The map cannot be changed.
+     */
+    public Map<String, String> getCustomProperties() {
+        return _customProperties;
     }
 
     @Nullable
