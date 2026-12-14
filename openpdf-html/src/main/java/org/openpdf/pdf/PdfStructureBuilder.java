@@ -117,6 +117,12 @@ final class PdfStructureBuilder {
             Map.entry(IdentValue.LOWER_ALPHA, "LowerAlpha"),
             Map.entry(IdentValue.LOWER_LATIN, "LowerAlpha"));
 
+    private static final Set<PdfName> TABLE_CELLS = Set.of(PdfName.TH, PdfName.TD);
+
+    /** The row groups, rows and cells of a table. */
+    private static final Set<PdfName> TABLE_PARTS = Set.of(PdfName.THEAD, PdfName.TBODY, PdfName.TFOOT,
+            PdfName.TABLEROW, PdfName.TH, PdfName.TD);
+
     /** The kind of the roles that do not hold text and inline elements, which is the kind of all other roles. */
     private static final Map<PdfName, Kind> KINDS = new HashMap<>();
 
@@ -711,16 +717,21 @@ final class PdfStructureBuilder {
         }
         Set<PdfObject> removed = Collections.newSetFromMap(new IdentityHashMap<>());
         for (StructNode kid : node.kids) {
-            boolean part = keepParts && isTablePart(kid.role);
+            boolean part = keepParts && TABLE_PARTS.contains(kid.role);
             if (kid.live || part) {
-                boolean cell = kid.role.equals(PdfName.TD) || kid.role.equals(PdfName.TH);
-                prune(kid, kid.role.equals(PdfName.TABLE) || part && !cell);
+                prune(kid, kid.role.equals(PdfName.TABLE) || part && !TABLE_CELLS.contains(kid.role));
             } else {
                 removed.add(kid.element);
             }
         }
-        PdfArray kids = node.element.getAsArray(PdfName.K);
-        if (removed.isEmpty() || kids == null) {
+        if (!removed.isEmpty()) {
+            removeKids(node.element, removed);
+        }
+    }
+
+    private static void removeKids(PdfStructureElement element, Set<PdfObject> removed) {
+        PdfArray kids = element.getAsArray(PdfName.K);
+        if (kids == null) {
             return;
         }
         PdfArray kept = new PdfArray();
@@ -731,14 +742,9 @@ final class PdfStructureBuilder {
             }
         }
         if (kept.isEmpty()) {
-            node.element.remove(PdfName.K);
+            element.remove(PdfName.K);
         } else {
-            node.element.put(PdfName.K, kept);
+            element.put(PdfName.K, kept);
         }
-    }
-
-    private static boolean isTablePart(PdfName role) {
-        return role.equals(PdfName.THEAD) || role.equals(PdfName.TBODY) || role.equals(PdfName.TFOOT)
-                || role.equals(PdfName.TABLEROW) || role.equals(PdfName.TH) || role.equals(PdfName.TD);
     }
 }
