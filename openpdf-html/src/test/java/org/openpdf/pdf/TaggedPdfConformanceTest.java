@@ -9,11 +9,7 @@ import org.verapdf.pdfa.results.TestAssertion;
 import org.verapdf.pdfa.results.ValidationResult;
 import org.verapdf.pdfa.validation.validators.ValidatorFactory;
 
-import java.awt.color.ColorSpace;
-import java.awt.color.ICC_Profile;
 import java.io.ByteArrayInputStream;
-import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -23,7 +19,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class TaggedPdfConformanceTest {
 
-    private static final String STYLE = """
+    static final String STYLE = """
             @page {
               size: A5;
               margin: 25mm 15mm;
@@ -54,18 +50,6 @@ class TaggedPdfConformanceTest {
         byte[] pdf = TaggedPdfTest.render(TaggedPdfTest.html(STYLE, body()), renderer -> {
             renderer.setPDFUAConformance(PdfWriter.PDFUA1);
             renderer.setPDFXConformance(PdfWriter.PDFA2A);
-            renderer.setListener(new DefaultPDFCreationListener() {
-                @Override
-                public void preWrite(ITextRenderer iTextRenderer, int pageCount) {
-                    try {
-                        iTextRenderer.getWriter().setOutputIntents("sRGB IEC61966-2.1", null,
-                                "http://www.color.org", "sRGB IEC61966-2.1",
-                                ICC_Profile.getInstance(ColorSpace.CS_sRGB));
-                    } catch (IOException e) {
-                        throw new UncheckedIOException(e);
-                    }
-                }
-            });
         });
 
         assertThat(validate(pdf, PDFAFlavour.PDFUA_1)).isEmpty();
@@ -82,7 +66,7 @@ class TaggedPdfConformanceTest {
         assertThat(validate(pdf, PDFAFlavour.PDFUA_1)).singleElement().asString().startsWith("7.3-1");
     }
 
-    private static String body() {
+    static String body() {
         StringBuilder rows = new StringBuilder();
         for (int i = 1; i <= 60; i++) {
             rows.append("<tr><td>Row ").append(i).append("</td><td>Value <b>").append(i)
@@ -126,7 +110,7 @@ class TaggedPdfConformanceTest {
                 """.formatted(rows);
     }
 
-    private static List<String> validate(byte[] pdf, PDFAFlavour flavour) throws Exception {
+    static List<String> validate(byte[] pdf, PDFAFlavour flavour) throws Exception {
         try (GFModelParser parser = GFModelParser.createModelWithFlavour(new ByteArrayInputStream(pdf), flavour)) {
             PDFAValidator validator = ValidatorFactory.createValidator(flavour, false, 100);
             ValidationResult result = validator.validate(parser);

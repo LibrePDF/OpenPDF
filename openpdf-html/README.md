@@ -40,6 +40,7 @@ This project is licensed under the **GNU Lesser General Public License (LGPL)**.
 - SVG images, inline `<svg>` or in `<img>`, drawn as vector graphics without extra dependencies, see [SVG](#svg).
 - CSS flexbox layout with `display: flex`, see [Flexbox](#flexbox).
 - Tagged PDF for accessibility, with output that conforms to PDF/UA-1, see [Tagged PDF and PDF/UA](#tagged-pdf-and-pdfua).
+- PDF/A for archiving, from PDF/A-1 to PDF/A-4, see [PDF/A](#pdfa).
 - Support of glyph layout for [DIN 91379](https://en.wikipedia.org/wiki/DIN_91379) and complex scripts, see [Wiki](https://github.com/LibrePDF/OpenPDF/wiki/Accents,-DIN-91379,-non-Latin-scripts).
 
 ### htmlunit-neko Parser Integration
@@ -221,12 +222,53 @@ A PDF/UA-1 document also needs what only its author can give. A validator such a
   `ITextFontResolver.addFont` or with `-fs-pdf-font-embed: embed` in an `@font-face` rule,
 - an `alt` attribute for every image, and heading levels that are not skipped.
 
-PDF/UA-1 can be combined with PDF/A, for example `renderer.setPDFXConformance(PdfWriter.PDFA2A)` with an
-output intent that is set in a `PDFCreationListener`.
+PDF/UA-1 can be combined with PDF/A-2a or PDF/A-3a, see [PDF/A](#pdfa).
 
 Limitations: form controls are not tagged, generated content of `::before` in an element that also has child
 elements is read after them, and PDF/UA-2 is not supported. The structure tree makes the file larger;
 `PdfWriter.setFullCompression()` in a `PDFCreationListener` reduces that.
+
+## PDF/A
+
+PDF/A is the ISO standard for PDF documents that are kept for a long time. Set the conformance, and the PDF
+declares it and has what PDF/A requires of the file:
+
+```java
+ITextRenderer renderer = new ITextRenderer();
+renderer.getFontResolver().addFont("fonts/Arimo-Regular.ttf", BaseFont.IDENTITY_H, true);
+renderer.setPDFXConformance(PdfWriter.PDFA2B);
+renderer.setDocumentFromString(html);
+renderer.layout();
+renderer.createPDF(outputStream);
+```
+
+| Standard | Conformance of `PdfWriter`     |
+|----------|--------------------------------|
+| PDF/A-1  | `PDFA1B`, `PDFA1A`             |
+| PDF/A-2  | `PDFA2B`, `PDFA2U`, `PDFA2A`   |
+| PDF/A-3  | `PDFA3B`, `PDFA3U`, `PDFA3A`   |
+| PDF/A-4  | `PDFA4`                        |
+
+OpenPDF-html adds:
+
+- the XMP metadata with the PDF/A identification,
+- the output intent sRGB, which is the colour space of the colours of CSS, unless the application has set an
+  output intent with `PdfWriter.setOutputIntents` in a `PDFCreationListener`,
+- for the level A (`PDFA1A`, `PDFA2A`, `PDFA3A`) the structure tree of a
+  [tagged PDF](#tagged-pdf-and-pdfua).
+
+The document must give the rest. The PDF is not created when it does not: a `PdfXConformanceException` is
+thrown instead.
+
+- All fonts must be embedded: the standard fonts of a PDF, which are the default, are not, so add fonts with
+  `ITextFontResolver.addFont` or with `-fs-pdf-font-embed: embed` in an `@font-face` rule.
+- PDF/A-1 does not allow transparency: the property `opacity`, a colour with an alpha value and an image
+  with an alpha channel need PDF/A-2 or later.
+
+Limitations: a document with form controls cannot be PDF/A, because the controls use a standard font. A colour
+of `cmyk()` is written as a device colour that the output intent sRGB does not cover, so a PDF with such a
+colour does not conform. PDF/UA-1 cannot be combined with PDF/A-1a when a font is embedded as a subset. A
+validator such as [veraPDF](https://verapdf.org/) tells whether a PDF conforms.
 
 ## Logging
 
