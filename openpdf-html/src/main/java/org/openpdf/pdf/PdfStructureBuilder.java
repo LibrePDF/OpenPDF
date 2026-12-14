@@ -103,6 +103,38 @@ final class PdfStructureBuilder {
         ROLES.put("td", PdfName.TD);
     }
 
+    /** The value of the attribute ListNumbering for the list style types that have one. */
+    private static final Map<IdentValue, String> LIST_NUMBERINGS = Map.ofEntries(
+            Map.entry(IdentValue.DISC, "Disc"),
+            Map.entry(IdentValue.CIRCLE, "Circle"),
+            Map.entry(IdentValue.SQUARE, "Square"),
+            Map.entry(IdentValue.DECIMAL, "Decimal"),
+            Map.entry(IdentValue.DECIMAL_LEADING_ZERO, "Decimal"),
+            Map.entry(IdentValue.UPPER_ROMAN, "UpperRoman"),
+            Map.entry(IdentValue.LOWER_ROMAN, "LowerRoman"),
+            Map.entry(IdentValue.UPPER_ALPHA, "UpperAlpha"),
+            Map.entry(IdentValue.UPPER_LATIN, "UpperAlpha"),
+            Map.entry(IdentValue.LOWER_ALPHA, "LowerAlpha"),
+            Map.entry(IdentValue.LOWER_LATIN, "LowerAlpha"));
+
+    /** The kind of the roles that do not hold text and inline elements, which is the kind of all other roles. */
+    private static final Map<PdfName, Kind> KINDS = new HashMap<>();
+
+    static {
+        for (PdfName role : List.of(PdfName.DOCUMENT, PdfName.DIV, PdfName.SECT, PdfName.ART,
+                PdfName.BLOCKQUOTE)) {
+            KINDS.put(role, Kind.GROUP);
+        }
+        for (PdfName role : List.of(PdfName.TD, PdfName.TH, PdfName.LBODY)) {
+            KINDS.put(role, Kind.CELL);
+        }
+        for (PdfName role : List.of(PdfName.TABLE, PdfName.THEAD, PdfName.TBODY, PdfName.TFOOT,
+                PdfName.TABLEROW, PdfName.L, PdfName.LI)) {
+            KINDS.put(role, Kind.STRUCTURE);
+        }
+        KINDS.put(PdfName.FIGURE, Kind.FIGURE);
+    }
+
     /** What a structure element may hold, which decides where the text of its element goes. */
     private enum Kind {
         /** Holds blocks: text gets a paragraph. */
@@ -200,22 +232,7 @@ final class PdfStructureBuilder {
     // ---- building the tree
 
     private static Kind kindOf(PdfName role) {
-        if (role.equals(PdfName.DOCUMENT) || role.equals(PdfName.DIV) || role.equals(PdfName.SECT)
-                || role.equals(PdfName.ART) || role.equals(PdfName.BLOCKQUOTE)) {
-            return Kind.GROUP;
-        }
-        if (role.equals(PdfName.TD) || role.equals(PdfName.TH) || role.equals(PdfName.LBODY)) {
-            return Kind.CELL;
-        }
-        if (role.equals(PdfName.TABLE) || role.equals(PdfName.THEAD) || role.equals(PdfName.TBODY)
-                || role.equals(PdfName.TFOOT) || role.equals(PdfName.TABLEROW) || role.equals(PdfName.L)
-                || role.equals(PdfName.LI)) {
-            return Kind.STRUCTURE;
-        }
-        if (role.equals(PdfName.FIGURE)) {
-            return Kind.FIGURE;
-        }
-        return Kind.PARAGRAPH;
+        return KINDS.getOrDefault(role, Kind.PARAGRAPH);
     }
 
     private StructNode newNode(StructNode parent, PdfName role) {
@@ -659,25 +676,7 @@ final class PdfStructureBuilder {
         if (list == null || list.element.get(PdfName.A) != null) {
             return;
         }
-        IdentValue type = box.getStyle().getIdent(CSSName.LIST_STYLE_TYPE);
-        String numbering = null;
-        if (type == IdentValue.DISC) {
-            numbering = "Disc";
-        } else if (type == IdentValue.CIRCLE) {
-            numbering = "Circle";
-        } else if (type == IdentValue.SQUARE) {
-            numbering = "Square";
-        } else if (type == IdentValue.DECIMAL || type == IdentValue.DECIMAL_LEADING_ZERO) {
-            numbering = "Decimal";
-        } else if (type == IdentValue.UPPER_ROMAN) {
-            numbering = "UpperRoman";
-        } else if (type == IdentValue.LOWER_ROMAN) {
-            numbering = "LowerRoman";
-        } else if (type == IdentValue.UPPER_ALPHA || type == IdentValue.UPPER_LATIN) {
-            numbering = "UpperAlpha";
-        } else if (type == IdentValue.LOWER_ALPHA || type == IdentValue.LOWER_LATIN) {
-            numbering = "LowerAlpha";
-        }
+        String numbering = LIST_NUMBERINGS.get(box.getStyle().getIdent(CSSName.LIST_STYLE_TYPE));
         if (numbering != null) {
             PdfDictionary attributes = new PdfDictionary();
             attributes.put(PdfName.O, LIST);
