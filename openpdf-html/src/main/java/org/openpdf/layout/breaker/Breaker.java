@@ -84,6 +84,7 @@ public class Breaker {
         }
 
         //check if we should break on the next newline
+        boolean startsWithNewline = false;
         if (whitespace == IdentValue.PRE ||
                 whitespace == IdentValue.PRE_WRAP ||
                 whitespace == IdentValue.PRE_LINE) {
@@ -93,6 +94,7 @@ public class Breaker {
                 context.setWidth(getWidth(c, style, context.getCalculatedSubstring()));
                 context.setNeedsNewLine(true);
                 context.setEndsOnNL(true);
+                startsWithNewline = n == 0;
             } else if (whitespace == IdentValue.PRE) {
                 context.setEnd(context.getLast());
                 context.setWidth(getWidth(c, style, context.getCalculatedSubstring()));
@@ -100,8 +102,10 @@ public class Breaker {
         }
 
         //check if we may wrap
+        // A newline at the start of the text takes no space, so it ends the line also when the line has no
+        // space left, as a line that its content overflows. It must not be moved to a line of its own.
         if (whitespace == IdentValue.PRE ||
-                (context.isNeedsNewLine() && context.getWidth() <= avail)) {
+                (context.isNeedsNewLine() && (startsWithNewline || context.getWidth() <= avail))) {
             return;
         }
 

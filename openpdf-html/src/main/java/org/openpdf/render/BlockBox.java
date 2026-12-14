@@ -764,7 +764,8 @@ public class BlockBox extends Box implements InlinePaintable {
     }
 
     private void calcClearance(LayoutContext c) {
-        if (getStyle().isCleared() && ! getStyle().isFloated()) {
+        // a box that is not in a block formatting context has no floats to move below
+        if (getStyle().isCleared() && ! getStyle().isFloated() && c.hasBlockFormattingContext()) {
             c.translate(0, -getY());
             c.getBlockFormattingContext().clear(c, this);
             c.translate(0, getY());
