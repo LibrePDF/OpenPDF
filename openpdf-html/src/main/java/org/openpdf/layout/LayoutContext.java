@@ -187,6 +187,16 @@ public class LayoutContext implements CssContext {
         return _blockFormattingContexts.getLast();
     }
 
+    /**
+     * Tells if the box that is laid out is in a block formatting context. It is not until it has established its
+     * own, if it is laid out on its own: the root box, and in print a box with the position absolute or fixed,
+     * which its layer lays out. Such a box has no floats around it and no block formatting context that has to
+     * follow it when it is moved.
+     */
+    public boolean hasBlockFormattingContext() {
+        return !_blockFormattingContexts.isEmpty();
+    }
+
     public void pushBFC(BlockFormattingContext bfc) {
         _blockFormattingContexts.add(bfc);
     }

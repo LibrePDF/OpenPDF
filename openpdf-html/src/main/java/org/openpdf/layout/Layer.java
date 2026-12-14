@@ -1069,33 +1069,25 @@ public final class Layer {
         return _sortedPageSequences;
     }
 
+    /**
+     * Returns the number of the page at the given position, counted from the first page of its page sequence
+     * and starting at 0. It is the number that {@link #getRelativePageNo(RenderingContext)} returns while that
+     * page is rendered, so a reference to a page shows the number that the page itself shows.
+     *
+     * @param absY a position in the document, a position above the document counts as its start
+     */
     public int getRelativePageNo(RenderingContext c, int absY) {
         List<BlockBox> sequences = getSortedPageSequences();
-        int initial = 0;
-        if (c.getInitialPageNo() > 0) {
-            initial = c.getInitialPageNo() - 1;
-        }
-        if ((sequences == null) || sequences.isEmpty()) {
-            return initial + getPage(c, absY).getPageNo();
+        PageBox page = getPage(c, Math.max(absY, 0));
+        int sequenceStartIndex = sequences == null ? -1 : getPageSequenceStart(sequences, page);
+        if (sequenceStartIndex == -1) {
+            // the page is before the first page sequence, or the document has no page sequence
+            int initial = c.getInitialPageNo() > 0 ? c.getInitialPageNo() - 1 : 0;
+            return initial + page.getPageNo();
         } else {
-            BlockBox pageSequence = findPageSequence(sequences, absY);
-            int sequenceStartAbsolutePageNo = getPage(c, pageSequence.getAbsY()).getPageNo();
-            int absoluteRequiredPageNo = getPage(c, absY).getPageNo();
-            return absoluteRequiredPageNo - sequenceStartAbsolutePageNo;
+            BlockBox block = sequences.get(sequenceStartIndex);
+            return page.getPageNo() - getFirstPage(c, block).getPageNo();
         }
-    }
-
-    @Nullable
-    @CheckReturnValue
-    private BlockBox findPageSequence(List<BlockBox> sequences, int absY) {
-        for (int i = 0; i < sequences.size(); i++) {
-            BlockBox result = sequences.get(i);
-            if ((i < sequences.size() - 1) && (sequences.get(i + 1).getAbsY() > absY)) {
-                return result;
-            }
-        }
-
-        return null;
     }
 
     @CheckReturnValue

@@ -34,6 +34,17 @@ public class TrueTypeUtil {
      */
     private static final boolean AVOID_MEMORY_MAPPED_FILES = true;
 
+    /**
+     * The units of the em square in the glyph space of a PDF font. The values of a {@link FontDescription} are
+     * in these units.
+     */
+    private static final float GLYPH_SPACE_UNITS_PER_EM = 1000f;
+
+    /**
+     * The offset of the field unitsPerEm in the table 'head'.
+     */
+    private static final int HEAD_UNITS_PER_EM_OFFSET = 18;
+
     private static IdentValue guessStyle(BaseFont font) {
         String[][] names = font.getFullFontName();
 
@@ -155,6 +166,26 @@ public class TrueTypeUtil {
             underlineThickness = rf.readShort();
         }
 
-        return new Decorations(weight, yStrikeoutSize, yStrikeoutPosition, underlinePosition, underlineThickness);
+        // The tables give these values in the units of the font. A FontDescription has them in thousandths
+        // of the font size, as the widths of the glyphs are.
+        float scale = GLYPH_SPACE_UNITS_PER_EM / readUnitsPerEm(tables, rf);
+        return new Decorations(weight, yStrikeoutSize * scale, yStrikeoutPosition * scale,
+                underlinePosition * scale, underlineThickness * scale);
+    }
+
+    /**
+     * Reads the number of font units of the em square from the table 'head'. It is 1000 for most fonts with
+     * PostScript outlines and 2048 for most fonts with TrueType outlines.
+     *
+     * @return the units per em, or 1000 if the font does not tell
+     */
+    private static float readUnitsPerEm(Map<String, int[]> tables, RandomAccessFileOrArray rf) throws IOException {
+        int[] location = tables.get("head");
+        if (location == null) {
+            return GLYPH_SPACE_UNITS_PER_EM;
+        }
+        rf.seek(location[0] + HEAD_UNITS_PER_EM_OFFSET);
+        int unitsPerEm = rf.readUnsignedShort();
+        return unitsPerEm > 0 ? unitsPerEm : GLYPH_SPACE_UNITS_PER_EM;
     }
 }

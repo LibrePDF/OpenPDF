@@ -186,6 +186,7 @@ public class InlineBoxing {
                     lbContext.setEndsOnNL(false);
 
                     zeroWidthInlineBlock = false;
+                    boolean overflowsLine = false;
 
                     if (lbContext.getStartSubstring().isEmpty()) {
                         break;
@@ -231,6 +232,7 @@ public class InlineBoxing {
                             currentLine.setContainsContent(true);
                             lbContext.setStart(lbContext.getEnd());
                             remainingWidth -= inlineText.getWidth();
+                            overflowsLine = lbContext.isUnbreakable() && lbContext.isFinished();
 
                             if (currentIB.isStartsHere()) {
                                 int marginBorderPadding =
@@ -244,7 +246,10 @@ public class InlineBoxing {
                         }
                     }
 
-                    if (lbContext.isNeedsNewLine()) {
+                    // A text that is wider than its line and has no text left does not end the line. What
+                    // follows it does: a line break ends this line, and other content finds no space on the
+                    // line and starts the next one. So a line break after the text adds no empty line.
+                    if (lbContext.isNeedsNewLine() && !overflowsLine) {
                         if (iB.getStyle().isTextJustify()) {
                             currentLine.trimTrailingSpace(c);
                         }
