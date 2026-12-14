@@ -62,6 +62,19 @@
       <scope>test</scope>
     </dependency>
     <dependency>
+      <groupId>org.verapdf</groupId>
+      <artifactId>validation-model</artifactId>
+      <optional>true</optional>
+      <scope>test</scope>
+      <exclusions>
+        <!-- Saxon registers itself as the JAXP TransformerFactory, which the tests of the HTML parser must not use -->
+        <exclusion>
+          <groupId>net.sf.saxon</groupId>
+          <artifactId>Saxon-HE</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <dependency>
       <groupId>org.junit.jupiter</groupId>
       <artifactId>junit-jupiter-api</artifactId>
       <scope>test</scope>

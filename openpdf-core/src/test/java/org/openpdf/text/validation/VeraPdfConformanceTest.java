@@ -286,6 +286,26 @@ class VeraPdfConformanceTest {
         assertThat(validate(out.toByteArray(), PDFAFlavour.PDFUA_1)).isNotEmpty();
     }
 
+    @Test
+    void pdfUa1WithSubsetOfUnicodeFontConforms() throws Exception {
+        // The CIDSet of a subset lists only the glyphs that are used, which PDF/UA-1 does not accept
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        try (Document document = new Document(PageSize.A4)) {
+            PdfWriter writer = PdfWriter.getInstance(document, out);
+            writer.setPDFUAConformance(PdfWriter.PDFUA1);
+            writer.setLanguage("en-US");
+            document.addTitle("Unicode font");
+            document.open();
+            BaseFont font = BaseFont.createFont("LiberationSerif-Regular.ttf", BaseFont.IDENTITY_H,
+                    BaseFont.EMBEDDED, true, readResource(FONT), null);
+            PdfStructureElement root = new PdfStructureElement(writer.getStructureTreeRoot(), PdfName.DOCUMENT);
+            writeTaggedText(writer.getDirectContent(), new PdfStructureElement(root, PdfName.P), font, 12, 790,
+                    "Text in a font with the encoding Identity-H: \u00e6\u00f8\u00e5");
+        }
+
+        assertCompliant(out.toByteArray(), PDFAFlavour.PDFUA_1);
+    }
+
     private static byte[] createPdfUaWithConformance(int pdfaConformance) throws Exception {
         String title = "OpenPDF PDF/UA test";
         ByteArrayOutputStream out = new ByteArrayOutputStream();

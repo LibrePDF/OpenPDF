@@ -120,6 +120,10 @@ public class ITextRenderer {
     @Nullable
     private Integer _pdfXConformance;
 
+    private boolean _tagged;
+
+    private int _pdfUAConformance = PdfWriter.PDFUANONE;
+
     @Nullable
     private PDFCreationListener _listener;
 
@@ -290,6 +294,66 @@ public class ITextRenderer {
         return _pdfXConformance == null ? '0' : _pdfXConformance;
     }
 
+    /**
+     * Sets whether the PDF is a tagged PDF: a PDF with a structure tree that tells what the content of the pages
+     * is, in the order in which it is read. A tagged PDF is what assistive technology such as a screen reader
+     * needs, and what PDF/UA and the level A of PDF/A require.
+     *
+     * <p>The structure tree is built from the elements of the document: headings, paragraphs, lists, tables,
+     * links and images, with the alternative text of an image from its <code>alt</code> attribute. Backgrounds,
+     * borders, the content of the page margins and table headers that are repeated on a page are marked as
+     * artifacts. Form controls are not tagged.
+     *
+     * <p>This is off by default.
+     *
+     * @param tagged true to create a tagged PDF
+     * @see #setPDFUAConformance(int)
+     */
+    public void setTagged(boolean tagged) {
+        _tagged = tagged;
+    }
+
+    /**
+     * Returns whether the PDF is a tagged PDF.
+     *
+     * @return true if a tagged PDF is created
+     * @see #setTagged(boolean)
+     */
+    public boolean isTagged() {
+        return _tagged || _pdfUAConformance != PdfWriter.PDFUANONE;
+    }
+
+    /**
+     * Sets the PDF/UA conformance of the PDF. With {@link PdfWriter#PDFUA1} the PDF is a tagged PDF, see
+     * {@link #setTagged(boolean)}, that declares to conform to PDF/UA-1 (ISO 14289-1).
+     *
+     * <p>The document must give what the PDF cannot have without it: a title in a <code>title</code> element,
+     * a language in the <code>lang</code> attribute of the root element, fonts that are embedded (the standard
+     * fonts of a PDF are not; use <code>-fs-pdf-font-embed: embed</code> in an <code>@font-face</code> rule or
+     * {@link ITextFontResolver#addFont(String, boolean)}), an alternative text for every image and heading
+     * levels that are not skipped. A PDF/UA validator, such as veraPDF, reports what is missing.
+     *
+     * @param pdfUAConformance {@link PdfWriter#PDFUA1}, or {@link PdfWriter#PDFUANONE} for no conformance,
+     *                         which is the default
+     * @throws IllegalArgumentException for another conformance: PDF/UA-2 is not supported
+     */
+    public void setPDFUAConformance(int pdfUAConformance) {
+        if (pdfUAConformance != PdfWriter.PDFUANONE && pdfUAConformance != PdfWriter.PDFUA1) {
+            throw new IllegalArgumentException("Unsupported PDF/UA conformance: " + pdfUAConformance);
+        }
+        _pdfUAConformance = pdfUAConformance;
+    }
+
+    /**
+     * Returns the PDF/UA conformance of the PDF.
+     *
+     * @return {@link PdfWriter#PDFUA1} or {@link PdfWriter#PDFUANONE}
+     * @see #setPDFUAConformance(int)
+     */
+    public int getPDFUAConformance() {
+        return _pdfUAConformance;
+    }
+
     public void layout() {
         LayoutContext c = newLayoutContext();
         BlockBox root = BoxBuilder.createRootBox(c, _doc);
@@ -401,6 +465,14 @@ public class ITextRenderer {
             writer.setPDFXConformance(_pdfXConformance);
         }
 
+        if (_pdfUAConformance != PdfWriter.PDFUANONE) {
+            writer.setPDFUAConformance(_pdfUAConformance);
+        }
+
+        if (_tagged) {
+            writer.setTagged();
+        }
+
         if (pdfPageEvent != null) {
             writer.setPageEvent(pdfPageEvent);
         }
@@ -453,6 +525,8 @@ public class ITextRenderer {
 
         _outputDevice.start(_doc);
         _outputDevice.setWriter(writer);
+        _outputDevice.setStructure(
+                writer.isTagged() ? new PdfStructureBuilder(writer, _sharedContext, _doc) : null);
         _outputDevice.initializePage(writer.getDirectContent(), firstPageSize.getHeight());
 
         _root.getLayer().assignPagePaintingPositions(c, PAGED_MODE_PRINT);
@@ -509,9 +583,11 @@ public class ITextRenderer {
     private void paintPage(RenderingContext c, PdfWriter writer, PageBox page) {
         provideMetadataToPage(writer, page);
 
+        _outputDevice.setPagination(true);
         page.paintBackground(c, 0, PAGED_MODE_PRINT);
         page.paintMarginAreas(c, 0, PAGED_MODE_PRINT);
         page.paintBorder(c, 0, PAGED_MODE_PRINT);
+        _outputDevice.setPagination(false);
 
         Shape working = _outputDevice.getClip();
 
