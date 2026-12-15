@@ -166,6 +166,15 @@ public class PdfFileSpecification extends PdfDictionary {
     }
 
     /**
+     * PDF/A-1 does not allow embedded files.
+     */
+    private static void checkEmbeddedFilesAreAllowed(PdfWriter writer) {
+        if (writer != null && writer.isPdfA1()) {
+            throw new PdfXConformanceException("Embedded files are not allowed in PDF/A-1.");
+        }
+    }
+
+    /**
      * Creates a file specification with the file embedded. The file may come from the file system or from a byte
      * array.
      *
@@ -183,6 +192,7 @@ public class PdfFileSpecification extends PdfDictionary {
      */
     public static PdfFileSpecification fileEmbedded(PdfWriter writer, String filePath, String fileDisplay,
             byte[] fileStore, String mimeType, PdfDictionary fileParameter, int compressionLevel) throws IOException {
+        checkEmbeddedFilesAreAllowed(writer);
         PdfFileSpecification fs = new PdfFileSpecification();
         fs.writer = writer;
         fs.put(PdfName.F, new PdfString(fileDisplay));

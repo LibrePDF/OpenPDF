@@ -2049,12 +2049,23 @@ public class PdfWriter extends DocWriter implements
             throw new PdfXConformanceException(
                     "PDF/A-4 is based on PDF 2.0 and cannot be combined with PDF/UA-1. Use PDF/UA-2.");
         }
+        setPdfVersionOfConformance(pdfx);
+        pdfxConformance.setPDFXConformance(pdfx);
+    }
+
+    /**
+     * Sets the PDF version that a PDF/A or PDF/X conformance is based on.
+     */
+    private void setPdfVersionOfConformance(int pdfx) {
         if (pdfx == PDFA1A || pdfx == PDFA1B) {
+            if (fullCompression) {
+                throw new PdfXConformanceException(FULL_COMPRESSION_NOT_ALLOWED_IN_PDFA1);
+            }
             setPdfVersion(VERSION_1_4);
         } else if (pdfx == PDFA2A || pdfx == PDFA2B || pdfx == PDFA2U
                 || pdfx == PDFA3A || pdfx == PDFA3B || pdfx == PDFA3U) {
             setPdfVersion(VERSION_1_7);
-        } else if (pdfA4) {
+        } else if (pdfx == PDFA4 || pdfx == PDFA4E || pdfx == PDFA4F) {
             // PDF/A-4 is based on PDF 2.0 (ISO 32000-2)
             setPdfVersion(VERSION_2_0);
         } else if (pdfx == PDFX4) {
@@ -2062,7 +2073,6 @@ public class PdfWriter extends DocWriter implements
         } else if (pdfx != PDFXNONE) {
             setPdfVersion(VERSION_1_3);
         }
-        pdfxConformance.setPDFXConformance(pdfx);
     }
 
     /**
@@ -2437,6 +2447,7 @@ public class PdfWriter extends DocWriter implements
             throw new DocumentException(
                     MessageLocalization.getComposedMessage("encryption.can.only.be.added.before.opening.the.document"));
         }
+        checkEncryptionIsAllowed();
         crypto = new PdfEncryption();
         crypto.setCryptoMode(encryptionType, 0);
         crypto.setupAllKeys(userPassword, ownerPassword, permissions);
@@ -2451,6 +2462,7 @@ public class PdfWriter extends DocWriter implements
             throw new DocumentException(
                     MessageLocalization.getComposedMessage("encryption.can.only.be.added.before.opening.the.document"));
         }
+        checkEncryptionIsAllowed();
         crypto = new PdfEncryption();
         if (certs != null) {
             for (int i = 0; i < certs.length; i++) {
@@ -2459,6 +2471,20 @@ public class PdfWriter extends DocWriter implements
         }
         crypto.setCryptoMode(encryptionType, 0);
         crypto.getEncryptionDictionary();
+    }
+
+    private static final String FULL_COMPRESSION_NOT_ALLOWED_IN_PDFA1 =
+            "Full compression is not allowed in PDF/A-1, which is based on PDF 1.4 and has no object streams and "
+                    + "cross-reference streams.";
+
+    /**
+     * PDF/A and PDF/X do not allow encryption.
+     */
+    private void checkEncryptionIsAllowed() {
+        if (isPdfX()) {
+            throw new PdfXConformanceException(
+                    MessageLocalization.getComposedMessage("a.pdfx.conforming.document.cannot.be.encrypted"));
+        }
     }
 
     /**
@@ -2477,6 +2503,9 @@ public class PdfWriter extends DocWriter implements
      * If set before opening the document it will also set the pdf version to 1.5.
      */
     public void setFullCompression() {
+        if (isPdfA1()) {
+            throw new PdfXConformanceException(FULL_COMPRESSION_NOT_ALLOWED_IN_PDFA1);
+        }
         this.fullCompression = true;
         setAtLeastPdfVersion(VERSION_1_5);
     }
