@@ -609,13 +609,15 @@ class Type1Font extends BaseFont {
     }
 
     /**
-     * Generates the font descriptor for this font or <CODE>null</CODE> if it is one of the 14 built in fonts.
+     * Generates the font descriptor for this font or <CODE>null</CODE> if it is one of the 14 built in fonts and the
+     * font dictionary does not have to be complete.
      *
      * @param fontStream the indirect reference to a PdfStream containing the font or <CODE>null</CODE>
+     * @param complete   <CODE>true</CODE> to generate the font descriptor of a built in font as well
      * @return the PdfDictionary containing the font descriptor or <CODE>null</CODE>
      */
-    private PdfDictionary getFontDescriptor(PdfIndirectReference fontStream) {
-        if (builtinFont) {
+    private PdfDictionary getFontDescriptor(PdfIndirectReference fontStream, boolean complete) {
+        if (builtinFont && !complete) {
             return null;
         }
         PdfDictionary dic = new PdfDictionary(PdfName.FONTDESCRIPTOR);
@@ -656,10 +658,11 @@ class Type1Font extends BaseFont {
      * @param shortTag       a 256 bytes long <CODE>byte</CODE> array where each unused byte is represented by 0
      * @param fontDescriptor the indirect reference to a PdfDictionary containing the font descriptor or
      *                       <CODE>null</CODE>
+     * @param complete       <CODE>true</CODE> to write the widths and the font descriptor of a built in font as well
      * @return the PdfDictionary containing the font dictionary
      */
     private PdfDictionary getFontBaseType(PdfIndirectReference fontDescriptor, int firstChar, int lastChar,
-            byte[] shortTag) {
+            byte[] shortTag, boolean complete) {
         PdfDictionary dic = new PdfDictionary(PdfName.FONT);
         dic.put(PdfName.SUBTYPE, PdfName.TYPE1);
         dic.put(PdfName.BASEFONT, new PdfName(FontName));
@@ -693,7 +696,8 @@ class Type1Font extends BaseFont {
                 dic.put(PdfName.ENCODING, enc);
             }
         }
-        if (specialMap != null || forceWidthsOutput || !(builtinFont && (fontSpecific || stdEncoding))) {
+        if (complete || specialMap != null || forceWidthsOutput
+                || !(builtinFont && (fontSpecific || stdEncoding))) {
             dic.put(PdfName.FIRSTCHAR, new PdfNumber(firstChar));
             dic.put(PdfName.LASTCHAR, new PdfNumber(lastChar));
             PdfArray wd = new PdfArray();
@@ -706,7 +710,7 @@ class Type1Font extends BaseFont {
             }
             dic.put(PdfName.WIDTHS, wd);
         }
-        if (!builtinFont && fontDescriptor != null) {
+        if ((complete || !builtinFont) && fontDescriptor != null) {
             dic.put(PdfName.FONTDESCRIPTOR, fontDescriptor);
         }
         return dic;
@@ -741,12 +745,14 @@ class Type1Font extends BaseFont {
             obj = writer.addToBody(pobj);
             ind_font = obj.getIndirectReference();
         }
-        pobj = getFontDescriptor(ind_font);
+        // PDF 2.0 requires the widths and the font descriptor of the 14 standard fonts as well
+        boolean complete = builtinFont && writer.getPdfVersion().isPdf20();
+        pobj = getFontDescriptor(ind_font, complete);
         if (pobj != null) {
             obj = writer.addToBody(pobj);
             ind_font = obj.getIndirectReference();
         }
-        pobj = getFontBaseType(ind_font, firstChar, lastChar, shortTag);
+        pobj = getFontBaseType(ind_font, firstChar, lastChar, shortTag, complete);
         writer.addToBody(pobj, ref);
     }
 

@@ -20,6 +20,7 @@ OpenPDF 3.0 for Java 21 is maintained in the `3.0-java21` branch.
 | `openpdf-fonts-extra` | Additional fonts                                     |
 | `pdf-swing`           | Swing tools, including the RUPS PDF inspector        |
 | `pdf-toolbox`         | Toolbox application, command line tools and examples |
+| `openpdf-arlington-tests` | Tests only: validates PDF files against the Arlington PDF Model |
 
 ## Build and test
 
