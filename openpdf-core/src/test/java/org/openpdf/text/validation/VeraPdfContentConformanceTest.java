@@ -13,6 +13,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -35,17 +36,20 @@ import org.openpdf.text.pdf.BarcodeDatamatrix;
 import org.openpdf.text.pdf.BarcodePDF417;
 import org.openpdf.text.pdf.BaseFont;
 import org.openpdf.text.pdf.ColumnText;
+import org.openpdf.text.pdf.FontSelector;
 import org.openpdf.text.pdf.MultiColumnText;
 import org.openpdf.text.pdf.PdfAction;
 import org.openpdf.text.pdf.PdfAnnotation;
 import org.openpdf.text.pdf.PdfContentByte;
-import org.openpdf.text.pdf.PdfCopy;
 import org.openpdf.text.pdf.PdfDate;
 import org.openpdf.text.pdf.PdfDestination;
 import org.openpdf.text.pdf.PdfDictionary;
 import org.openpdf.text.pdf.PdfFileSpecification;
+import org.openpdf.text.pdf.PdfFormField;
 import org.openpdf.text.pdf.PdfGState;
+import org.openpdf.text.pdf.PdfLayer;
 import org.openpdf.text.pdf.PdfName;
+import org.openpdf.text.pdf.PdfOutline;
 import org.openpdf.text.pdf.PdfPCell;
 import org.openpdf.text.pdf.PdfPTable;
 import org.openpdf.text.pdf.PdfPageEventHelper;
@@ -53,14 +57,19 @@ import org.openpdf.text.pdf.PdfPatternPainter;
 import org.openpdf.text.pdf.PdfReader;
 import org.openpdf.text.pdf.PdfShading;
 import org.openpdf.text.pdf.PdfShadingPattern;
-import org.openpdf.text.pdf.PdfStamper;
 import org.openpdf.text.pdf.PdfStream;
+import org.openpdf.text.pdf.PdfString;
 import org.openpdf.text.pdf.PdfStructureElement;
 import org.openpdf.text.pdf.PdfTemplate;
+import org.openpdf.text.pdf.PdfTransition;
 import org.openpdf.text.pdf.PdfTransparencyGroup;
 import org.openpdf.text.pdf.PdfWriter;
 import org.openpdf.text.pdf.PdfXConformanceException;
+import org.openpdf.text.pdf.RadioCheckField;
 import org.openpdf.text.pdf.ShadingColor;
+import org.openpdf.text.pdf.TextField;
+import org.openpdf.text.pdf.Type3Font;
+import org.openpdf.text.pdf.VerticalText;
 import org.openpdf.text.xml.xmp.PdfDeclarationsSchema;
 import org.verapdf.gf.model.GFModelParser;
 import org.verapdf.pdfa.PDFAValidator;
@@ -73,8 +82,8 @@ import org.verapdf.pdfa.validation.validators.ValidatorFactory;
  * Validates with veraPDF PDF/A and PDF/UA documents with content that {@link VeraPdfConformanceTest} and
  * {@link VeraPdfFeatureConformanceTest} do not cover: the document structure of chapters, lists and tables, page
  * events, links within the document, patterns, form XObjects, text state, barcodes, more fonts and images, page
- * boxes, attached PDF/A files, and documents that are changed with {@link PdfStamper} or merged with
- * {@link PdfCopy}.
+ * boxes, attached PDF/A files and tagged content of PDF/UA. {@link VeraPdfStamperConformanceTest} validates
+ * documents that are changed, signed or merged.
  */
 class VeraPdfContentConformanceTest {
 
@@ -600,58 +609,6 @@ class VeraPdfContentConformanceTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"4, PDFA_1_B", "6, PDFA_2_B", "9, PDFA_3_B"})
-    void documentChangedWithPdfStamperIsStillPdfA(int conformance, PDFAFlavour flavour) throws Exception {
-        byte[] original = createPdfA(conformance, (document, writer) -> {
-            document.add(new Paragraph("The first page.", new Font(font(BaseFont.IDENTITY_H), 12)));
-            document.newPage();
-            document.add(new Paragraph("The second page.", new Font(font(BaseFont.IDENTITY_H), 12)));
-        });
-
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        PdfReader reader = new PdfReader(original);
-        PdfStamper stamper = new PdfStamper(reader, out);
-        BaseFont font = font(BaseFont.WINANSI);
-        for (int page = 1; page <= reader.getNumberOfPages(); page++) {
-            PdfContentByte over = stamper.getOverContent(page);
-            ColumnText.showTextAligned(over, Element.ALIGN_CENTER, new Phrase("Page " + page, new Font(font, 10)),
-                    297, 30, 0);
-            PdfContentByte under = stamper.getUnderContent(page);
-            under.setRGBColorFill(240, 240, 240);
-            under.rectangle(50, 50, 495, 742);
-            under.fill();
-        }
-        stamper.close();
-
-        assertCompliant(out.toByteArray(), flavour);
-    }
-
-    @ParameterizedTest
-    @CsvSource({"4, PDFA_1_B", "6, PDFA_2_B", "9, PDFA_3_B"})
-    void documentsMergedWithPdfCopy(int conformance, PDFAFlavour flavour) throws Exception {
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        try (Document document = new Document()) {
-            PdfCopy copy = new PdfCopy(document, out);
-            copy.setPDFXConformance(conformance);
-            document.addTitle("Merged PDF/A documents");
-            document.open();
-            setOutputIntent(copy);
-            for (String text : new String[]{"The first document.", "The second document."}) {
-                PdfReader reader = new PdfReader(createPdfA(conformance, (source, writer) -> source.add(
-                        new Paragraph(text, new Font(font(BaseFont.IDENTITY_H), 12)))));
-                for (int page = 1; page <= reader.getNumberOfPages(); page++) {
-                    copy.addPage(copy.getImportedPage(reader, page));
-                }
-                copy.freeReader(reader);
-            }
-            copy.createXmpMetadata();
-        }
-
-        assertThat(new PdfReader(out.toByteArray()).getNumberOfPages()).isEqualTo(2);
-        assertCompliant(out.toByteArray(), flavour);
-    }
-
-    @ParameterizedTest
     @CsvSource({"4, PDFA_1_B", "6, PDFA_2_B", "9, PDFA_3_B", "12, PDFA_4"})
     void pageOfAnotherPdfADocumentAsFormXObject(int conformance, PDFAFlavour flavour) throws Exception {
         byte[] source = createPdfA(conformance, (document, writer) -> document.add(
@@ -663,6 +620,311 @@ class VeraPdfContentConformanceTest {
         });
 
         assertCompliant(pdf, flavour);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"4, PDFA_1_B", "6, PDFA_2_B", "9, PDFA_3_B", "12, PDFA_4"})
+    void grayContentWithGrayOutputIntent(int conformance, PDFAFlavour flavour) throws Exception {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        try (Document document = new Document(PageSize.A4)) {
+            PdfWriter writer = PdfWriter.getInstance(document, out);
+            writer.setPDFXConformance(conformance);
+            document.addTitle("OpenPDF PDF/A with a gray output intent");
+            document.open();
+            writer.setOutputIntents("Gray", null, "http://www.color.org", "Gray",
+                    ICC_Profile.getInstance(ColorSpace.CS_GRAY));
+            document.add(new Paragraph("Black text and a gray rectangle.", new Font(font(BaseFont.WINANSI), 12)));
+            PdfContentByte cb = writer.getDirectContent();
+            cb.setGrayFill(0.4f);
+            cb.rectangle(100, 600, 200, 100);
+            cb.fill();
+        }
+
+        assertCompliant(out.toByteArray(), flavour);
+    }
+
+    /**
+     * The glyphs of a Type 3 font are content streams of the document, so PDF/A allows the font.
+     */
+    @ParameterizedTest
+    @CsvSource({"4, PDFA_1_B", "6, PDFA_2_B", "9, PDFA_3_B", "12, PDFA_4"})
+    void type3Font(int conformance, PDFAFlavour flavour) throws Exception {
+        byte[] pdf = createPdfA(conformance, (document, writer) -> {
+            Type3Font shapes = new Type3Font(writer, false);
+            PdfContentByte square = shapes.defineGlyph('a', 1000, 0, 0, 750, 750);
+            square.rectangle(0, 0, 750, 750);
+            square.fill();
+            PdfContentByte triangle = shapes.defineGlyph('b', 1000, 0, 0, 750, 750);
+            triangle.moveTo(0, 0);
+            triangle.lineTo(750, 0);
+            triangle.lineTo(375, 750);
+            triangle.fill();
+            document.add(new Paragraph("abab", new Font(shapes, 12)));
+
+            Type3Font coloured = new Type3Font(writer, true);
+            PdfContentByte red = coloured.defineGlyph('a', 1000, 0, 0, 750, 750);
+            red.setRGBColorFill(200, 30, 30);
+            red.rectangle(0, 0, 750, 750);
+            red.fill();
+            document.add(new Paragraph("aaa", new Font(coloured, 12)));
+        });
+
+        assertCompliant(pdf, flavour);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"4, PDFA_1_B", "6, PDFA_2_B", "9, PDFA_3_B", "12, PDFA_4"})
+    void documentInformationWithCustomEntry(int conformance, PDFAFlavour flavour) throws Exception {
+        byte[] pdf = createPdfA(conformance, (document, writer) -> {
+            document.addSubject("The subject");
+            document.addKeywords("first keyword, second keyword");
+            document.addCreator("OpenPDF tests");
+            document.addProducer("OpenPDF");
+            document.addCreationDate();
+            document.addHeader("Department", "Archive");
+            document.add(new Paragraph("A document with metadata.", new Font(font(BaseFont.WINANSI), 12)));
+        });
+
+        assertCompliant(pdf, flavour);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"4, PDFA_1_B", "6, PDFA_2_B", "9, PDFA_3_B", "12, PDFA_4"})
+    void fontsThatAreEmbeddedCompletely(int conformance, PDFAFlavour flavour) throws Exception {
+        byte[] pdf = createPdfA(conformance, (document, writer) -> {
+            BaseFont winAnsi = font(BaseFont.WINANSI);
+            winAnsi.setSubset(false);
+            document.add(new Paragraph("WinAnsi, not a subset", new Font(winAnsi, 12)));
+            BaseFont identity = font(BaseFont.IDENTITY_H);
+            identity.setSubset(false);
+            document.add(new Paragraph("Identity-H, not a subset", new Font(identity, 12)));
+        });
+
+        assertCompliant(pdf, flavour);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "4, PDFA_1_B, /fonts/font-awesome/fa-v4compatibility.ttf",
+            "4, PDFA_1_B, /fonts/Viaoda_Libre/ViaodaLibre-Regular.ttf",
+            "4, PDFA_1_B, /fonts/NotoSansThaiLooped/NotoSansThaiLooped-Regular.ttf",
+            "4, PDFA_1_B, /fonts/ivs/Hei_MSCS.ttf",
+            "6, PDFA_2_B, /fonts/font-awesome/fa-v4compatibility.ttf",
+            "6, PDFA_2_B, /fonts/Viaoda_Libre/ViaodaLibre-Regular.ttf",
+            "6, PDFA_2_B, /fonts/NotoSansThaiLooped/NotoSansThaiLooped-Regular.ttf",
+            "6, PDFA_2_B, /fonts/ivs/Hei_MSCS.ttf",
+            "12, PDFA_4, /fonts/font-awesome/fa-v4compatibility.ttf",
+            "12, PDFA_4, /fonts/Viaoda_Libre/ViaodaLibre-Regular.ttf",
+            "12, PDFA_4, /fonts/NotoSansThaiLooped/NotoSansThaiLooped-Regular.ttf",
+            "12, PDFA_4, /fonts/ivs/Hei_MSCS.ttf"})
+    void moreTrueTypeFonts(int conformance, PDFAFlavour flavour, String resource) throws Exception {
+        byte[] pdf = createPdfA(conformance, (document, writer) -> {
+            BaseFont font = BaseFont.createFont(resource.substring(resource.lastIndexOf('/') + 1),
+                    BaseFont.IDENTITY_H, BaseFont.EMBEDDED, false, readResource(resource), null);
+            document.add(new Paragraph("abc \uf000 \u0e20\u0e32\u0e29\u0e32\u0e44\u0e17\u0e22 \u4e00\u4e01",
+                    new Font(font, 12)));
+        });
+
+        assertCompliant(pdf, flavour);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"4, PDFA_1_B", "6, PDFA_2_B", "9, PDFA_3_B", "12, PDFA_4"})
+    void fontSelectorAndVerticalText(int conformance, PDFAFlavour flavour) throws Exception {
+        byte[] pdf = createPdfA(conformance, (document, writer) -> {
+            FontSelector selector = new FontSelector();
+            selector.addFont(new Font(font(BaseFont.IDENTITY_H), 12));
+            selector.addFont(new Font(BaseFont.createFont("Sarabun-Regular.ttf", BaseFont.IDENTITY_H,
+                    BaseFont.EMBEDDED, false, readResource("/fonts/Sarabun/Sarabun-Regular.ttf"), null), 12));
+            document.add(new Paragraph(selector.process("Latin and \u0e20\u0e32\u0e29\u0e32\u0e44\u0e17\u0e22")));
+
+            VerticalText vertical = new VerticalText(writer.getDirectContent());
+            vertical.setVerticalLayout(500, 700, 400, 5, 20);
+            vertical.addText(new Phrase("Vertical", new Font(font(BaseFont.IDENTITY_H), 12)));
+            vertical.go();
+        });
+
+        assertCompliant(pdf, flavour);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"6, PDFA_2_B", "9, PDFA_3_B", "12, PDFA_4"})
+    void layersInARadioGroupWithATitle(int conformance, PDFAFlavour flavour) throws Exception {
+        byte[] pdf = createPdfA(conformance, (document, writer) -> {
+            PdfContentByte cb = writer.getDirectContent();
+            PdfLayer english = new PdfLayer("English", writer);
+            PdfLayer norwegian = new PdfLayer("Norwegian", writer);
+            norwegian.setOn(false);
+            PdfLayer languages = PdfLayer.createTitle("Languages", writer);
+            languages.addChild(english);
+            languages.addChild(norwegian);
+            ArrayList<PdfLayer> group = new ArrayList<>();
+            group.add(english);
+            group.add(norwegian);
+            writer.addOCGRadioGroup(group);
+            Font font = new Font(font(BaseFont.WINANSI), 12);
+            cb.beginLayer(english);
+            ColumnText.showTextAligned(cb, Element.ALIGN_LEFT, new Phrase("Hello", font), 72, 700, 0);
+            cb.endLayer();
+            cb.beginLayer(norwegian);
+            ColumnText.showTextAligned(cb, Element.ALIGN_LEFT, new Phrase("Hei", font), 72, 700, 0);
+            cb.endLayer();
+        });
+
+        assertCompliant(pdf, flavour);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"4, PDFA_1_B", "6, PDFA_2_B", "9, PDFA_3_B", "12, PDFA_4"})
+    void actionsThatPdfAAllows(int conformance, PDFAFlavour flavour) throws Exception {
+        byte[] pdf = createPdfA(conformance, (document, writer) -> {
+            Font font = new Font(font(BaseFont.WINANSI), 12);
+            document.add(new Paragraph(new Chunk("To the next page", font)
+                    .setAction(new PdfAction(PdfAction.NEXTPAGE))));
+            document.add(new Paragraph(new Chunk("To another document", font).setRemoteGoto("other.pdf", 1)));
+            document.add(new Paragraph(new Chunk("Submit", font)
+                    .setAction(PdfAction.createSubmitForm("https://example.com/submit", null, 0))));
+            new PdfOutline(writer.getRootOutline(), new PdfAction("https://github.com/LibrePDF/OpenPDF"),
+                    "OpenPDF");
+            writer.setTransition(new PdfTransition(PdfTransition.DISSOLVE));
+            writer.setDuration(3);
+            document.newPage();
+            document.add(new Paragraph("The next page", font));
+        });
+
+        assertCompliant(pdf, flavour);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"4, PDFA_1_B", "6, PDFA_2_B", "9, PDFA_3_B", "12, PDFA_4"})
+    void formWithComboBoxListAndRadioButtons(int conformance, PDFAFlavour flavour) throws Exception {
+        byte[] pdf = createPdfA(conformance, (document, writer) -> {
+            BaseFont font = font(BaseFont.WINANSI);
+            document.add(new Paragraph("A form.", new Font(font, 12)));
+
+            TextField combo = new TextField(writer, new Rectangle(100, 700, 300, 720), "combo");
+            combo.setFont(font);
+            combo.setChoices(new String[]{"First", "Second"});
+            combo.setChoiceSelection(0);
+            writer.addAnnotation(combo.getComboField());
+
+            TextField list = new TextField(writer, new Rectangle(100, 600, 300, 680), "list");
+            list.setFont(font);
+            list.setChoices(new String[]{"First", "Second"});
+            list.setChoiceSelection(1);
+            writer.addAnnotation(list.getListField());
+
+            RadioCheckField one = new RadioCheckField(writer, new Rectangle(100, 550, 115, 565), "radio", "one");
+            one.setCheckType(RadioCheckField.TYPE_CROSS);
+            one.setFont(font);
+            one.setChecked(true);
+            PdfFormField group = one.getRadioGroup(true, false);
+            group.addKid(one.getKidField());
+            RadioCheckField two = new RadioCheckField(writer, new Rectangle(130, 550, 145, 565), "radio", "two");
+            two.setCheckType(RadioCheckField.TYPE_CROSS);
+            two.setFont(font);
+            group.addKid(two.getKidField());
+            writer.addAnnotation(group);
+        });
+
+        assertCompliant(pdf, flavour);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"4, PDFA_1_B", "6, PDFA_2_B", "9, PDFA_3_B", "12, PDFA_4"})
+    void userUnitAndFormXObjectAsImage(int conformance, PDFAFlavour flavour) throws Exception {
+        byte[] pdf = createPdfA(conformance, (document, writer) -> {
+            writer.setUserunit(2);
+            PdfTemplate template = writer.getDirectContent().createTemplate(50, 50);
+            template.rectangle(1, 1, 48, 48);
+            template.stroke();
+            document.add(Image.getInstance(template));
+            document.add(new Paragraph("A page with a user unit.", new Font(font(BaseFont.WINANSI), 12)));
+        });
+
+        assertCompliant(pdf, flavour);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"4", "6", "9", "12"})
+    void imageInterpolationIsRejected(int conformance) {
+        assertThatThrownBy(() -> createPdfA(conformance, (document, writer) -> {
+            Image image = Image.getInstance(readResource("/imageTest/ImageTest.jpg"));
+            image.setInterpolation(true);
+            document.add(image);
+        })).hasRootCauseInstanceOf(PdfXConformanceException.class)
+                .hasMessageContaining("interpolation");
+    }
+
+    /**
+     * PDF/A-1 is based on PDF 1.4, which has no object streams and cross-reference streams.
+     */
+    @Test
+    void fullCompressionIsRejectedInPdfA1() throws Exception {
+        PdfWriter writer = PdfWriter.getInstance(new Document(PageSize.A4), new ByteArrayOutputStream());
+        writer.setPDFXConformance(PdfWriter.PDFA1B);
+        assertThatThrownBy(writer::setFullCompression).isInstanceOf(PdfXConformanceException.class);
+
+        PdfWriter compressed = PdfWriter.getInstance(new Document(PageSize.A4), new ByteArrayOutputStream());
+        compressed.setFullCompression();
+        assertThatThrownBy(() -> compressed.setPDFXConformance(PdfWriter.PDFA1A))
+                .isInstanceOf(PdfXConformanceException.class);
+    }
+
+    @Test
+    void embeddedFileIsRejectedInPdfA1() {
+        assertThatThrownBy(() -> createPdfA(PdfWriter.PDFA1B, (document, writer) -> writer.addFileAttachment(
+                "Data", "<data>1</data>".getBytes(StandardCharsets.UTF_8), null, "data.xml")))
+                .isInstanceOf(PdfXConformanceException.class)
+                .hasMessageContaining("Embedded files");
+    }
+
+    /**
+     * A form field, a text annotation and a link to a website in a PDF/UA document: the annotations are in the
+     * structure tree, the form field has a description and the link has an alternative description.
+     */
+    @ParameterizedTest
+    @CsvSource({"1, PDFUA_1", "2, PDFUA_2"})
+    void pdfUaWithFormFieldTextAnnotationAndLink(int part, PDFAFlavour flavour) throws Exception {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        try (Document document = new Document(PageSize.A4)) {
+            PdfWriter writer = PdfWriter.getInstance(document, out);
+            writer.setPDFUAConformance(part);
+            writer.setLanguage("en-US");
+            writer.setTabs(PdfName.S);
+            document.addTitle("Annotations");
+            document.open();
+            BaseFont font = font(BaseFont.WINANSI);
+            PdfContentByte cb = writer.getDirectContent();
+            PdfStructureElement root = new PdfStructureElement(writer.getStructureTreeRoot(), PdfName.DOCUMENT);
+
+            PdfStructureElement form = new PdfStructureElement(root, new PdfName("Form"));
+            TextField name = new TextField(writer, new Rectangle(100, 700, 300, 720), "name");
+            name.setFont(font);
+            name.setText("OpenPDF");
+            PdfFormField field = name.getTextField();
+            field.setUserName("Your name");
+            field.put(PdfName.CONTENTS, new PdfString("Your name"));
+            writer.addAnnotation(field);
+            form.addAnnotation(field);
+
+            PdfStructureElement annot = new PdfStructureElement(root, new PdfName("Annot"));
+            PdfAnnotation note = PdfAnnotation.createText(writer, new Rectangle(100, 600, 120, 620), "Note",
+                    "The content of the note.", false, "Comment");
+            writer.addAnnotation(note);
+            annot.addAnnotation(note);
+
+            PdfStructureElement link = new PdfStructureElement(new PdfStructureElement(root, PdfName.P),
+                    PdfName.LINK);
+            writeTaggedText(cb, link, font, 12, 500, "OpenPDF");
+            PdfAnnotation uri = PdfAnnotation.createLink(writer, new Rectangle(72, 495, 200, 512),
+                    PdfAnnotation.HIGHLIGHT_INVERT, new PdfAction("https://github.com/LibrePDF/OpenPDF"));
+            uri.put(PdfName.CONTENTS, new PdfString("The website of OpenPDF"));
+            writer.addAnnotation(uri);
+            link.addAnnotation(uri);
+        }
+
+        assertCompliant(out.toByteArray(), flavour);
     }
 
     /**

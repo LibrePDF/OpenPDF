@@ -183,6 +183,9 @@ public class PdfFileSpecification extends PdfDictionary {
      */
     public static PdfFileSpecification fileEmbedded(PdfWriter writer, String filePath, String fileDisplay,
             byte[] fileStore, String mimeType, PdfDictionary fileParameter, int compressionLevel) throws IOException {
+        if (writer != null && writer.isPdfA1()) {
+            throw new PdfXConformanceException("Embedded files are not allowed in PDF/A-1.");
+        }
         PdfFileSpecification fs = new PdfFileSpecification();
         fs.writer = writer;
         fs.put(PdfName.F, new PdfString(fileDisplay));

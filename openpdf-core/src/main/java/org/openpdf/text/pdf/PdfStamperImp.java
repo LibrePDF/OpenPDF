@@ -61,6 +61,7 @@ import org.openpdf.text.xml.xmp.XmpReader;
 import java.awt.geom.AffineTransform;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.HashMap;
@@ -68,6 +69,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 import org.xml.sax.SAXException;
 
 
@@ -104,6 +106,7 @@ class PdfStamperImp extends PdfWriter {
     private boolean includeFileID = true;
     private PdfObject overrideFileId = null;
     private Calendar modificationDate = null;
+    private static final Pattern PDFA_PART_4 = Pattern.compile("pdfaid:part\\s*(>|=\\s*[\"'])\\s*4\\b");
     private boolean updateMetadata = true;
     private boolean updateDocInfo = true;
 
@@ -304,7 +307,9 @@ class PdfStamperImp extends PdfWriter {
         // XMP
         byte[] altMetadata = null;
         PdfObject xmpo = PdfReader.getPdfObject(catalog.get(PdfName.METADATA));
+        boolean pdfA4 = false;
         if (xmpo != null && xmpo.isStream()) {
+            pdfA4 = isPdfA4(PdfReader.getStreamBytes((PRStream) xmpo));
             altMetadata = PdfReader.getStreamBytesRaw((PRStream) xmpo);
             PdfReader.killIndirect(catalog.get(PdfName.METADATA));
         }
@@ -425,7 +430,11 @@ class PdfStamperImp extends PdfWriter {
 
         PdfDictionary info = getInfoDictionary(oldInfo, date, producer, moreInfo);
         PdfIndirectReference infoRef = null;
-        if (append) {
+        // PDF/A-4 has its metadata in the XMP metadata and does not allow a document information dictionary
+        boolean withoutInfo = iInfo == null && pdfA4;
+        if (withoutInfo) {
+            infoRef = null;
+        } else if (append) {
             if (updateDocInfo) {
                 if (iInfo == null) {
                     infoRef = addToBody(info, false).getIndirectReference();
@@ -446,6 +455,13 @@ class PdfStamperImp extends PdfWriter {
             os.close();
         }
         reader.close();
+    }
+
+    private static boolean isPdfA4(byte[] xmp) {
+        if (xmp == null) {
+            return false;
+        }
+        return PDFA_PART_4.matcher(new String(xmp, StandardCharsets.UTF_8)).find();
     }
 
     PdfDictionary getInfoDictionary(PdfDictionary oldInfo, PdfDate modificationDate, String producer,

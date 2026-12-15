@@ -54,6 +54,7 @@ import org.openpdf.text.pdf.BaseFont;
 import org.openpdf.text.pdf.ExtendedColor;
 import org.openpdf.text.pdf.PatternColor;
 import org.openpdf.text.pdf.PdfArray;
+import org.openpdf.text.pdf.PdfBoolean;
 import org.openpdf.text.pdf.PdfDate;
 import org.openpdf.text.pdf.PdfDictionary;
 import org.openpdf.text.pdf.PdfGState;
@@ -162,7 +163,8 @@ public class PdfXConformanceImp implements PdfXConformance {
                 }
             }
             case PDFXKEY_FONT -> {
-                if (!((BaseFont) obj1).isEmbedded()) {
+                // the glyphs of a Type 3 font are content streams of the document, so the font is always embedded
+                if (((BaseFont) obj1).getFontType() != BaseFont.FONT_TYPE_T3 && !((BaseFont) obj1).isEmbedded()) {
                     throw new PdfXConformanceException(
                             MessageLocalization.getComposedMessage("all.the.fonts.must.be.embedded.this.one.isn.t.1",
                                     ((BaseFont) obj1).getPostscriptFontName()));
@@ -173,6 +175,9 @@ public class PdfXConformanceImp implements PdfXConformance {
                 if (image.get(PdfName.SMASK) != null && !allowsTransparency(writer)) {
                     throw new PdfXConformanceException(
                             MessageLocalization.getComposedMessage("the.smask.key.is.not.allowed.in.images"));
+                }
+                if (writer.isPdfA() && PdfBoolean.PDFTRUE.equals(image.get(PdfName.INTERPOLATE))) {
+                    throw new PdfXConformanceException("Image interpolation is not allowed in PDF/A.");
                 }
                 switch (conf) {
                     case PdfWriter.PDFX1A2001 -> {
