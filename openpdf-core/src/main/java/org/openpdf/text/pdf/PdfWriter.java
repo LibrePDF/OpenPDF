@@ -2049,6 +2049,14 @@ public class PdfWriter extends DocWriter implements
             throw new PdfXConformanceException(
                     "PDF/A-4 is based on PDF 2.0 and cannot be combined with PDF/UA-1. Use PDF/UA-2.");
         }
+        setPdfVersionOfConformance(pdfx);
+        pdfxConformance.setPDFXConformance(pdfx);
+    }
+
+    /**
+     * Sets the PDF version that a PDF/A or PDF/X conformance is based on.
+     */
+    private void setPdfVersionOfConformance(int pdfx) {
         if (pdfx == PDFA1A || pdfx == PDFA1B) {
             if (fullCompression) {
                 throw new PdfXConformanceException(FULL_COMPRESSION_NOT_ALLOWED_IN_PDFA1);
@@ -2057,7 +2065,7 @@ public class PdfWriter extends DocWriter implements
         } else if (pdfx == PDFA2A || pdfx == PDFA2B || pdfx == PDFA2U
                 || pdfx == PDFA3A || pdfx == PDFA3B || pdfx == PDFA3U) {
             setPdfVersion(VERSION_1_7);
-        } else if (pdfA4) {
+        } else if (pdfx == PDFA4 || pdfx == PDFA4E || pdfx == PDFA4F) {
             // PDF/A-4 is based on PDF 2.0 (ISO 32000-2)
             setPdfVersion(VERSION_2_0);
         } else if (pdfx == PDFX4) {
@@ -2065,7 +2073,6 @@ public class PdfWriter extends DocWriter implements
         } else if (pdfx != PDFXNONE) {
             setPdfVersion(VERSION_1_3);
         }
-        pdfxConformance.setPDFXConformance(pdfx);
     }
 
     /**
