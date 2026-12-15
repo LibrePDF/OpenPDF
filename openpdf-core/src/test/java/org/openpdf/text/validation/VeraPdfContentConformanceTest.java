@@ -1,6 +1,7 @@
 package org.openpdf.text.validation;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.awt.Color;
 import java.awt.Graphics2D;
@@ -11,6 +12,7 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -57,7 +59,9 @@ import org.openpdf.text.pdf.PdfStructureElement;
 import org.openpdf.text.pdf.PdfTemplate;
 import org.openpdf.text.pdf.PdfTransparencyGroup;
 import org.openpdf.text.pdf.PdfWriter;
+import org.openpdf.text.pdf.PdfXConformanceException;
 import org.openpdf.text.pdf.ShadingColor;
+import org.openpdf.text.xml.xmp.PdfDeclarationsSchema;
 import org.verapdf.gf.model.GFModelParser;
 import org.verapdf.pdfa.PDFAValidator;
 import org.verapdf.pdfa.flavours.PDFAFlavour;
@@ -814,41 +818,54 @@ class VeraPdfContentConformanceTest {
     }
 
     /**
-     * Well-Tagged PDF has the same requirements for tagged content as PDF/UA-2. OpenPDF does not write the PDF
-     * Declaration that identifies a Well-Tagged PDF document, which is the only rule that veraPDF reports.
+     * Well-Tagged PDF has the same requirements for tagged content as PDF/UA-2, and is identified by a PDF
+     * Declaration in the XMP metadata.
      */
     @ParameterizedTest
     @CsvSource({"WTPDF_1_0_ACCESSIBILITY", "WTPDF_1_0_REUSE"})
-    void pdfUa2DocumentIsWellTaggedPdfExceptForItsDeclaration(PDFAFlavour flavour) throws Exception {
+    void pdfUa2DocumentWithPdfDeclarationsIsWellTaggedPdf(PDFAFlavour flavour) throws Exception {
+        byte[] pdf = createPdfUa2(new PdfDeclarationsSchema(PdfDeclarationsSchema.WTPDF_ACCESSIBILITY_1_0,
+                PdfDeclarationsSchema.WTPDF_REUSE_1_0));
+
+        assertCompliant(pdf, flavour);
+        assertCompliant(pdf, PDFAFlavour.PDFUA_2);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"WTPDF_1_0_ACCESSIBILITY", "WTPDF_1_0_REUSE"})
+    void pdfUa2DocumentWithoutPdfDeclarationIsNotWellTaggedPdf(PDFAFlavour flavour) throws Exception {
+        assertThat(validate(createPdfUa2(null), flavour)).as(flavour.getId())
+                .singleElement().asString().contains("PDF Declaration");
+    }
+
+    @ParameterizedTest
+    @CsvSource({"1", "4", "6", "9", "11", "12"})
+    void encryptionIsRejectedForPdfAAndPdfX(int conformance) throws Exception {
+        PdfWriter writer = PdfWriter.getInstance(new Document(PageSize.A4), new ByteArrayOutputStream());
+        writer.setPDFXConformance(conformance);
+
+        assertThatThrownBy(() -> writer.setEncryption(null, "owner".getBytes(StandardCharsets.ISO_8859_1),
+                PdfWriter.ALLOW_PRINTING, PdfWriter.ENCRYPTION_AES_128))
+                .isInstanceOf(PdfXConformanceException.class)
+                .hasMessageContaining("encrypted");
+        assertThatThrownBy(() -> writer.setEncryption(null, null, PdfWriter.ENCRYPTION_AES_128))
+                .isInstanceOf(PdfXConformanceException.class);
+    }
+
+    private static byte[] createPdfUa2(PdfDeclarationsSchema declarations) throws Exception {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         try (Document document = new Document(PageSize.A4)) {
             PdfWriter writer = PdfWriter.getInstance(document, out);
             writer.setPDFUAConformance(PdfWriter.PDFUA2);
             writer.setLanguage("en-US");
+            if (declarations != null) {
+                writer.addXmpSchema(declarations);
+            }
             document.addTitle("Tagged table and list");
             document.open();
             writeTaggedTableAndList(writer);
         }
-
-        assertThat(validate(out.toByteArray(), flavour)).as(flavour.getId())
-                .singleElement().asString().contains("PDF Declaration");
-    }
-
-    @ParameterizedTest
-    @CsvSource({"4, PDFA_1_B", "6, PDFA_2_B", "9, PDFA_3_B"})
-    void encryptedDocumentIsNotPdfA(int conformance, PDFAFlavour flavour) throws Exception {
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        try (Document document = new Document(PageSize.A4)) {
-            PdfWriter writer = PdfWriter.getInstance(document, out);
-            writer.setPDFXConformance(conformance);
-            writer.setEncryption(null, "owner".getBytes(), PdfWriter.ALLOW_PRINTING, PdfWriter.ENCRYPTION_AES_128);
-            document.addTitle("Encrypted");
-            document.open();
-            setOutputIntent(writer);
-            document.add(new Paragraph("Encrypted.", new Font(font(BaseFont.WINANSI), 12)));
-        }
-
-        assertThat(validate(out.toByteArray(), flavour)).isNotEmpty();
+        return out.toByteArray();
     }
 
     private static void writeTaggedTableAndList(PdfWriter writer) throws Exception {

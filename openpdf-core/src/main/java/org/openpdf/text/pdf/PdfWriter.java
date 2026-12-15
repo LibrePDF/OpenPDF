@@ -2437,6 +2437,7 @@ public class PdfWriter extends DocWriter implements
             throw new DocumentException(
                     MessageLocalization.getComposedMessage("encryption.can.only.be.added.before.opening.the.document"));
         }
+        checkEncryptionIsAllowed();
         crypto = new PdfEncryption();
         crypto.setCryptoMode(encryptionType, 0);
         crypto.setupAllKeys(userPassword, ownerPassword, permissions);
@@ -2451,6 +2452,7 @@ public class PdfWriter extends DocWriter implements
             throw new DocumentException(
                     MessageLocalization.getComposedMessage("encryption.can.only.be.added.before.opening.the.document"));
         }
+        checkEncryptionIsAllowed();
         crypto = new PdfEncryption();
         if (certs != null) {
             for (int i = 0; i < certs.length; i++) {
@@ -2459,6 +2461,16 @@ public class PdfWriter extends DocWriter implements
         }
         crypto.setCryptoMode(encryptionType, 0);
         crypto.getEncryptionDictionary();
+    }
+
+    /**
+     * PDF/A and PDF/X do not allow encryption.
+     */
+    private void checkEncryptionIsAllowed() {
+        if (isPdfX()) {
+            throw new PdfXConformanceException(
+                    MessageLocalization.getComposedMessage("a.pdfx.conforming.document.cannot.be.encrypted"));
+        }
     }
 
     /**
