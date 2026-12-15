@@ -1511,6 +1511,15 @@ public class ColumnText {
                 if (!table.isComplete()) {
                     yTemp -= footerHeight;
                 }
+                // a cell with a rowspan that started on an earlier page can need more height for its remaining lines
+                // than its remaining rows have; the first row gets that height if it still fits on the page
+                float continuationOverflow = listIdx > headerRows
+                        ? table.getRowspanContinuationOverflow(listIdx) : 0;
+                if (continuationOverflow > 0
+                        && yTemp - table.getRowHeight(listIdx) - continuationOverflow < minY) {
+                    continuationOverflow = 0;
+                }
+                yTemp -= continuationOverflow;
                 for (k = listIdx; k < table.size(); ++k) {
                     float rowHeight = table.getRowHeight(k);
                     if (yTemp - rowHeight < minY) {
@@ -1579,7 +1588,7 @@ public class ColumnText {
                             nt.setHeaderRows(footerRows);
                         }
                         // then we add the real content
-                        sub.addAll(table.getRows(listIdx, k));
+                        sub.addAll(table.getRows(listIdx, k, continuationOverflow));
                     }
                     // if k < table.size(), we must indicate that the new table is complete;
                     // otherwise no footers will be added (because iText thinks the table continues on the same page)
