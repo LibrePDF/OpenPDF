@@ -429,22 +429,8 @@ class PdfStamperImp extends PdfWriter {
         PdfIndirectReference root = new PdfIndirectReference(0, getNewObjectNumber(reader, iRoot.getNumber(), 0));
 
         PdfDictionary info = getInfoDictionary(oldInfo, date, producer, moreInfo);
-        PdfIndirectReference infoRef = null;
         // PDF/A-4 has its metadata in the XMP metadata and does not allow a document information dictionary
-        boolean withoutInfo = iInfo == null && pdfA4;
-        if (withoutInfo) {
-            infoRef = null;
-        } else if (append) {
-            if (updateDocInfo) {
-                if (iInfo == null) {
-                    infoRef = addToBody(info, false).getIndirectReference();
-                } else {
-                    infoRef = addToBody(info, iInfo.getNumber(), false).getIndirectReference();
-                }
-            }
-        } else {
-            infoRef = addToBody(info, false).getIndirectReference();
-        }
+        PdfIndirectReference infoRef = iInfo == null && pdfA4 ? null : addInfoDictionary(info, iInfo);
         // write the cross-reference table of the body
         body.writeCrossReferenceTable(os, root, infoRef, encryption, fileID, prevxref);
         os.write(getISOBytes("startxref\n"));
@@ -455,6 +441,27 @@ class PdfStamperImp extends PdfWriter {
             os.close();
         }
         reader.close();
+    }
+
+    /**
+     * Adds the document information dictionary to the body.
+     *
+     * @param info  the dictionary
+     * @param iInfo the reference to the dictionary of the document that is read, or {@code null} if it has none
+     * @return the reference to the dictionary, or {@code null} if it is not written
+     */
+    private PdfIndirectReference addInfoDictionary(PdfDictionary info, PRIndirectReference iInfo)
+            throws IOException {
+        if (!append) {
+            return addToBody(info, false).getIndirectReference();
+        }
+        if (!updateDocInfo) {
+            return null;
+        }
+        if (iInfo == null) {
+            return addToBody(info, false).getIndirectReference();
+        }
+        return addToBody(info, iInfo.getNumber(), false).getIndirectReference();
     }
 
     private static boolean isPdfA4(byte[] xmp) {

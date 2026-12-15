@@ -163,8 +163,7 @@ public class PdfXConformanceImp implements PdfXConformance {
                 }
             }
             case PDFXKEY_FONT -> {
-                // the glyphs of a Type 3 font are content streams of the document, so the font is always embedded
-                if (((BaseFont) obj1).getFontType() != BaseFont.FONT_TYPE_T3 && !((BaseFont) obj1).isEmbedded()) {
+                if (!isEmbedded((BaseFont) obj1)) {
                     throw new PdfXConformanceException(
                             MessageLocalization.getComposedMessage("all.the.fonts.must.be.embedded.this.one.isn.t.1",
                                     ((BaseFont) obj1).getPostscriptFontName()));
@@ -176,9 +175,7 @@ public class PdfXConformanceImp implements PdfXConformance {
                     throw new PdfXConformanceException(
                             MessageLocalization.getComposedMessage("the.smask.key.is.not.allowed.in.images"));
                 }
-                if (writer.isPdfA() && PdfBoolean.PDFTRUE.equals(image.get(PdfName.INTERPOLATE))) {
-                    throw new PdfXConformanceException("Image interpolation is not allowed in PDF/A.");
-                }
+                checkImageInterpolation(writer, image);
                 switch (conf) {
                     case PdfWriter.PDFX1A2001 -> {
                         PdfObject cs = image.get(PdfName.COLORSPACE);
@@ -230,6 +227,23 @@ public class PdfXConformanceImp implements PdfXConformance {
                             MessageLocalization.getComposedMessage("layers.are.not.allowed"));
                 }
             }
+        }
+    }
+
+    /**
+     * Tells if a font is embedded. The glyphs of a Type 3 font are content streams of the document, so such a font
+     * is always embedded.
+     */
+    private static boolean isEmbedded(BaseFont font) {
+        return font.getFontType() == BaseFont.FONT_TYPE_T3 || font.isEmbedded();
+    }
+
+    /**
+     * PDF/A does not allow the interpolation of images.
+     */
+    private static void checkImageInterpolation(PdfWriter writer, PdfImage image) {
+        if (writer.isPdfA() && PdfBoolean.PDFTRUE.equals(image.get(PdfName.INTERPOLATE))) {
+            throw new PdfXConformanceException("Image interpolation is not allowed in PDF/A.");
         }
     }
 
