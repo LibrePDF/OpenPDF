@@ -53,6 +53,7 @@
     <module>openpdf-kotlin</module>
     <module>openpdf-html</module>
     <module>openpdf-renderer</module>
+    <module>openpdf-arlington-tests</module>
   </modules>
   <!-- Distribution config from http://central.sonatype.org/pages/apache-maven.html#distribution-management-and-authentication -->
   <distributionManagement>
@@ -325,6 +326,10 @@
             <extensions>true</extensions>
             <configuration>
               <publishingServerId>central</publishingServerId>
+              <!-- a module with tests only -->
+              <excludeArtifacts>
+                <excludeArtifact>openpdf-arlington-tests</excludeArtifact>
+              </excludeArtifacts>
             </configuration>
           </plugin>
           <!-- Create javadoc for help -->
