@@ -5,6 +5,8 @@ import org.openpdf.text.Document;
 import org.openpdf.text.PageSize;
 import org.openpdf.text.Phrase;
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import org.openpdf.text.pdf.parser.PdfTextExtractor;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -231,5 +233,56 @@ public class TableRowSpanEvenSplitTest {
             Assertions.assertTrue(table.rows.get(i).getMaxHeights() > 5f, "Row " + i + " is too small");
             Assertions.assertEquals(table.rows.get(i).getMaxHeights(), table.rows.get(i + 1).getMaxHeights(), 0.01);
         }
+    }
+
+    /**
+     * A cell with a rowspan that starts on one page and ends on the next one shows all of its lines (issue #1021).
+     * The rows of the rowspan share the height of the cell, but the first page only shows the lines that fit there
+     * completely, so the rows on the next page need more height for the rest of the lines.
+     */
+    @Test
+    public void rowspanCellOverPageBreakKeepsAllLines() throws IOException {
+        Document document = new Document(PageSize.A4);
+        ByteArrayOutputStream pdfOut = new ByteArrayOutputStream();
+        PdfWriter.getInstance(document, pdfOut);
+        PdfPTable table = new PdfPTable(2);
+
+        int groups = 100;
+        for (int i = 0; i < groups; i++) {
+            PdfPCell cell = new PdfPCell();
+            cell.setRowspan(3);
+            cell.addElement(new Chunk("rowspan1\nrowspan2\nrowspan3\nrowspan4\nrowspan5\nrowspan6\nrowspan7"));
+            table.addCell(cell);
+
+            table.addCell("row1");
+            table.addCell("row2");
+            table.addCell("row3");
+        }
+
+        document.open();
+        document.add(table);
+        document.close();
+
+        PdfReader reader = new PdfReader(pdfOut.toByteArray());
+        Assertions.assertTrue(reader.getNumberOfPages() > 1);
+        PdfTextExtractor extractor = new PdfTextExtractor(reader);
+        StringBuilder text = new StringBuilder();
+        for (int page = 1; page <= reader.getNumberOfPages(); page++) {
+            text.append(extractor.getTextFromPage(page)).append('\n');
+        }
+        reader.close();
+        for (int line = 1; line <= 7; line++) {
+            Assertions.assertEquals(groups, count(text.toString(), "rowspan" + line), "rowspan" + line);
+        }
+    }
+
+    private static int count(String text, String word) {
+        int count = 0;
+        int index = text.indexOf(word);
+        while (index >= 0) {
+            count++;
+            index = text.indexOf(word, index + word.length());
+        }
+        return count;
     }
 }

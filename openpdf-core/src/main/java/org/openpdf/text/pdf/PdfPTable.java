@@ -1303,6 +1303,71 @@ public class PdfPTable implements LargeElement {
     }
 
     /**
+     * Gets the height that the first row of a page lacks when a cell with a rowspan starts on an earlier page. The rows
+     * of the rowspan share the height of the cell, but the earlier page only shows the lines of the cell that fit there
+     * completely, so the lines that are left can need more height than the rows on this page have.
+     *
+     * @param start the first row on the page
+     * @return the height to add to the first row on the page, so that the rest of every cell fits; 0 if it fits
+     */
+    float getRowspanContinuationOverflow(int start) {
+        float overflow = 0;
+        if (start <= 0 || start >= rows.size()) {
+            return overflow;
+        }
+        for (int colIndex = 0; colIndex < getNumberOfColumns(); colIndex++) {
+            if (!rowSpanAbove(start, colIndex)) {
+                continue;
+            }
+            // the row the cell starts in
+            int rowIndex = start - 1;
+            while (rowSpanAbove(rowIndex, colIndex)) {
+                rowIndex--;
+            }
+            PdfPRow row = rows.get(rowIndex);
+            if (row == null) {
+                continue;
+            }
+            PdfPCell cell = row.getCells()[colIndex];
+            if (cell == null || cell.hasFixedHeight() || cell.getImage() != null || cell.getRotation() == 90
+                    || cell.getRotation() == 270) {
+                continue;
+            }
+            float consumed = 0;
+            for (int k = rowIndex; k < start; k++) {
+                consumed += getRowHeight(k);
+            }
+            float available = 0;
+            int stop = Math.min(rowIndex + cell.getRowspan(), rows.size());
+            for (int k = start; k < stop; k++) {
+                available += getRowHeight(k);
+            }
+            PdfPCell rest = new PdfPCell(cell);
+            rest.consumeHeight(consumed);
+            rest.getMaxHeight();
+            overflow = Math.max(overflow, rest.getHeight() - available);
+        }
+        return overflow;
+    }
+
+    /**
+     * Gets a selection of rows as they are written on a page that starts with the first of them.
+     *
+     * @param start       the first row in the selection
+     * @param end         the first row that isn't part of the selection
+     * @param extraHeight the height to add to the first row, see {@link #getRowspanContinuationOverflow(int)}
+     * @return a selection of rows
+     */
+    ArrayList<PdfPRow> getRows(int start, int end, float extraHeight) {
+        ArrayList<PdfPRow> list = getRows(start, end);
+        if (extraHeight > 0 && !list.isEmpty() && list.get(0) != null) {
+            PdfPRow first = list.get(0);
+            first.setMaxHeights(first.getMaxHeights() + extraHeight);
+        }
+        return list;
+    }
+
+    /**
      * Gets the first rows of the table as they are written without the rows that follow them.
      *
      * @param end         the first row that isn't part of the selection
