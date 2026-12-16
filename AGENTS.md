@@ -11,16 +11,16 @@ OpenPDF 3.0 for Java 21 is maintained in the `3.0-java21` branch.
 
 ## Modules
 
-| Module                | Purpose                                              |
-|-----------------------|------------------------------------------------------|
-| `openpdf-core`        | The PDF library (`org.openpdf.text`)                 |
-| `openpdf-html`        | HTML and CSS to PDF                                  |
-| `openpdf-renderer`    | Renders PDF pages to images                          |
-| `openpdf-kotlin`      | Kotlin extensions                                    |
-| `openpdf-fonts-extra` | Additional fonts                                     |
-| `pdf-swing`           | Swing tools, including the RUPS PDF inspector        |
-| `pdf-toolbox`         | Toolbox application, command line tools and examples |
-| `openpdf-arlington-tests` | Tests only: validates PDF files against the Arlington PDF Model |
+| Module                    | Purpose                                                |
+|---------------------------|--------------------------------------------------------|
+| `openpdf-core`            | The PDF library (`org.openpdf.text`)                   |
+| `openpdf-html`            | HTML and CSS to PDF                                    |
+| `openpdf-renderer`        | Renders PDF pages to images                            |
+| `openpdf-kotlin`          | Kotlin extensions                                      |
+| `openpdf-fonts-extra`     | Additional fonts                                       |
+| `pdf-swing`               | Swing tools, including the RUPS PDF inspector          |
+| `pdf-toolbox`             | Toolbox application, command line tools and examples   |
+| `openpdf-arlington-tests` | Tests only: validation against the Arlington PDF Model |
 
 ## Build and test
 

@@ -631,6 +631,17 @@ class Type1Font extends BaseFont {
         if (fontStream != null) {
             dic.put(PdfName.FONTFILE, fontStream);
         }
+        dic.put(PdfName.FLAGS, new PdfNumber(getFontDescriptorFlags()));
+
+        return dic;
+    }
+
+    /**
+     * Gets the flags of the font descriptor.
+     *
+     * @return the flags
+     */
+    private int getFontDescriptorFlags() {
         int flags = 0;
         if (IsFixedPitch) {
             flags |= 1;
@@ -645,9 +656,7 @@ class Type1Font extends BaseFont {
         if (Weight.equals("Bold")) {
             flags |= 262144;
         }
-        dic.put(PdfName.FLAGS, new PdfNumber(flags));
-
-        return dic;
+        return flags;
     }
 
     /**
