@@ -830,17 +830,20 @@ public class Font implements Comparable {
             dColor = this.color;
         }
         // family
+        // Include styles carried by the inherited BaseFont when choosing a different face.
+        int combinedStyle = dStyle == UNDEFINED ? UNDEFINED : dStyle | getBaseFontStyle();
         if (font.baseFont != null) {
-            return new Font(font.baseFont, dSize, dStyle, dColor);
+            int syntheticStyle = combinedStyle == UNDEFINED ? UNDEFINED : combinedStyle & ~font.getBaseFontStyle();
+            return new Font(font.baseFont, dSize, syntheticStyle, dColor);
         }
         if (font.getFamily() != UNDEFINED) {
-            return new Font(font.family, dSize, dStyle, dColor);
+            return new Font(font.family, dSize, combinedStyle, dColor);
         }
         if (this.baseFont != null) {
             if (dStyle == style1) {
                 return new Font(this.baseFont, dSize, dStyle, dColor);
             } else {
-                return FontFactory.getFont(this.getFamilyname(), dSize, dStyle,
+                return FontFactory.getFont(this.getFamilyname(), dSize, combinedStyle,
                         dColor);
             }
         }
