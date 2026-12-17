@@ -8,9 +8,6 @@ permissions:
 jobs:
   build:
     runs-on: ${{ matrix.os }}
-    # An early access build of the JDK can be broken on one platform. Such a job is reported as failed, but it does
-    # not fail the workflow or cancel the builds with the released versions of Java.
-    continue-on-error: ${{ endsWith(matrix.java, '-ea') }}
     strategy:
       fail-fast: false
       matrix:
