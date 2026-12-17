@@ -147,6 +147,10 @@ public class PropertyDeclaration {
      * sequentially by 1 for each increase in origin/importance.
      */
     public int getImportanceAndOrigin() {
+        return importanceAndOrigin(origin, important);
+    }
+
+    static int importanceAndOrigin(Origin origin, boolean important) {
         return switch (origin) {
             case USER_AGENT -> USER_AGENT;
             case USER -> important ? USER_IMPORTANT : USER_NORMAL;

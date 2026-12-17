@@ -2139,6 +2139,10 @@ public class PdfName extends PdfObject implements Comparable<PdfName> {
      */
     public static final PdfName PICKTRAYBYPDFSIZE = new PdfName("PickTrayByPDFSize");
     /**
+     * The page-piece dictionary of the catalog, a page or a form XObject, with the private data of applications.
+     */
+    public static final PdfName PIECEINFO = new PdfName("PieceInfo");
+    /**
      * A name.
      *
      * @since 2.1.6
@@ -2494,6 +2498,10 @@ public class PdfName extends PdfObject implements Comparable<PdfName> {
      * @since 2.1.6
      */
     public static final PdfName SCRIPTS = new PdfName("Scripts");
+    /**
+     * The structure destination of PDF 2.0 in a go-to action or a named destination.
+     */
+    public static final PdfName SD = new PdfName("SD");
     /**
      * A name
      */

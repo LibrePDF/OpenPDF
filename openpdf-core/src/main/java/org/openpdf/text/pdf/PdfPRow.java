@@ -616,16 +616,19 @@ public class PdfPRow {
         PdfPCell[] newCells = new PdfPCell[cells.length];
         float[] fixHs = new float[cells.length];
         float[] minHs = new float[cells.length];
+        boolean[] movedCells = new boolean[cells.length];
         boolean allEmpty = true;
         for (int k = 0; k < cells.length; ++k) {
             float newHeight = new_height;
             PdfPCell cell = cells[k];
             if (cell == null) {
-                int index = rowIndex;
-                if (table.rowSpanAbove(index, k)) {
+                if (table.rowSpanAbove(rowIndex, k)) {
+                    // the cell starts in a row above; on this page it has the height of the rows from that row up to
+                    // this one, and new_height of this row
+                    int index = rowIndex - 1;
                     newHeight += table.getRowHeight(index);
-                    while (table.rowSpanAbove(--index, k)) {
-                        newHeight += table.getRowHeight(index);
+                    while (table.rowSpanAbove(index, k)) {
+                        newHeight += table.getRowHeight(--index);
                     }
                     PdfPRow row = table.getRow(index);
                     if (row != null && row.getCells()[k] != null) {
@@ -645,6 +648,8 @@ public class PdfPRow {
                 if (newHeight > cell.getEffectivePaddingBottom() + cell.getEffectivePaddingTop() + 2) {
                     newCell.setPhrase(null);
                     allEmpty = false;
+                } else {
+                    movedCells[k] = true;
                 }
             } else {
                 float y;
@@ -655,7 +660,8 @@ public class PdfPRow {
                 float right = cell.getRight() - cell.getEffectivePaddingRight();
                 y = switch (cell.getRotation()) {
                     case 90, 270 -> setColumn(ct, bottom, left, top, right);
-                    default -> setColumn(ct, left, bottom, cell.isNoWrap() ? RIGHT_LIMIT : right, top);
+                    // with the same tolerance as writeCells, so that the cell is split after the lines it writes
+                    default -> setColumn(ct, left, bottom - 0.001f, cell.isNoWrap() ? RIGHT_LIMIT : right, top);
                 };
                 int status;
                 try {
@@ -667,6 +673,7 @@ public class PdfPRow {
                 if (thisEmpty) {
                     newCell.setColumn(ColumnText.duplicate(cell.getColumn()));
                     ct.setFilledWidth(0);
+                    movedCells[k] = true;
                 } else if ((status & ColumnText.NO_MORE_TEXT) == 0) {
                     newCell.setColumn(ct);
                     ct.setFilledWidth(0);
@@ -692,11 +699,46 @@ public class PdfPRow {
             }
             return null;
         }
+        // the row is split because of the rest of a cell with a rowspan or of another cell, so a cell of which
+        // nothing fits is written in the remainder only, and the row is not higher than the height it has on the page
+        for (int k = 0; k < cells.length; ++k) {
+            if (movedCells[k]) {
+                cells[k].setPhrase(null);
+            }
+        }
         calculateHeights();
+        maxHeight = Math.min(maxHeight, Math.max(new_height, 0));
         PdfPRow split = new PdfPRow(newCells);
         split.widths = widths.clone();
         split.calculateHeights();
+        split.fitRowspanRemainders(table, rowIndex);
         return split;
+    }
+
+    /**
+     * Makes this row, the remainder of a split row, high enough for the rest of the cells with a rowspan that still
+     * reach the rows after it. The heights of these rows were calculated for the whole cell, before a part of it was
+     * written on the page before, and they can be too small for the rest of it.
+     *
+     * @param table    the table of the row that was split
+     * @param rowIndex the index of the row that was split; the rows after it follow this row
+     */
+    private void fitRowspanRemainders(PdfPTable table, int rowIndex) {
+        float extra = 0;
+        for (PdfPCell cell : cells) {
+            if (cell == null || cell.getRowspan() <= 1) {
+                continue;
+            }
+            float available = maxHeight;
+            int stop = Math.min(rowIndex + cell.getRowspan(), table.size());
+            for (int k = rowIndex + 1; k < stop; k++) {
+                available += table.getRowHeight(k);
+            }
+            extra = Math.max(extra, cell.getMaxHeight() - available);
+        }
+        if (extra > 0) {
+            maxHeight += extra;
+        }
     }
 
     /**

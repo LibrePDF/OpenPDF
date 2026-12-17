@@ -598,8 +598,12 @@ class TrueTypeFontUnicode extends TrueTypeFont implements Comparator<int[]> {
             return null;
         }
         // PDF/A-2 and PDF/A-3 (rule 6.2.11.4.2) require a CIDSet to identify all CIDs of the font program, also of a
-        // subset. The CIDSet is optional there, so it is left out.
-        if (writer.isPdfA2() || writer.isPdfA3()) {
+        // subset. The CIDSet is optional there, so it is left out. PDF 2.0, on which PDF/A-4 is based, deprecates it.
+        if (writer.isPdfA2() || writer.isPdfA3() || writer.isPdfA4()) {
+            return null;
+        }
+        // PDF/UA-1 (rule 7.21.4.2) has the same requirement. Only PDF/A-1 requires the CIDSet of a subset.
+        if (writer.getPDFUAConformance() == PdfWriter.PDFUA1 && !writer.isPdfA1()) {
             return null;
         }
         PdfStream stream;

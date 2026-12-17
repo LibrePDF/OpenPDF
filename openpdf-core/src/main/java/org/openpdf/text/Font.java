@@ -186,7 +186,12 @@ public class Font implements Comparable {
     }
 
     /**
-     * Constructs a Font.
+     * Constructs a Font for one of the standard font families ({@link #COURIER}, {@link #HELVETICA},
+     * {@link #TIMES_ROMAN}, {@link #SYMBOL} or {@link #ZAPFDINGBATS}). The corresponding built-in
+     * <CODE>BaseFont</CODE> is resolved when the font is rendered. An explicitly chosen family is kept
+     * for all the text it can encode, which includes characters above U+00FF such as the bullet and
+     * the euro sign. Text with a character the standard font cannot encode, such as Greek or
+     * Cyrillic, is written with an embedded fallback font instead, so that no character is lost.
      *
      * @param family the family to which this font belongs
      * @param size   the size of this font
@@ -825,17 +830,20 @@ public class Font implements Comparable {
             dColor = this.color;
         }
         // family
+        // Include styles carried by the inherited BaseFont when choosing a different face.
+        int combinedStyle = dStyle == UNDEFINED ? UNDEFINED : dStyle | getBaseFontStyle();
         if (font.baseFont != null) {
-            return new Font(font.baseFont, dSize, dStyle, dColor);
+            int syntheticStyle = combinedStyle == UNDEFINED ? UNDEFINED : combinedStyle & ~font.getBaseFontStyle();
+            return new Font(font.baseFont, dSize, syntheticStyle, dColor);
         }
         if (font.getFamily() != UNDEFINED) {
-            return new Font(font.family, dSize, dStyle, dColor);
+            return new Font(font.family, dSize, combinedStyle, dColor);
         }
         if (this.baseFont != null) {
             if (dStyle == style1) {
                 return new Font(this.baseFont, dSize, dStyle, dColor);
             } else {
-                return FontFactory.getFont(this.getFamilyname(), dSize, dStyle,
+                return FontFactory.getFont(this.getFamilyname(), dSize, combinedStyle,
                         dColor);
             }
         }

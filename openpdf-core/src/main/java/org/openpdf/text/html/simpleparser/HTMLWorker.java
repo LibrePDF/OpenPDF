@@ -132,6 +132,19 @@ public class HTMLWorker implements SimpleXMLDocHandler, DocListener {
     private FactoryProperties factoryProperties = new FactoryProperties();
 
     /**
+     * Returns the indentation of the items of a list, which is where the text of the items starts.
+     */
+    private static float indentationOfItems(org.openpdf.text.List list) {
+        float indentation = 0;
+        for (Element element : list.getItems()) {
+            if (element instanceof ListItem item) {
+                indentation = Math.max(indentation, item.getIndentationLeft());
+            }
+        }
+        return indentation;
+    }
+
+    /**
      * Creates a new instance of HTMLWorker
      *
      * @param document A class that implements <CODE>DocListener</CODE>
@@ -605,8 +618,14 @@ public class HTMLWorker implements SimpleXMLDocHandler, DocListener {
                     document.add((Element) obj);
                 } else {
                     Object peek = stack.peek();
-                    if (peek instanceof org.openpdf.text.List) {
-                        ((org.openpdf.text.List) peek).add((org.openpdf.text.List) obj);
+                    if (peek instanceof org.openpdf.text.List parent) {
+                        org.openpdf.text.List nested = (org.openpdf.text.List) obj;
+                        if (parent.isAutoindent()) {
+                            // List.add(List) indents a nested list by the symbol indentation of its parent,
+                            // which is 0 for a list with automatic indentation
+                            nested.setIndentationLeft(nested.getIndentationLeft() + indentationOfItems(parent));
+                        }
+                        parent.add(nested);
                     } else {
                         ((TextElementArray) peek).add((Element) obj);
                     }

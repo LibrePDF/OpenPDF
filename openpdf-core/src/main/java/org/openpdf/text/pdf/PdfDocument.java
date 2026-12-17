@@ -1602,8 +1602,13 @@ public class PdfDocument extends Document {
                         if (nextChunk == null) {
                             subtract += hangingCorrection;
                         }
+                        PdfStructureElement structureElement = text.getCurrentStructureElement();
+                        if (structureElement == null) {
+                            structureElement = graphics.getCurrentStructureElement();
+                        }
                         localDestination((String) chunk.getAttribute(Chunk.LOCALDESTINATION),
-                                new PdfDestination(PdfDestination.XYZ, xMarker, yMarker + chunk.font().size(), 0));
+                                new PdfDestination(PdfDestination.XYZ, xMarker, yMarker + chunk.font().size(), 0),
+                                structureElement);
                     }
                     if (chunk.isAttribute(Chunk.GENERICTAG)) {
                         float subtract = lastBaseFactor;
@@ -2125,7 +2130,12 @@ public class PdfDocument extends Document {
             if (obj[1] == null) {
                 obj[1] = writer.getPdfIndirectReference();
             }
-            action = new PdfAction((PdfIndirectReference) obj[1]);
+            if (writer.isStructureDestinationRequired()) {
+                // a destination by name, because only the named destination can have a structure destination
+                action = PdfAction.gotoLocalPage(name, false);
+            } else {
+                action = new PdfAction((PdfIndirectReference) obj[1]);
+            }
             obj[0] = action;
             localDestinations.put(name, obj);
         } else {
@@ -2144,6 +2154,21 @@ public class PdfDocument extends Document {
      * already existed
      */
     boolean localDestination(String name, PdfDestination destination) {
+        return localDestination(name, destination, null);
+    }
+
+    /**
+     * The local destination to where a local goto with the same name will jump to.
+     *
+     * @param name             the name of this local destination
+     * @param destination      the <CODE>PdfDestination</CODE> with the jump coordinates
+     * @param structureElement the structure element of the content at the destination, for a structure destination, or
+     *                         <CODE>null</CODE> if the content is not tagged
+     * @return <CODE>true</CODE> if the local destination was added,
+     * <CODE>false</CODE> if a local destination with the same name
+     * already existed
+     */
+    boolean localDestination(String name, PdfDestination destination, PdfStructureElement structureElement) {
         Object[] obj = localDestinations.get(name);
         if (obj == null) {
             obj = new Object[3];
@@ -2156,6 +2181,7 @@ public class PdfDocument extends Document {
         if (!destination.hasPage()) {
             destination.addPage(writer.getCurrentPage());
         }
+        destination.setStructureElement(structureElement);
         return true;
     }
 
@@ -3390,7 +3416,17 @@ public class PdfDocument extends Document {
                         }
                         PdfIndirectReference ref = (PdfIndirectReference) obj[1];
                         ar.add(new PdfString(name, null));
-                        ar.add(ref);
+                        PdfArray structureDestination = writer.isStructureDestinationRequired()
+                                ? ((PdfDestination) obj[2]).getStructureDestination() : null;
+                        if (structureDestination == null) {
+                            ar.add(ref);
+                        } else {
+                            // the page destination for PDF 1.7 processors and the structure destination of PDF 2.0
+                            PdfDictionary destination = new PdfDictionary();
+                            destination.put(PdfName.D, ref);
+                            destination.put(PdfName.SD, structureDestination);
+                            ar.add(destination);
+                        }
                     }
                     if (ar.size() > 0) {
                         PdfDictionary dests = new PdfDictionary();

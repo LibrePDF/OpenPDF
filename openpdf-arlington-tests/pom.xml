@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>com.github.librepdf</groupId>
+    <artifactId>openpdf-parent</artifactId>
+    <version>4.0.2-SNAPSHOT</version>
+  </parent>
+
+  <artifactId>openpdf-arlington-tests</artifactId>
+  <name>OpenPDF Arlington PDF Model tests</name>
+  <description>Validates PDF files created by OpenPDF against the Arlington PDF Model with veraPDF. This module has
+    only tests and is not published.</description>
+
+  <properties>
+    <maven.deploy.skip>true</maven.deploy.skip>
+    <maven.javadoc.skip>true</maven.javadoc.skip>
+    <maven.source.skip>true</maven.source.skip>
+    <gpg.skip>true</gpg.skip>
+  </properties>
+
+  <dependencies>
+    <dependency>
+      <groupId>com.github.librepdf</groupId>
+      <artifactId>openpdf</artifactId>
+      <version>${project.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <!-- The Arlington build of veraPDF has the classes of the PDF/A build of veraPDF, which openpdf-core and
+         openpdf-html test with, in the same packages. The two cannot be on one class path, so these tests have a
+         module of their own. -->
+    <dependency>
+      <groupId>org.verapdf</groupId>
+      <artifactId>validation-model-arlington</artifactId>
+      <version>${validation-model.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter-api</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter-params</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.assertj</groupId>
+      <artifactId>assertj-core</artifactId>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <testResources>
+      <testResource>
+        <directory>../openpdf-core/src/test/resources</directory>
+        <includes>
+          <include>fonts/liberation/**</include>
+          <include>imageTest/**</include>
+          <include>GitHub-Mark-32px.png</include>
+        </includes>
+      </testResource>
+    </testResources>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-jar-plugin</artifactId>
+        <configuration>
+          <skipIfEmpty>true</skipIfEmpty>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
+
+</project>

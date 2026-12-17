@@ -227,12 +227,22 @@ public class PdfChunk {
             This type of content has no font, the chunk is set with default Helvetica basefont.
             Helvetica BaseFont cannot be embedded, the result won't never be compliant.
             Proposal: Use Liberation Sans instead of Helvetica
+
+            A font created with an explicit standard family, for example
+            new Font(Font.COURIER, size, Font.NORMAL), has no BaseFont yet but keeps that family
+            for all the text the standard font can encode, which includes characters above U+00FF
+            such as the bullet and the euro sign (issue #970). Text with a character the standard
+            font cannot encode, such as Greek or Cyrillic, is written with Liberation Sans, because
+            the standard font would drop that character.
              */
 
-            // Check if the chunk content is text
-            if (chunk.getContent().chars().allMatch(c -> (c >= 0x0 && c <= 0xFF))) {
-                // translation of the font-family to a PDF font-family
-                baseFont = f.getCalculatedBaseFont(false);
+            // translation of the font-family to a PDF font-family
+            BaseFont standardFont = f.getCalculatedBaseFont(false);
+            boolean hasExplicitFamily = f.getFamily() != Font.UNDEFINED;
+            // Check if the chunk content is text that the standard font can represent
+            if (chunk.getContent().chars().allMatch(
+                    c -> c <= 0xFF || (hasExplicitFamily && standardFont.charExists(c)))) {
+                baseFont = standardFont;
             } else {
                 // translation to the embeddable free font
                 try {
@@ -241,17 +251,11 @@ public class PdfChunk {
                 } catch (IOException e) {
                     throw new RuntimeException(e);
                 }
+                // the fallback font has only a regular face, so bold and italic are simulated
+                simulateStyle(style, size);
             }
         } else {
-            // bold simulation
-            if ((style & Font.BOLD) != 0) {
-                attributes.put(Chunk.TEXTRENDERMODE,
-                        new Object[]{PdfContentByte.TEXT_RENDER_MODE_FILL_STROKE, size / 30f, null});
-            }
-            // italic simulation
-            if ((style & Font.ITALIC) != 0) {
-                attributes.put(Chunk.SKEW, new float[]{0, ITALIC_ANGLE});
-            }
+            simulateStyle(style, size);
         }
         font = new PdfFont(baseFont, size);
         // other style possibilities
@@ -308,6 +312,22 @@ public class PdfChunk {
     }
 
     // methods
+
+    /**
+     * Simulates bold with a stroked outline and italic with a skew, for a font that has no bold or italic face.
+     *
+     * @param style the style of the font
+     * @param size  the size of the font
+     */
+    private void simulateStyle(int style, float size) {
+        if ((style & Font.BOLD) != 0) {
+            attributes.put(Chunk.TEXTRENDERMODE,
+                    new Object[]{PdfContentByte.TEXT_RENDER_MODE_FILL_STROKE, size / 30f, null});
+        }
+        if ((style & Font.ITALIC) != 0) {
+            attributes.put(Chunk.SKEW, new float[]{0, ITALIC_ANGLE});
+        }
+    }
 
     public static boolean noPrint(int c) {
         return ((c >= 0x200b && c <= 0x200f) || (c >= 0x202a && c <= 0x202e));

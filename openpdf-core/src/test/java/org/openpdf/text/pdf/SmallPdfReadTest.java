@@ -25,7 +25,8 @@ public class SmallPdfReadTest {
         // 1. Create a tiny PDF file
         try (OutputStream outputStream = new FileOutputStream(pdfFile)) {
             Document document = new Document();
-            PdfWriter.getInstance(document, outputStream);
+            // a PDF 2.0 document has the widths and the font descriptor of Helvetica, and is larger than 1 KiB
+            PdfWriter.getInstance(document, outputStream).setPdfVersion(PdfWriter.VERSION_1_7);
             document.open();
             document.add(new Paragraph("Minimal content"));
             document.close();

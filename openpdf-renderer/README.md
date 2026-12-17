@@ -122,8 +122,15 @@ XObject coverage:
   transparent-background PNGs (logos, product photos, ...) embedded in a PDF.
   The soft mask may be JPEG/JPX, Flate-decoded or uncompressed, and its own
   `/Width`/`/Height` need not match the base image (resampled with nearest-
-  neighbor when they differ). `/Mask` (stencil / color-key masking) is not
-  yet supported.
+  neighbor when they differ).
+- An image's `/Mask` is applied when it has no soft mask. With color key
+  masking (an array of color ranges, PDF §8.9.6.4) the pixels whose samples
+  are in the ranges are transparent, for images with 8 bits per component
+  that are not JPEG or JPEG 2000, and for an Indexed image the ranges are
+  palette indices. With explicit masking (a 1-bit image mask, PDF §8.9.6.3)
+  the pixels that the mask leaves out are transparent, and the mask is
+  scaled to the image when their sizes differ. An image mask with CCITT or
+  JBIG2 compression is not read, and the image is drawn without it.
 
 Color spaces: `cs`/`CS` resolve literal device names (`/DeviceGray`,
 `/DeviceRGB`, `/DeviceCMYK`) directly, and also resolve any other name

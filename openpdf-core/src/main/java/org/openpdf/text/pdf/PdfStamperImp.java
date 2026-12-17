@@ -61,6 +61,7 @@ import org.openpdf.text.xml.xmp.XmpReader;
 import java.awt.geom.AffineTransform;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.HashMap;
@@ -68,6 +69,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 import org.xml.sax.SAXException;
 
 
@@ -104,6 +106,7 @@ class PdfStamperImp extends PdfWriter {
     private boolean includeFileID = true;
     private PdfObject overrideFileId = null;
     private Calendar modificationDate = null;
+    private static final Pattern PDFA_PART_4 = Pattern.compile("pdfaid:part\\s*(>|=\\s*[\"'])\\s*4\\b");
     private boolean updateMetadata = true;
     private boolean updateDocInfo = true;
 
@@ -304,7 +307,9 @@ class PdfStamperImp extends PdfWriter {
         // XMP
         byte[] altMetadata = null;
         PdfObject xmpo = PdfReader.getPdfObject(catalog.get(PdfName.METADATA));
+        boolean pdfA4 = false;
         if (xmpo != null && xmpo.isStream()) {
+            pdfA4 = isPdfA4(PdfReader.getStreamBytes((PRStream) xmpo));
             altMetadata = PdfReader.getStreamBytesRaw((PRStream) xmpo);
             PdfReader.killIndirect(catalog.get(PdfName.METADATA));
         }
@@ -424,18 +429,8 @@ class PdfStamperImp extends PdfWriter {
         PdfIndirectReference root = new PdfIndirectReference(0, getNewObjectNumber(reader, iRoot.getNumber(), 0));
 
         PdfDictionary info = getInfoDictionary(oldInfo, date, producer, moreInfo);
-        PdfIndirectReference infoRef = null;
-        if (append) {
-            if (updateDocInfo) {
-                if (iInfo == null) {
-                    infoRef = addToBody(info, false).getIndirectReference();
-                } else {
-                    infoRef = addToBody(info, iInfo.getNumber(), false).getIndirectReference();
-                }
-            }
-        } else {
-            infoRef = addToBody(info, false).getIndirectReference();
-        }
+        // PDF/A-4 has its metadata in the XMP metadata and does not allow a document information dictionary
+        PdfIndirectReference infoRef = iInfo == null && pdfA4 ? null : addInfoDictionary(info, iInfo);
         // write the cross-reference table of the body
         body.writeCrossReferenceTable(os, root, infoRef, encryption, fileID, prevxref);
         os.write(getISOBytes("startxref\n"));
@@ -446,6 +441,34 @@ class PdfStamperImp extends PdfWriter {
             os.close();
         }
         reader.close();
+    }
+
+    /**
+     * Adds the document information dictionary to the body.
+     *
+     * @param info  the dictionary
+     * @param iInfo the reference to the dictionary of the document that is read, or {@code null} if it has none
+     * @return the reference to the dictionary, or {@code null} if it is not written
+     */
+    private PdfIndirectReference addInfoDictionary(PdfDictionary info, PRIndirectReference iInfo)
+            throws IOException {
+        if (!append) {
+            return addToBody(info, false).getIndirectReference();
+        }
+        if (!updateDocInfo) {
+            return null;
+        }
+        if (iInfo == null) {
+            return addToBody(info, false).getIndirectReference();
+        }
+        return addToBody(info, iInfo.getNumber(), false).getIndirectReference();
+    }
+
+    private static boolean isPdfA4(byte[] xmp) {
+        if (xmp == null) {
+            return false;
+        }
+        return PDFA_PART_4.matcher(new String(xmp, StandardCharsets.UTF_8)).find();
     }
 
     PdfDictionary getInfoDictionary(PdfDictionary oldInfo, PdfDate modificationDate, String producer,

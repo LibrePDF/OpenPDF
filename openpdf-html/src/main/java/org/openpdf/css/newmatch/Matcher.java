@@ -29,6 +29,7 @@ import org.openpdf.css.constants.MarginBoxName;
 import org.openpdf.css.extend.AttributeResolver;
 import org.openpdf.css.extend.StylesheetFactory;
 import org.openpdf.css.extend.TreeResolver;
+import org.openpdf.css.sheet.CustomPropertyDeclaration;
 import org.openpdf.css.sheet.FontFaceRule;
 import org.openpdf.css.sheet.MediaRule;
 import org.openpdf.css.sheet.PageRule;
@@ -97,16 +98,20 @@ public class Matcher {
     @CheckReturnValue
     public PageInfo getPageCascadedStyle(@Nullable String pageName, String pseudoPage) {
         List<PropertyDeclaration> props = new ArrayList<>();
+        List<CustomPropertyDeclaration> customProperties = new ArrayList<>(0);
         Map<MarginBoxName, List<PropertyDeclaration>> marginBoxes = new HashMap<>();
 
         for (PageRule pageRule : _pageRules) {
             if (pageRule.applies(pageName, pseudoPage)) {
                 props.addAll(pageRule.getRuleset().getPropertyDeclarations());
+                customProperties.addAll(pageRule.getRuleset().getCustomProperties());
                 marginBoxes.putAll(pageRule.getMarginBoxes());
             }
         }
 
-        CascadedStyle style = props.isEmpty() ? CascadedStyle.emptyCascadedStyle : new CascadedStyle(props);
+        CascadedStyle style = props.isEmpty() && customProperties.isEmpty()
+                ? CascadedStyle.emptyCascadedStyle
+                : new CascadedStyle(props, customProperties);
         return new PageInfo(props, style, marginBoxes);
     }
 
@@ -290,19 +295,25 @@ public class Matcher {
             Ruleset elementStyling = getElementStyle(e);
             Ruleset nonCssStyling = getNonCssStyle(e);
             List<PropertyDeclaration> propList = new ArrayList<>();
+            List<CustomPropertyDeclaration> customProperties = new ArrayList<>(0);
             //specificity 0,0,0,0
             if (nonCssStyling != null) {
                 propList.addAll(nonCssStyling.getPropertyDeclarations());
+                customProperties.addAll(nonCssStyling.getCustomProperties());
             }
             //these should have been returned in order of specificity
             for (Selector selector : mappedSelectors) {
                 propList.addAll(selector.getRuleset().getPropertyDeclarations());
+                customProperties.addAll(selector.getRuleset().getCustomProperties());
             }
             //specificity 1,0,0,0
             if (elementStyling != null) {
                 propList.addAll(elementStyling.getPropertyDeclarations());
+                customProperties.addAll(elementStyling.getCustomProperties());
             }
-            return propList.isEmpty() ? CascadedStyle.emptyCascadedStyle : new CascadedStyle(propList);
+            return propList.isEmpty() && customProperties.isEmpty()
+                    ? CascadedStyle.emptyCascadedStyle
+                    : new CascadedStyle(propList, customProperties);
         }
 
         /**
@@ -320,14 +331,16 @@ public class Matcher {
             }
 
             List<PropertyDeclaration> propList = new ArrayList<>();
+            List<CustomPropertyDeclaration> customProperties = new ArrayList<>(0);
             for (Selector selector : pe) {
                 propList.addAll(selector.getRuleset().getPropertyDeclarations());
+                customProperties.addAll(selector.getRuleset().getCustomProperties());
             }
 
-            if (propList.isEmpty()) {
+            if (propList.isEmpty() && customProperties.isEmpty()) {
                 return CascadedStyle.emptyCascadedStyle; // already internalized
             } else {
-                return new CascadedStyle(propList);
+                return new CascadedStyle(propList, customProperties);
             }
         }
     }

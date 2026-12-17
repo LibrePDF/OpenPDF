@@ -239,7 +239,7 @@ public class FontFactoryImp implements FontProvider {
             return new Font(Font.UNDEFINED, size, style, color);
         }
 
-        return new Font(basefont, size, style, color);
+        return createFont(basefont, size, style, color);
     }
 
     /**
@@ -267,10 +267,18 @@ public class FontFactoryImp implements FontProvider {
             return new Font(Font.UNDEFINED, size, style, color);
         }
         try {
-            return new Font(BaseFont.createFont(path, encoding, embedded, true, null, null), size, style, color);
+            return createFont(BaseFont.createFont(path, encoding, embedded, true, null, null), size, style, color);
         } catch (DocumentException | IOException _) {
             return new Font(Font.UNDEFINED, size, style, color);
         }
+    }
+
+    private static Font createFont(BaseFont basefont, float size, int style, Color color) {
+        if (style != Font.UNDEFINED) {
+            // Named fonts already carry these styles, just as fonts selected by family do.
+            style &= ~Font.getFontStyleFromName(basefont.getPostscriptFontName());
+        }
+        return new Font(basefont, size, style, color);
     }
 
     /**

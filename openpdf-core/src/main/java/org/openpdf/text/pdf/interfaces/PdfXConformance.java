@@ -59,8 +59,9 @@ public interface PdfXConformance {
     int getPDFXConformance();
 
     /**
-     * Sets the PDF/X conformance level. Allowed values are PDFX1A2001, PDFX32002, PDFA1A and PDFA1B. It must be called
-     * before opening the document.
+     * Sets the PDF/X or PDF/A conformance level. Allowed values are the PDFX and PDFA constants of
+     * {@link org.openpdf.text.pdf.PdfWriter}, for example PDFX1A2001, PDFX32002, PDFX4, PDFA1B, PDFA2B, PDFA3B and
+     * PDFA4. It must be called before opening the document.
      *
      * @param pdfxConformance the conformance level
      */

@@ -201,10 +201,12 @@ public class PdfContentByte {
      * The list were we save/restore the layer depth
      */
     protected List<Integer> layerDepth;
-    private int mcDepth = 0;
+    /**
+     * The structure elements of the marked content sequences that are open, the innermost last. A sequence without a
+     * structure element has <CODE>null</CODE>.
+     */
+    private final List<PdfStructureElement> markedContent = new ArrayList<>();
     private boolean inText = false;
-    private int lastFillAlpha = MAX_COLOR_VALUE;
-    private int lastStrokeAlpha = MAX_COLOR_VALUE;
 
     /**
      * Constructs a new <CODE>PdfContentByte</CODE>-object.
@@ -2451,11 +2453,11 @@ public class PdfContentByte {
     }
 
     private void saveColorStroke(ExtendedColor extendedColor) {
-        if (lastStrokeAlpha != extendedColor.getAlpha()) {
+        if (state.lastStrokeAlpha != extendedColor.getAlpha()) {
             PdfGState gState = new PdfGState();
             gState.setStrokeOpacity(extendedColor.getAlpha() / MAX_INT_COLOR_VALUE);
             setGState(gState);
-            lastStrokeAlpha = extendedColor.getAlpha();
+            state.lastStrokeAlpha = extendedColor.getAlpha();
         }
         if (state != null) {
             state.colorStroke = extendedColor;
@@ -2498,11 +2500,11 @@ public class PdfContentByte {
     }
 
     private void saveColorFill(ExtendedColor extendedColor) {
-        if (lastFillAlpha != extendedColor.getAlpha()) {
+        if (state.lastFillAlpha != extendedColor.getAlpha()) {
             PdfGState gState = new PdfGState();
             gState.setFillOpacity(extendedColor.getAlpha() / MAX_INT_COLOR_VALUE);
             setGState(gState);
-            lastFillAlpha = extendedColor.getAlpha();
+            state.lastFillAlpha = extendedColor.getAlpha();
         }
         if (state != null) {
             state.colorFill = extendedColor;
@@ -2852,6 +2854,10 @@ public class PdfContentByte {
 
     /**
      * The local destination to where a local goto with the same name will jump.
+     * <p>
+     * In a PDF/UA-2 document, see {@link PdfWriter#setPDFUAConformance(int)}, a local destination that is added in a
+     * marked content sequence of a structure element, see {@link #beginMarkedContentSequence(PdfStructureElement)}, is
+     * also written as a structure destination to that element.
      *
      * @param name        the name of this local destination
      * @param destination the <CODE>PdfDestination</CODE> with the jump coordinates
@@ -2860,7 +2866,7 @@ public class PdfContentByte {
      * already exists
      */
     public boolean localDestination(String name, PdfDestination destination) {
-        return pdf.localDestination(name, destination);
+        return pdf.localDestination(name, destination, getCurrentStructureElement());
     }
 
     /**
@@ -3464,7 +3470,7 @@ public class PdfContentByte {
             struc.put(PdfName.PG, writer.getCurrentPage());
         }
         pdf.incMarkPoint();
-        mcDepth++;
+        markedContent.add(struc);
         dict.put(PdfName.MCID, new PdfNumber(mark));
         content.append(struc.get(PdfName.S).getBytes()).append(" ");
         try {
@@ -3479,12 +3485,26 @@ public class PdfContentByte {
      * Ends a marked content sequence
      */
     public void endMarkedContentSequence() {
-        if (mcDepth == 0) {
+        if (markedContent.isEmpty()) {
             throw new IllegalPdfSyntaxException(
                     MessageLocalization.getComposedMessage("unbalanced.begin.end.marked.content.operators"));
         }
-        --mcDepth;
+        markedContent.removeLast();
         content.append("EMC").append_i(separator);
+    }
+
+    /**
+     * Gets the structure element of the innermost marked content sequence of a structure element that is open.
+     *
+     * @return the structure element, or <CODE>null</CODE> if no marked content sequence of a structure element is open
+     */
+    PdfStructureElement getCurrentStructureElement() {
+        for (PdfStructureElement element : markedContent.reversed()) {
+            if (element != null) {
+                return element;
+            }
+        }
+        return null;
     }
 
     /**
@@ -3521,7 +3541,7 @@ public class PdfContentByte {
             }
             content.append(" BDC").append_i(separator);
         }
-        ++mcDepth;
+        markedContent.add(null);
     }
 
     /**
@@ -3543,7 +3563,7 @@ public class PdfContentByte {
      * @since 2.1.6
      */
     public void sanityCheck() {
-        if (mcDepth != 0) {
+        if (!markedContent.isEmpty()) {
             throw new IllegalPdfSyntaxException(
                     MessageLocalization.getComposedMessage("unbalanced.marked.content.operators"));
         }
@@ -3594,6 +3614,12 @@ public class PdfContentByte {
         protected ExtendedColor colorStroke = GrayColor.GRAYBLACK;
         protected PdfObject extGState = null;
         /**
+         * The fill and stroke alpha set by the last color. They are part of the graphic state, so that
+         * <CODE>restoreState</CODE> restores them together with the transparency of the PDF graphics state.
+         */
+        int lastFillAlpha = MAX_COLOR_VALUE;
+        int lastStrokeAlpha = MAX_COLOR_VALUE;
+        /**
          * This is the font in use
          */
         FontDetails fontDetails;
@@ -3626,6 +3652,8 @@ public class PdfContentByte {
             colorFill = cp.colorFill;
             colorStroke = cp.colorStroke;
             extGState = cp.extGState;
+            lastFillAlpha = cp.lastFillAlpha;
+            lastStrokeAlpha = cp.lastStrokeAlpha;
         }
 
         void restore(final GraphicState restore) {

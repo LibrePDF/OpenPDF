@@ -244,6 +244,18 @@ public class XmpWriter implements AutoCloseable {
                     pdfA3Schema.addConformance("U");
                 }
                 addRdfDescription(pdfA3Schema);
+            } else if (PdfXConformance == PdfWriter.PDFA4 || PdfXConformance == PdfWriter.PDFA4E
+                    || PdfXConformance == PdfWriter.PDFA4F) {
+                // PDF/A-4 (ISO 19005-4, 6.7.3) has a revision, and a conformance only for PDF/A-4e and PDF/A-4f
+                PdfA1Schema pdfA4Schema = new PdfA1Schema();
+                pdfA4Schema.addPart("4");
+                pdfA4Schema.addRev("2020");
+                if (PdfXConformance == PdfWriter.PDFA4E) {
+                    pdfA4Schema.addConformance("E");
+                } else if (PdfXConformance == PdfWriter.PDFA4F) {
+                    pdfA4Schema.addConformance("F");
+                }
+                addRdfDescription(pdfA4Schema);
             } else if (PdfXConformance == PdfWriter.PDFX4) {
                 addPdfX4Identification();
             }

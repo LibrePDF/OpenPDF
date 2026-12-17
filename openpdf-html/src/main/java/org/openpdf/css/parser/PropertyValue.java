@@ -278,8 +278,8 @@ public class PropertyValue implements CSSPrimitiveValue {
         return _cssText;
     }
 
+    @SuppressWarnings("unchecked")
     public <T> List<T> getValues() {
-        //noinspection unchecked
         return unmodifiableList((List<T>) _values);
     }
 

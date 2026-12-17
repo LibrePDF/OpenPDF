@@ -143,9 +143,16 @@ public class CalculatedStyle {
     @Nullable
     private FontSpecification _font;
 
-    private CalculatedStyle(@Nullable CalculatedStyle parent) {
+    /**
+     * The values of the custom properties of the element, by name. They are those of the parent unless the
+     * element has declarations of custom properties.
+     */
+    private final Map<String, String> _customProperties;
+
+    private CalculatedStyle(@Nullable CalculatedStyle parent, Map<String, String> customProperties) {
         _derivedValuesById = new FSDerivedValue[CSSName.countCSSNames()];
         _parent = parent;
+        _customProperties = customProperties;
         // Lazily computed per-style values are never taken over from the parent style
         _border = null;
         _margin = null;
@@ -163,15 +170,27 @@ public class CalculatedStyle {
      * this for class instantiation externally.
      */
     protected CalculatedStyle() {
-        this(null);
+        this(Map.of());
+    }
+
+    /**
+     * Constructor of a style without properties and without a parent, that has custom properties.
+     *
+     * @param customProperties the values of the custom properties, by name
+     */
+    protected CalculatedStyle(Map<String, String> customProperties) {
+        this(null, customProperties);
     }
 
     /**
      * Constructor for the CalculatedStyle object. To get a derived style, use
      * the Styler objects getDerivedStyle which will cache styles
+     *
+     * @param matched the style of the element, resolved for the custom properties of the parent
      */
     private CalculatedStyle(CalculatedStyle parent, CascadedStyle matched) {
-        this(parent);
+        this(parent, matched.getCustomProperties() == null
+                ? parent._customProperties : matched.getCustomProperties());
 
         derive(matched);
 
@@ -211,7 +230,19 @@ public class CalculatedStyle {
     @CheckReturnValue
     public CalculatedStyle deriveStyle(CascadedStyle matched) {
         String fingerprint = matched.getFingerprint();
-        return _childCache.computeIfAbsent(fingerprint, (_) -> new CalculatedStyle(this, matched));
+        return _childCache.computeIfAbsent(fingerprint,
+                (_) -> new CalculatedStyle(this, matched.resolve(_customProperties)));
+    }
+
+    /**
+     * Returns the values of the custom properties of the element, such as <code>--accent</code>, by name. A
+     * declaration of the element or of its children refers to them with <code>var()</code>. A custom property
+     * that has no value is not in the map.
+     *
+     * @return the values, with the <code>var()</code> functions in them substituted. The map cannot be changed.
+     */
+    public Map<String, String> getCustomProperties() {
+        return _customProperties;
     }
 
     @Nullable
@@ -754,8 +785,36 @@ public class CalculatedStyle {
                 ! (isFloated() || isAbsolute() || isFixed() || isRunning());
     }
 
+    /**
+     * Whether the box is laid out as an inline-block. That is also the case for {@code display: inline-flex},
+     * which is an inline-block on the outside and a flex container on the inside.
+     */
     public boolean isInlineBlock() {
-        return isIdent(CSSName.DISPLAY, IdentValue.INLINE_BLOCK);
+        IdentValue display = getDisplay();
+        return display == IdentValue.INLINE_BLOCK || display == IdentValue.INLINE_FLEX;
+    }
+
+    /**
+     * Whether the box is a flex container: {@code display: flex} or {@code display: inline-flex}.
+     */
+    public boolean isFlexContainer() {
+        IdentValue display = getDisplay();
+        return display == IdentValue.FLEX || display == IdentValue.INLINE_FLEX;
+    }
+
+    /**
+     * Whether this is the style of a child of a flex container.
+     */
+    public boolean isChildOfFlexContainer() {
+        return _parent != null && _parent.isFlexContainer();
+    }
+
+    /**
+     * Whether the main axis of a flex container is the vertical one.
+     */
+    public boolean isFlexDirectionColumn() {
+        IdentValue direction = getIdent(CSSName.FLEX_DIRECTION);
+        return direction == IdentValue.COLUMN || direction == IdentValue.COLUMN_REVERSE;
     }
 
     public boolean isTable() {
@@ -894,6 +953,8 @@ public class CalculatedStyle {
             return isFloated() ||
                     position == IdentValue.ABSOLUTE || position == IdentValue.FIXED ||
                     display == IdentValue.INLINE_BLOCK || display == IdentValue.TABLE_CELL ||
+                    display == IdentValue.FLEX || display == IdentValue.INLINE_FLEX ||
+                    isChildOfFlexContainer() ||
                     ! isIdent(CSSName.OVERFLOW, IdentValue.VISIBLE);
         }
     }
@@ -1010,7 +1071,8 @@ public class CalculatedStyle {
 
     public boolean isMayCollapseMarginsWithChildren() {
         return isIdent(CSSName.OVERFLOW, IdentValue.VISIBLE) &&
-                ! (isFloated() || isAbsolute() || isFixed() || isInlineBlock());
+                ! (isFloated() || isAbsolute() || isFixed() || isInlineBlock()
+                        || isFlexContainer() || isChildOfFlexContainer());
     }
 
     public boolean isAbsFixedOrInlineBlockEquiv() {
@@ -1166,6 +1228,17 @@ public class CalculatedStyle {
         return isIdent(CSSName.TEXT_ALIGN, IdentValue.JUSTIFY) &&
                 ! (isIdent(CSSName.WHITE_SPACE, IdentValue.PRE) ||
                         isIdent(CSSName.WHITE_SPACE, IdentValue.PRE_LINE));
+    }
+
+    /**
+     * Returns the value of letter-spacing, which is the extra space after every character of a text.
+     *
+     * @return the letter-spacing, or 0 if it is "normal"
+     */
+    public float getLetterSpacing(CssContext ctx) {
+        return isIdent(CSSName.LETTER_SPACING, IdentValue.NORMAL) ?
+                0f :
+                getFloatPropertyProportionalTo(CSSName.LETTER_SPACING, 0, ctx);
     }
 
     public boolean isListMarkerInside() {
