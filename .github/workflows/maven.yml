@@ -8,7 +8,11 @@ permissions:
 jobs:
   build:
     runs-on: ${{ matrix.os }}
+    # An early access build of the JDK can be broken on one platform. Such a job is reported as failed, but it does
+    # not fail the workflow or cancel the builds with the released versions of Java.
+    continue-on-error: ${{ endsWith(matrix.java, '-ea') }}
     strategy:
+      fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
         java: [25, 27, '28-ea'] # LTS, latest release and early access
@@ -34,3 +38,11 @@ jobs:
 
       - name: Build with Maven
         run: ./mvnw -B install --file pom.xml
+
+      - name: Upload the dump files of a crashed test JVM
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: surefire-dumps-java-${{ matrix.java }}-${{ matrix.os }}
+          path: '**/target/surefire-reports/*.dump*'
+          if-no-files-found: ignore
