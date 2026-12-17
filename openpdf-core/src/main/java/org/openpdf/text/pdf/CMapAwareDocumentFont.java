@@ -121,12 +121,13 @@ public class CMapAwareDocumentFont extends DocumentFont {
      */
     private void processToUnicode() {
 
-        PdfObject toUni = fontDic.get(PdfName.TOUNICODE);
-        if (toUni != null) {
+        PdfObject toUni = PdfReader.getPdfObjectRelease(fontDic.get(PdfName.TOUNICODE));
+        // /ToUnicode must be a CMap stream; some producers write a name such as /Identity-H instead,
+        // in which case the font's encoding is used, as if there were no /ToUnicode entry
+        if (toUni instanceof PRStream) {
 
             try {
-                byte[] touni = PdfReader.getStreamBytes((PRStream) PdfReader
-                        .getPdfObjectRelease(toUni));
+                byte[] touni = PdfReader.getStreamBytes((PRStream) toUni);
 
                 CMapParser cmapParser = new CMapParser();
                 toUnicodeCmap = cmapParser
