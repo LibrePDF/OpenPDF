@@ -238,7 +238,9 @@ public class Document implements DocListener {
      * @return
      */
     public Document setGlyphLayoutManager(GlyphLayoutManager glyphLayoutManager) {
-        setGlyphSubstitutionEnabled(false); // Use either glyph substitution or GlyphLayoutManager, not both.
+        if (glyphLayoutManager != null) {
+            setGlyphSubstitutionEnabled(false); // Use either glyph substitution or GlyphLayoutManager, not both.
+        }
         this.glyphLayoutManager = glyphLayoutManager;
         return this;
     }

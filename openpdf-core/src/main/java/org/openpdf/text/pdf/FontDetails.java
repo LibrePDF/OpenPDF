@@ -285,14 +285,7 @@ class FontDetails {
      * for are left out.
      */
     private byte[] convertToBytesWithSubstitutedGlyphs(String text, String language) {
-        List<GlyphSubstitution.Glyph> glyphs = new ArrayList<>(text.length());
-        text.codePoints().forEach(codePoint -> {
-            int[] metrics = ttu.getMetricsTT(codePoint);
-            if (metrics != null) {
-                glyphs.add(new GlyphSubstitution.Glyph(metrics[0], codePoint));
-            }
-        });
-        List<GlyphSubstitution.Glyph> substituted = ttu.getGlyphSubstitution().substitute(glyphs, language);
+        List<GlyphSubstitution.Glyph> substituted = ttu.substituteGlyphs(text, language);
         int[] cids = new int[substituted.size()];
         int size = 0;
         for (GlyphSubstitution.Glyph glyph : substituted) {

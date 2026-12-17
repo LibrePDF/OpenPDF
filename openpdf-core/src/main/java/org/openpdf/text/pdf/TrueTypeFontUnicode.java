@@ -229,6 +229,13 @@ class TrueTypeFontUnicode extends TrueTypeFont implements Comparator<int[]> {
                 }
             }
         } else {
+            if (KhmerShaper.containsKhmer(text) && !getGlyphSubstitution().isEmpty()) {
+                // subscript consonants and vowel signs are narrower than the characters they are written with
+                for (GlyphSubstitution.Glyph glyph : substituteGlyphs(text, null)) {
+                    total += getGlyphWidth(glyph.code());
+                }
+                return total;
+            }
             int len = text.length();
             for (int k = 0; k < len; ++k) {
                 if (Utilities.isSurrogatePair(text, k)) {
@@ -240,6 +247,33 @@ class TrueTypeFontUnicode extends TrueTypeFont implements Comparator<int[]> {
             }
         }
         return total;
+    }
+
+    /**
+     * Converts a text to the glyphs of the font after its glyph substitution, with the characters of Khmer
+     * syllables in the order they are written.
+     *
+     * @param text     the text
+     * @param language the language of the text, an OpenType language tag, or {@code null} for the default
+     * @return the glyphs; characters the font has no glyph for are left out
+     */
+    List<GlyphSubstitution.Glyph> substituteGlyphs(String text, String language) {
+        List<GlyphSubstitution.Glyph> glyphs;
+        if (KhmerShaper.containsKhmer(text)) {
+            glyphs = KhmerShaper.glyphs(text, codePoint -> {
+                int[] metrics = getMetricsTT(codePoint);
+                return metrics == null ? -1 : metrics[0];
+            });
+        } else {
+            glyphs = new ArrayList<>(text.length());
+            text.codePoints().forEach(codePoint -> {
+                int[] metrics = getMetricsTT(codePoint);
+                if (metrics != null) {
+                    glyphs.add(new GlyphSubstitution.Glyph(metrics[0], codePoint));
+                }
+            });
+        }
+        return getGlyphSubstitution().substitute(glyphs, language);
     }
 
     int[][] getSentenceMissingCmap(String text, GlyphVector glyphVector) {
@@ -749,14 +783,14 @@ class TrueTypeFontUnicode extends TrueTypeFont implements Comparator<int[]> {
     GlyphSubstitution getGlyphSubstitution() {
         GlyphSubstitution result = glyphSubstitution;
         if (result == null) {
-            result = GlyphSubstitution.of(readGsubTable());
+            result = GlyphSubstitution.of(readTable("GSUB"), readTable("GDEF"));
             glyphSubstitution = result;
         }
         return result;
     }
 
-    private byte[] readGsubTable() {
-        int[] location = tables == null ? null : tables.get("GSUB");
+    private byte[] readTable(String name) {
+        int[] location = tables == null ? null : tables.get(name);
         if (location == null || location[1] <= 0) {
             return null;
         }
