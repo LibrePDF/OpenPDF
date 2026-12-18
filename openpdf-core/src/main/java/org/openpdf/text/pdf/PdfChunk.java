@@ -556,6 +556,9 @@ public class PdfChunk {
             return null;
         }
 
+        // a Khmer syllable is kept together
+        currentPosition = KhmerShaper.syllableStart(value, currentPosition);
+
         // otherwise, the string has to be truncated
         //currentPosition -= 2;
         // we have to chop off minimum 1 character from the chunk

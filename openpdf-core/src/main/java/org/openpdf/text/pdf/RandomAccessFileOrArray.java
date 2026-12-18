@@ -381,6 +381,9 @@ public class RandomAccessFileOrArray implements DataInput, Closeable {
 
     public void seek(long pos) throws IOException {
         pos += startOffset;
+        if (pos < 0) {
+            throw new IOException("Negative seek offset " + pos);
+        }
         isBack = false;
         if (arrayIn == null) {
             if (plainRandomAccess) {
@@ -389,7 +392,7 @@ public class RandomAccessFileOrArray implements DataInput, Closeable {
                 openMappedFile().seek(pos);
             }
         } else {
-            arrayInPtr = (int) pos;
+            arrayInPtr = (int) Math.min(pos, Integer.MAX_VALUE);
         }
     }
 
