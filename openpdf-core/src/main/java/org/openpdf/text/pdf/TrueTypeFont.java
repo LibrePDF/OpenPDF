@@ -59,6 +59,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 
 /**
@@ -203,6 +204,11 @@ class TrueTypeFont extends BaseFont {
     protected int[] GlyphWidths;
 
     protected int[][] bboxes;
+
+    private static final int[] NO_BBOX = new int[0];
+    /** The bounding boxes of the glyphs of a font with CFF outlines that were asked for. */
+    private final Map<Integer, int[]> cffBBoxes = new ConcurrentHashMap<>();
+    private CFFGlyphBounds cffGlyphBounds;
     /**
      * The map containing the code information for the table 'cmap', encoding 1.0. The key is the code and the value is
      * an <CODE>int[2]</CODE> where position 0 is the glyph number and position 1 is the glyph width normalized to 1000
@@ -667,6 +673,14 @@ class TrueTypeFont extends BaseFont {
                 readCMaps();
                 readKerning();
                 readBbox();
+                if (cff && !embedded && cffOffset >= 0 && cffLength >= 0
+                        && (long) cffOffset + cffLength <= rf.length()) {
+                    // the font file is not kept, so the outlines are read now
+                    byte[] table = new byte[cffLength];
+                    rf.seek(cffOffset);
+                    rf.readFully(table);
+                    cffGlyphBounds = new CFFGlyphBounds(table);
+                }
             }
         } finally {
             if (rf != null) {
@@ -1738,10 +1752,54 @@ class TrueTypeFont extends BaseFont {
             return null;
         }
         int[] metric = map.get(c);
-        if (metric == null || bboxes == null) {
+        if (metric == null) {
             return null;
         }
-        return bboxes[metric[0]];
+        return getGlyphBBox(metric[0]);
+    }
+
+    /**
+     * Gets the bounding box of the contours of a glyph. A TrueType font has it in the table 'glyf'. For a font with
+     * CFF outlines it is calculated from the outlines when it is first asked for.
+     *
+     * @param glyph the glyph index
+     * @return the box as [llx, lly, urx, ury] in normalized 1000 units, or {@code null} if the glyph has no contours
+     */
+    int[] getGlyphBBox(int glyph) {
+        if (bboxes != null) {
+            return bboxes[glyph];
+        }
+        if (!cff) {
+            return null;
+        }
+        int[] bbox = cffBBoxes.computeIfAbsent(glyph, this::readCffGlyphBBox);
+        return bbox == NO_BBOX ? null : bbox;
+    }
+
+    private int[] readCffGlyphBBox(int glyph) {
+        double[] bounds = getCffGlyphBounds().getBounds(glyph);
+        if (bounds == null || head.unitsPerEm <= 0) {
+            return NO_BBOX;
+        }
+        double scale = 1000d / head.unitsPerEm;
+        return new int[]{
+                (int) Math.floor(bounds[0] * scale),
+                (int) Math.floor(bounds[1] * scale),
+                (int) Math.ceil(bounds[2] * scale),
+                (int) Math.ceil(bounds[3] * scale)};
+    }
+
+    private synchronized CFFGlyphBounds getCffGlyphBounds() {
+        if (cffGlyphBounds == null) {
+            byte[] table;
+            try {
+                table = readCffFont();
+            } catch (IOException | RuntimeException e) {
+                table = new byte[0];
+            }
+            cffGlyphBounds = new CFFGlyphBounds(table);
+        }
+        return cffGlyphBounds;
     }
 
     /**
