@@ -726,6 +726,48 @@ public class PdfPTable implements LargeElement {
      */
     public float writeSelectedRows(int colStart, int colEnd, int rowStart, int rowEnd, float xPos, float yPos,
             PdfContentByte[] canvases) {
+        return writeRows(colStart, colEnd, rowStart, rowEnd, xPos, yPos, canvases, false);
+    }
+
+    /**
+     * Writes the rows of a page that {@link ColumnText} assembled for the table. These rows are already adjusted for
+     * the cells that span rows: a repeated header can end a span before the body does, and a continuation can start
+     * partway through one, so the rows of the selection must not be adjusted again.
+     *
+     * @param x        the x write coordinate
+     * @param y        the y write coordinate
+     * @param canvas   the <CODE>PdfContentByte</CODE> the rows are written to when <CODE>canvases</CODE> is null
+     * @param canvases an array of 4 <CODE>PdfContentByte</CODE> obtained from <CODE>beginWritingRows()</CODE>, or
+     *                 null to write to <CODE>canvas</CODE>
+     * @return the y coordinate position of the bottom of the last row
+     * @see #beginWritingRows(org.openpdf.text.pdf.PdfContentByte)
+     */
+    float writePageRows(float x, float y, PdfContentByte canvas, PdfContentByte[] canvases) {
+        PdfContentByte[] layers = canvases != null ? canvases : beginWritingRows(canvas);
+        float bottom = writeRows(0, -1, 0, -1, x, y, layers, true);
+        if (canvases == null) {
+            endWritingRows(layers);
+        }
+        return bottom;
+    }
+
+    /**
+     * Writes the selected rows and columns to the document.
+     *
+     * @param colStart           the first column to be written, zero index
+     * @param colEnd             the last column to be written + 1. If it is -1 all the columns to the end are written
+     * @param rowStart           the first row to be written, zero index
+     * @param rowEnd             the last row to be written + 1. If it is -1 all the rows to the end are written
+     * @param xPos               the x write coordinate
+     * @param yPos               the y write coordinate
+     * @param canvases           an array of 4 <CODE>PdfContentByte</CODE> obtained from
+     *                           <CODE>beginWritingRows()</CODE>
+     * @param rowsAlreadyAdjusted whether the rows are already adjusted for cells that span rows, as the rows that
+     *                           {@link ColumnText} assembles for a page are
+     * @return the y coordinate position of the bottom of the last row
+     */
+    private float writeRows(int colStart, int colEnd, int rowStart, int rowEnd, float xPos, float yPos,
+            PdfContentByte[] canvases, boolean rowsAlreadyAdjusted) {
         if (totalWidth <= 0) {
             throw new RuntimeException(
                     MessageLocalization.getComposedMessage("the.table.width.must.be.greater.than.zero"));
@@ -758,7 +800,7 @@ public class PdfPTable implements LargeElement {
 
         float yPosStart = yPos;
         for (int k = rowStart; k < rowEnd; ++k) {
-            PdfPRow row = rows.get(k);
+            PdfPRow row = rowsAlreadyAdjusted ? rows.get(k) : rowForWriting(k, rowEnd);
             if (row != null) {
                 row.writeCells(colStart, colEnd, xPos, yPos, canvases);
                 yPos -= row.getMaxHeights();
@@ -781,6 +823,27 @@ public class PdfPTable implements LargeElement {
         }
 
         return yPos;
+    }
+
+    /**
+     * Gets the row to write for a row of the selection: a copy with the heights of the following rows added to the
+     * cells that span them, as {@link #getRows(int, int)} makes for the rows of a page, when the row has such a cell.
+     *
+     * @param index the index of the row
+     * @param end   the first row that isn't part of the selection
+     * @return the row to write, or null when there is no row at the index
+     */
+    private PdfPRow rowForWriting(int index, int end) {
+        PdfPRow row = rows.get(index);
+        if (row == null) {
+            return null;
+        }
+        for (PdfPCell cell : row.getCells()) {
+            if (cell != null && cell.getRowspan() > 1) {
+                return adjustCellsInRow(index, end);
+            }
+        }
+        return row;
     }
 
     /**

@@ -1618,11 +1618,7 @@ public class ColumnText {
                     }
 
                     // now we render the rows of the new table
-                    if (canvases != null) {
-                        nt.writeSelectedRows(0, -1, x1, yLineWrite, canvases);
-                    } else {
-                        nt.writeSelectedRows(0, -1, x1, yLineWrite, canvas);
-                    }
+                    nt.writePageRows(x1, yLineWrite, canvas, canvases);
                     if (table.isExtendLastRow(newPageFollows)) {
                         last.setMaxHeights(rowHeight);
                     }
