@@ -49,14 +49,10 @@ class TableImageCellTest {
      */
     private static final float COLUMN_WIDTH = (PageSize.A4.getWidth() - 72) / 2;
     private static final Font FONT = font();
-    /**
-     * Baseline of the first line of the paragraph after the table, as it is drawn by the current code.
-     */
-    private static final float AFTER_TABLE_BASELINE = PAGE_TOP - TEXT_ROW_HEIGHT - 150 - 18;
 
     @Test
     void imageIsDrawnInsideTheCell() throws Exception {
-        PageGeometry page = PageGeometry.of(documentWithImageCells(150, 150, VerticalAlignment.CENTER));
+        PageGeometry page = PageGeometry.from(documentWithImageCells(150, 150, VerticalAlignment.CENTER));
 
         // the image cells form the second row of the table, each as high as its image
         Assertions.assertThat(page.imageBottom(centeredImageX(36, 150))).isCloseTo(PAGE_TOP - TEXT_ROW_HEIGHT - 150,
@@ -78,7 +74,7 @@ class TableImageCellTest {
     void imageKeepsItsVerticalAlignmentInsideTheCell(VerticalAlignment alignment, float expectedBottom,
             float expectedTop) throws Exception {
         // the image in the right cell is 50 points taller, so the row is higher than the image in the left cell
-        PageGeometry page = PageGeometry.of(documentWithImageCells(150, 200, alignment));
+        PageGeometry page = PageGeometry.from(documentWithImageCells(150, 200, alignment));
 
         Assertions.assertThat(page.imageBottom(centeredImageX(36, 150))).isCloseTo(expectedBottom,
                 Assertions.within(0.01f));
@@ -88,13 +84,13 @@ class TableImageCellTest {
 
     @Test
     void textIsNotMoved() throws Exception {
-        PageGeometry page = PageGeometry.of(documentWithImageCells(150, 150, VerticalAlignment.CENTER));
+        PageGeometry page = PageGeometry.from(documentWithImageCells(150, 150, VerticalAlignment.CENTER));
 
         // the text of the first row has its baseline at the bottom of its line, moved up by the room for the descender
         Assertions.assertThat(page.baselineOf("Picture left:")).isCloseTo(PAGE_TOP + 5 - TEXT_ROW_HEIGHT,
                 Assertions.within(0.01f));
-        // the paragraph after the table starts below the table
-        Assertions.assertThat(page.baselineOf("After the table")).isCloseTo(AFTER_TABLE_BASELINE,
+        // the paragraph after the table starts one line of text below the table, as the current code draws it
+        Assertions.assertThat(page.baselineOf("After the table")).isCloseTo(PAGE_TOP - TEXT_ROW_HEIGHT - 150 - 18,
                 Assertions.within(0.01f));
     }
 
@@ -165,10 +161,7 @@ class TableImageCellTest {
         private final List<String> texts = new ArrayList<>();
         private final List<Float> baselines = new ArrayList<>();
 
-        private PageGeometry() {
-        }
-
-        private static PageGeometry of(byte[] document) throws IOException {
+        private static PageGeometry from(byte[] document) throws IOException {
             PdfReader reader = new PdfReader(document);
             PdfDictionary xObjects = reader.getPageN(1).getAsDict(PdfName.RESOURCES).getAsDict(PdfName.XOBJECT);
             PageGeometry page = new PageGeometry();
