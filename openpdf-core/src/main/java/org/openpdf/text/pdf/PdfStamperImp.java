@@ -58,7 +58,6 @@ import org.openpdf.text.pdf.collection.PdfCollection;
 import org.openpdf.text.pdf.interfaces.PdfViewerPreferences;
 import org.openpdf.text.pdf.internal.PdfViewerPreferencesImp;
 import org.openpdf.text.xml.xmp.XmpReader;
-import java.awt.geom.AffineTransform;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
@@ -1006,13 +1005,8 @@ class PdfStamperImp extends PdfWriter {
                 }
 
                 boolean transformNeeded = false;
-                double rotation = 0;
-                //usually using the MK value will render the correct result because the annotation matrix usually is built according to the MK/R value.
-                //if there is a problem with the rotation a mechanism based on the matrix of the appearance as described in ISO 32000-2:2020 section 12.5.5. should be used
-                if (merged.getAsDict(PdfName.MK) != null && merged.getAsDict(PdfName.MK).get(PdfName.R) != null) {
-                    rotation = merged.getAsDict(PdfName.MK).getAsNumber(PdfName.R).floatValue();
-                }
-
+                // matrix that fits the appearance box into the annotation rectangle
+                float[] fitMatrix = null;
                 if (this.acroFields.isGenerateAppearances() && appStream != null) {
 
                     PdfArray bboxRaw = appStream.getAsArray(PdfName.BBOX);
@@ -1020,24 +1014,7 @@ class PdfStamperImp extends PdfWriter {
 
                     if (bboxRaw != null && rectRaw != null) {
                         transformNeeded = true;
-                        PdfRectangle bbox = new PdfRectangle(bboxRaw);
-                        PdfRectangle rect = new PdfRectangle(rectRaw);
-
-                        float rectWidth = rect.width();
-                        float rectHeight = rect.height();
-
-                        //Switches width and height if the rotation is an odd multiple of 90 degrees
-                        if (Math.abs(rotation) > 0 && rotation % 180 != 0 && rotation % 90 == 0) {
-                            rectWidth = rect.height();
-                            rectHeight = rect.width();
-                        }
-
-                        float scaleFactorWidth = Math.abs(bbox.width() != 0 ? rectWidth / bbox.width() : 1.0f);
-                        float scaleFactorHeight = Math.abs(bbox.height() != 0 ? rectHeight / bbox.height() : 1.0f);
-
-                        PdfArray array = new PdfArray(new float[]{scaleFactorWidth, 0, 0, scaleFactorHeight, 0, 0});
-                        appStream.put(PdfName.MATRIX, array);
-                        markUsed(appStream);
+                        fitMatrix = getAppearanceFitMatrix(bboxRaw, rectRaw, appStream.getAsArray(PdfName.MATRIX));
                     }
                 }
 
@@ -1075,27 +1052,10 @@ class PdfStamperImp extends PdfWriter {
                         cb.setLiteral("Q ");
 
                         if (transformNeeded) {
-                            AffineTransform transform = new AffineTransform();
-                            double x = box.getLeft();
-                            double y = box.getBottom();
-
-                            rotation = rotation % 360;
-                            if (rotation == 90 || rotation == 180) {
-                                x += box.getWidth();
-                            }
-                            if (rotation == 180 || rotation == 270) {
-                                y += box.getHeight();
-                            }
-
-                            transform.translate(x, y);
-
-                            //before applying the rotation convert from degree to radiant
-                            transform.rotate(Math.toRadians(rotation));
-
-                            // rotation matrix
-                            double[] matrix = new double[6];
-                            transform.getMatrix(matrix);
-                            cb.addTemplate(app, matrix[0], matrix[1], matrix[2], matrix[3], matrix[4], matrix[5]);
+                            // The /Matrix of the appearance stays in the appearance and is applied after the fit
+                            // matrix, so a rotation of the appearance is neither lost nor applied twice.
+                            cb.addTemplate(app, fitMatrix[0], fitMatrix[1], fitMatrix[2], fitMatrix[3],
+                                    fitMatrix[4], fitMatrix[5]);
                         } else {
                             //when objReal is an PdfIndirectReference then it was just created (thus it doesn't need to be corrected
                             if (!(objReal instanceof PdfIndirectReference)) {
@@ -1204,6 +1164,60 @@ class PdfStamperImp extends PdfWriter {
             }
             eliminateAcroformObjects();
         }
+    }
+
+    /**
+     * Returns the matrix A of the algorithm "Appearance streams" of ISO 32000-2, 2020, section 12.5.5. The bounding
+     * box of an appearance is transformed with the matrix of the appearance, and the smallest upright rectangle
+     * around the result, the appearance box, is scaled and translated to the edges of the rectangle of the
+     * annotation. The matrix of the appearance itself is not part of the result.
+     *
+     * @param bbox   the /BBox of the appearance
+     * @param rect   the /Rect of the annotation
+     * @param matrix the /Matrix of the appearance, or null when it has none
+     * @return the matrix that maps the appearance box onto the rectangle of the annotation
+     */
+    private static float[] getAppearanceFitMatrix(PdfArray bbox, PdfArray rect, PdfArray matrix) {
+        float[] identity = {1, 0, 0, 1, 0, 0};
+        float[] appearanceMatrix = new float[6];
+        for (int i = 0; i < 6; i++) {
+            float value = identity[i];
+            if (matrix != null) {
+                PdfObject entry = PdfReader.getPdfObjectRelease(matrix.getPdfObject(i));
+                if (entry instanceof PdfNumber number) {
+                    value = number.floatValue();
+                }
+            }
+            appearanceMatrix[i] = Float.isFinite(value) ? value : identity[i];
+        }
+        float a = appearanceMatrix[0];
+        float b = appearanceMatrix[1];
+        float c = appearanceMatrix[2];
+        float d = appearanceMatrix[3];
+        float e = appearanceMatrix[4];
+        float f = appearanceMatrix[5];
+
+        Rectangle appearanceBBox = PdfReader.getNormalizedRectangle(bbox);
+        Rectangle box = PdfReader.getNormalizedRectangle(rect);
+        float minX = Float.MAX_VALUE;
+        float minY = Float.MAX_VALUE;
+        float maxX = -Float.MAX_VALUE;
+        float maxY = -Float.MAX_VALUE;
+        for (int corner = 0; corner < 4; corner++) {
+            float x = (corner == 1 || corner == 2) ? appearanceBBox.getRight() : appearanceBBox.getLeft();
+            float y = corner >= 2 ? appearanceBBox.getTop() : appearanceBBox.getBottom();
+            float transformedX = a * x + c * y + e;
+            float transformedY = b * x + d * y + f;
+            minX = Math.min(minX, transformedX);
+            minY = Math.min(minY, transformedY);
+            maxX = Math.max(maxX, transformedX);
+            maxY = Math.max(maxY, transformedY);
+        }
+        float width = maxX - minX;
+        float height = maxY - minY;
+        float scaleX = width != 0 ? box.getWidth() / width : 1;
+        float scaleY = height != 0 ? box.getHeight() / height : 1;
+        return new float[]{scaleX, 0, 0, scaleY, box.getLeft() - minX * scaleX, box.getBottom() - minY * scaleY};
     }
 
     private void removeFlattenedWidgetsFromStructureTree(
