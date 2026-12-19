@@ -49,6 +49,10 @@ class TableImageCellTest {
      */
     private static final float COLUMN_WIDTH = (PageSize.A4.getWidth() - 72) / 2;
     private static final Font FONT = font();
+    /**
+     * Baseline of the first line of the paragraph after the table, as it is drawn by the current code.
+     */
+    private static final float AFTER_TABLE_BASELINE = PAGE_TOP - TEXT_ROW_HEIGHT - 150 - 18;
 
     @Test
     void imageIsDrawnInsideTheCell() throws Exception {
@@ -93,11 +97,6 @@ class TableImageCellTest {
         Assertions.assertThat(page.baselineOf("After the table")).isCloseTo(AFTER_TABLE_BASELINE,
                 Assertions.within(0.01f));
     }
-
-    /**
-     * Baseline of the first line of the paragraph after the table, as it is drawn by the current code.
-     */
-    private static final float AFTER_TABLE_BASELINE = PAGE_TOP - TEXT_ROW_HEIGHT - 150 - 18;
 
     private static Font font() {
         try {
@@ -166,15 +165,17 @@ class TableImageCellTest {
         private final List<String> texts = new ArrayList<>();
         private final List<Float> baselines = new ArrayList<>();
 
-        static PageGeometry of(byte[] document) throws IOException {
+        private PageGeometry() {
+        }
+
+        private static PageGeometry of(byte[] document) throws IOException {
             PdfReader reader = new PdfReader(document);
             PdfDictionary xObjects = reader.getPageN(1).getAsDict(PdfName.RESOURCES).getAsDict(PdfName.XOBJECT);
             PageGeometry page = new PageGeometry();
             PdfContentParser parser = new PdfContentParser(new PRTokeniser(reader.getPageContent(1)));
             List<PdfObject> operands = new ArrayList<>();
             float[] cm = {1, 0, 0, 1, 0, 0};
-            float lineMatrixX = 0;
-            float lineMatrixY = 0;
+            float baseline = 0;
             while (parser.parse(operands).size() > 0) {
                 String operator = operands.getLast().toString();
                 switch (operator) {
@@ -190,21 +191,13 @@ class TableImageCellTest {
                             page.images.add(cm.clone());
                         }
                     }
-                    case "BT" -> {
-                        lineMatrixX = 0;
-                        lineMatrixY = 0;
-                    }
-                    case "Td", "TD" -> {
-                        lineMatrixX += ((PdfNumber) operands.get(0)).floatValue();
-                        lineMatrixY += ((PdfNumber) operands.get(1)).floatValue();
-                    }
-                    case "Tm" -> {
-                        lineMatrixX = ((PdfNumber) operands.get(4)).floatValue();
-                        lineMatrixY = ((PdfNumber) operands.get(5)).floatValue();
-                    }
+                    // the operators move the start of the line of text, the line matrix
+                    case "BT" -> baseline = 0;
+                    case "Td", "TD" -> baseline += ((PdfNumber) operands.get(1)).floatValue();
+                    case "Tm" -> baseline = ((PdfNumber) operands.get(5)).floatValue();
                     case "Tj", "TJ" -> {
                         page.texts.add(text(operands));
-                        page.baselines.add(lineMatrixY);
+                        page.baselines.add(baseline);
                     }
                     default -> {
                         // the other operators do not place anything this test looks at
@@ -225,12 +218,12 @@ class TableImageCellTest {
             return text.toString();
         }
 
-        float imageBottom(float x) {
+        private float imageBottom(float x) {
             float[] image = imageAt(x);
             return image[5];
         }
 
-        float imageTop(float x) {
+        private float imageTop(float x) {
             float[] image = imageAt(x);
             return image[5] + image[3];
         }
@@ -241,7 +234,7 @@ class TableImageCellTest {
             return candidates.get(0);
         }
 
-        float baselineOf(String text) {
+        private float baselineOf(String text) {
             int index = texts.indexOf(text);
             Assertions.assertThat(index).isNotNegative();
             return baselines.get(index);
