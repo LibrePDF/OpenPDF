@@ -33,6 +33,7 @@ package org.openpdf.text.pdf.parser;
 
 import org.openpdf.text.pdf.PdfReader;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 /**
@@ -119,7 +120,7 @@ public class MarkedUpTextAssembler implements TextAssembler {
      *
      */
     private void clearAccumulator() {
-        for (TextAssemblyBuffer partialWord : partialWords) {
+        for (TextAssemblyBuffer partialWord : fragmentsInReadingOrder(partialWords)) {
             // Visit each partialWord, calling renderText
             partialWord.assemble(this);
         }
@@ -128,6 +129,111 @@ public class MarkedUpTextAssembler implements TextAssembler {
             result.add(inProgress.getFinalText(reader, page, this, usePdfMarkupElements));
             inProgress = null;
         }
+    }
+
+    /**
+     * Content streams may draw the words of a line in an order that differs from the order a reader sees
+     * (for example, each styled run of a line drawn in its own BT/ET block, positioned absolutely). Within
+     * one marked-content context, group the fragments into lines and reorder a line only when its stream
+     * order contradicts every natural reading order: monotone sequences (left-to-right or right-to-left)
+     * are kept as drawn, a jumbled sequence of a horizontal line is sorted by ascending x.
+     *
+     * @param partialWords fragments of one marked-content context, in content-stream order
+     * @return the same fragments, with jumbled horizontal lines reordered by x position
+     */
+    private static List<TextAssemblyBuffer> fragmentsInReadingOrder(List<TextAssemblyBuffer> partialWords) {
+        List<ParsedTextImpl> fragments = new ArrayList<>(partialWords.size());
+        for (TextAssemblyBuffer buffer : partialWords) {
+            if (!(buffer instanceof ParsedTextImpl)) {
+                // unexpected fragment type: keep content-stream order
+                return partialWords;
+            }
+            fragments.add((ParsedTextImpl) buffer);
+        }
+        List<TextAssemblyBuffer> ordered = new ArrayList<>(partialWords.size());
+        int start = 0;
+        while (start < fragments.size()) {
+            int end = start + 1;
+            while (end < fragments.size() && !startsNewLine(fragments.get(end - 1), fragments.get(end))) {
+                end++;
+            }
+            ordered.addAll(lineInReadingOrder(fragments.subList(start, end)));
+            start = end;
+        }
+        return ordered;
+    }
+
+    /**
+     * Reorder one line of fragments when the content stream drew it out of visual order. Lines whose x
+     * positions already form a monotone sequence (in stream order) are returned unchanged, whether they
+     * run left-to-right or right-to-left. A small backward step is not a contradiction: combining marks
+     * and kerned runs are drawn over, or just behind, the glyph they belong to, so a step is tolerated
+     * when it stays within the width of the fragment it follows (or half a space width).
+     *
+     * @param line fragments on one baseline, in content-stream order
+     * @return the fragments in x order if the line was jumbled, otherwise in stream order
+     */
+    private static List<? extends TextAssemblyBuffer> lineInReadingOrder(List<ParsedTextImpl> line) {
+        if (!isHorizontalText(line)) {
+            return line;
+        }
+        boolean ascending = true;
+        boolean descending = true;
+        float previousX = line.get(0).getStartPoint().get(0);
+        float previousWidth = 0f;
+        float previousSsw = 0f;
+        for (int i = 1; i < line.size(); i++) {
+            ParsedTextImpl fragment = line.get(i);
+            float currentX = fragment.getStartPoint().get(0);
+            float jitter = Math.max(previousWidth,
+                    0.5f * Math.max(previousSsw, fragment.getSingleSpaceWidth()));
+            if (currentX < previousX - jitter) {
+                ascending = false;
+            }
+            if (currentX > previousX + jitter) {
+                descending = false;
+            }
+            previousX = currentX;
+            previousWidth = fragment.getEndPoint().get(0) - currentX;
+            previousSsw = fragment.getSingleSpaceWidth();
+        }
+        if (ascending || descending) {
+            return line;
+        }
+        List<ParsedTextImpl> sorted = new ArrayList<>(line);
+        // a trailing space belongs to the word it follows: rank it with that word, so that the next run
+        // starting inside the space advance is not ranked before the space
+        sorted.sort(Comparator.comparingDouble(
+                word -> word.getStartPoint().get(0) - (isWhitespaceOnly(word) ? word.getSingleSpaceWidth() : 0f)));
+        return sorted;
+    }
+
+    /**
+     * Whether the fragment carries no visible characters, only spaces.
+     *
+     * @param fragment a word fragment
+     * @return true if its text is only whitespace
+     */
+    private static boolean isWhitespaceOnly(ParsedTextImpl fragment) {
+        String text = fragment.getText();
+        return text != null && !text.isEmpty() && text.trim().isEmpty();
+    }
+
+    /**
+     * Whether every fragment of the line advances horizontally (baseline parallel to the x axis), so that
+     * x position is a safe ordering key. Rotated or vertical text keeps its content-stream order.
+     *
+     * @param line fragments on one baseline
+     * @return true if the text direction is horizontal
+     */
+    private static boolean isHorizontalText(List<ParsedTextImpl> line) {
+        for (ParsedTextImpl fragment : line) {
+            Vector direction = fragment.getBaseline().subtract(fragment.getStartPoint());
+            if (Math.abs(direction.get(1)) > Math.abs(direction.get(0)) * 0.01f) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private FinalText concatenateResult(String containingElementName) {
@@ -227,8 +333,20 @@ public class MarkedUpTextAssembler implements TextAssembler {
             }
             inProgress = partialWord;
             // System.out.println("<< Hard Return >>");
-        } else if (spacing < partialWord.getSingleSpaceWidth() / 2.3 || inProgress.shouldNotSplit()) {
+        } else if (spacing < partialWord.getSingleSpaceWidth() / 2.3) {
             inProgress = new Word(inProgress.getText() + partialWord.getText().trim(),
+                    partialWord.getAscent(),
+                    partialWord.getDescent(),
+                    lastStart,
+                    partialWord.getEndPoint(),
+                    inProgress.getBaseline(),
+                    partialWord.getSingleSpaceWidth(),
+                    inProgress.shouldNotSplit(),
+                    inProgress.breakBefore());
+        } else if (inProgress.shouldNotSplit() && spacing <= partialWord.getSingleSpaceWidth() * 1.001f) {
+            // a complete word may still absorb the next fragment of the same run, but the word boundary
+            // recorded by the gap must not be lost: keep one space if neither side already has one.
+            inProgress = new Word(joinWithWordBoundary(inProgress.getText(), partialWord.getText()),
                     partialWord.getAscent(),
                     partialWord.getDescent(),
                     lastStart,
@@ -241,6 +359,25 @@ public class MarkedUpTextAssembler implements TextAssembler {
             result.add(inProgress.getFinalText(reader, page, this, usePdfMarkupElements));
             inProgress = partialWord;
         }
+    }
+
+    /**
+     * Concatenates a fragment that follows within one space width of a complete word. If neither the kept
+     * text nor the new fragment carries the space recorded by the gap between them, insert one, so that
+     * "one" and "three" drawn as separate runs do not become "onethree".
+     *
+     * @param left  text kept so far
+     * @param right text of the following fragment, possibly starting with the space that preceded it
+     * @return the joined text, with a single word boundary
+     */
+    private static String joinWithWordBoundary(String left, String right) {
+        String trimmedRight = right.trim();
+        if (trimmedRight.isEmpty()) {
+            return left;
+        }
+        boolean boundaryPresent = !left.isEmpty() && (Character.isWhitespace(left.charAt(left.length() - 1))
+                || Character.isWhitespace(right.charAt(0)));
+        return boundaryPresent ? left + trimmedRight : left + ' ' + trimmedRight;
     }
 
     /**
