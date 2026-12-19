@@ -460,7 +460,12 @@ public class PdfDocument extends Document {
                     } else {
                         line.add(chunk);
                     }
-                    pageEmpty = false;
+                    // only a chunk that was placed on the page marks it as non-empty; the empty rest of a
+                    // line break renders nothing, and a page that received nothing visible must stay empty
+                    // so that the next newPage() skips it instead of writing a blank page
+                    if (line.size() > 0) {
+                        pageEmpty = false;
+                    }
                     if (chunk.isAttribute(Chunk.NEWPAGE)) {
                         newPage();
                     }
