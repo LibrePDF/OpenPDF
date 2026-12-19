@@ -3078,8 +3078,10 @@ public class PdfDocument extends Document {
 
                 // if there is still text to render we render it
                 if (lines != null && !lines.isEmpty()) {
-                    // we write the text
-                    float cellTop = cell.getTop(ctx.pagetop - ctx.oldHeight - 5f/*adjust for decent size*/);
+                    // we write the text. A line of text starts 5 points higher so that its descender stays inside the
+                    // cell. A line that only draws an image fills its whole height, so the image is not moved.
+                    float textOffset = isImageLine(lines.get(0)) ? 0f : 5f;
+                    float cellTop = cell.getTop(ctx.pagetop - ctx.oldHeight - textOffset);
                     text.moveText(0, cellTop);
                     float cellDisplacement = flushLines() - cellTop;
 
@@ -3111,6 +3113,17 @@ public class PdfDocument extends Document {
 
             }
         }
+    }
+
+    /**
+     * Returns whether a line of a table cell consists of one image and nothing else.
+     *
+     * @param line the line
+     * @return true if the line only draws an image
+     */
+    private static boolean isImageLine(PdfLine line) {
+        PdfChunk chunk = line.getChunk(0);
+        return line.size() == 1 && chunk != null && chunk.isImage();
     }
 
     /**
