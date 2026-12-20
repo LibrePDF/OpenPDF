@@ -69,6 +69,8 @@ public class GlyphLayoutBidi {
             document.open();
             document.add(new Chunk(INTRO_TEXT + "Fonts: Noto Sans, Noto Sans Arabic\n\n", sans));
 
+            document.add(new Chunk("نحن الآن في شهر رمضان 1447 هجري\n", sansArabic));
+
             document.add(new Chunk("Guten Tag ", sans));
             document.add(new Chunk("السلام عليكم", sansArabic));
             document.add(new Chunk(" Good afternoon", sans));
