@@ -469,7 +469,7 @@ class ArlingtonModelConformanceTest {
 
     /**
      * OpenPDF writes the resources of the appearance of a form field as a {@code DR} entry of the field, which the
-     * model has for the interactive form only, and a radio button group has no default appearance.
+     * model has for the interactive form only.
      */
     @ParameterizedTest
     @CsvSource({"1.4, ARLINGTON1_4", "1.7, ARLINGTON1_7", "2.0, ARLINGTON2_0"})
@@ -506,7 +506,7 @@ class ArlingtonModelConformanceTest {
 
         assertThat(ruleIds(pdf, flavour)).containsExactlyInAnyOrder("AnnotWidgetFieldTx-1",
                 "AnnotWidgetFieldChoice-1", "AnnotWidgetFieldBtnCheckbox-1", "AnnotWidgetFieldBtnPush-1",
-                "AnnotWidget-1", "FieldBtnRadio-DA-7");
+                "AnnotWidget-1");
     }
 
     /**
