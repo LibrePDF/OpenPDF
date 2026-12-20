@@ -348,10 +348,11 @@ public class GlyphLayoutFontManager {
      */
     protected static String fontKey(byte[] fontBytes) {
         byte[] digest = null;
+        final String algorithm = "SHA-256";
         try {
-            digest = MessageDigest.getInstance("SHA-256").digest(fontBytes);
+            digest = MessageDigest.getInstance(algorithm).digest(fontBytes);
         } catch (NoSuchAlgorithmException e) {
-            throw new RuntimeException(e);
+            throw new IllegalStateException(algorithm + "not available", e);
         }
         StringBuilder key = new StringBuilder(digest.length * 2);
 

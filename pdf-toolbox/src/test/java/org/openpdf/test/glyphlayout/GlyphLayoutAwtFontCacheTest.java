@@ -44,7 +44,6 @@ import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
 import java.awt.Font;
-import java.awt.FontFormatException;
 import java.io.IOException;
 import java.io.InputStream;
 import org.junit.jupiter.api.Test;
@@ -66,10 +65,9 @@ class GlyphLayoutAwtFontCacheTest {
      * once.
      *
      * @throws IOException
-     * @throws FontFormatException
      */
     @Test
-    void testCachingSameFont() throws IOException, FontFormatException, FontLoadException {
+    void testCachingSameFont() throws IOException, FontLoadException {
         final int n = 2;
         Font[] awtFonts = new Font[n];
         for (int i = 0; i < n; i++) {
@@ -92,15 +90,14 @@ class GlyphLayoutAwtFontCacheTest {
      * once.
      *
      * @throws IOException
-     * @throws FontFormatException
      */
     @Test
-    void testCachingDifferentFont() throws IOException, FontFormatException, FontLoadException {
+    void testCachingDifferentFont() throws IOException, FontLoadException {
         String fontDir = "/org/openpdf/examples/fonts/noto/";
         float fontSize = 12.0f;
 
         final int n = 4;
-        String[] fontPaths = new String[]{
+        String[] fontPaths = {
                 fontDir + "NotoSansArabic-Regular.ttf",
                 fontDir + "NotoSerif-Regular.ttf"};
 
@@ -122,16 +119,15 @@ class GlyphLayoutAwtFontCacheTest {
      * Font.createFont is called only once. Different Options result in different font objects
      *
      * @throws IOException
-     * @throws FontFormatException
      */
     @Test
-    void testCachingDifferentOptions() throws IOException, FontFormatException, FontLoadException {
+    void testCachingDifferentOptions() throws IOException, FontLoadException {
         String fontDir = "/org/openpdf/examples/fonts/noto/";
         String fontName = "NotoSerif-Regular.ttf";
         String fontPath = fontDir + fontName;
         float fontSize = 12.0f;
 
-        GlyphLayoutFontManager.FontOptions[] fontOptions = new GlyphLayoutFontManager.FontOptions[]
+        GlyphLayoutFontManager.FontOptions[] fontOptions =
                 {
                         new GlyphLayoutFontManager.FontOptions(),
                         new GlyphLayoutFontManager.FontOptions(),

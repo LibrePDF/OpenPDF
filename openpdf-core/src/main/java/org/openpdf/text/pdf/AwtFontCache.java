@@ -53,18 +53,17 @@ import java.util.concurrent.ConcurrentHashMap;
  * limit the number of these files. This can be achieved with this cache.
  * <p>
  * see also org.apache.pdfbox.glyphlayout.awt.AwtFontCache
+ *
  * @author Volker Kunert
  */
-public class AwtFontCache
-{
+public class AwtFontCache {
     private static final AwtFontCache awtFontCache = new AwtFontCache();
     private final Map<String, SoftReference<Font>> cache = new ConcurrentHashMap<>();
 
     /**
      * Forbid construction
      */
-    private AwtFontCache()
-    {
+    private AwtFontCache() {
     }
 
     /**
@@ -72,25 +71,23 @@ public class AwtFontCache
      *
      * @return the instance of the cache
      */
-    public static AwtFontCache getInstance()
-    {
+    public static AwtFontCache getInstance() {
         return awtFontCache;
     }
 
     /**
      * Insert a font into the cache
      */
-    public void put(String key, Font font)
-    {
+    public void put(String key, Font font) {
         cache.put(key, new SoftReference<>(font));
     }
 
     /**
      * Get a font from the cache
+     *
      * @return the font or null
      */
-    public Font get(String key)
-    {
+    public Font get(String key) {
         SoftReference<Font> reference = cache.get(key);
         return reference != null ? reference.get() : null;
     }
