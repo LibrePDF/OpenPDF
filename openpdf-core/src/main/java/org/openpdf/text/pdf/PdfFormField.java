@@ -360,6 +360,11 @@ public class PdfFormField extends PdfAnnotation {
         put(PdfName.Q, new PdfNumber(v));
     }
 
+    /**
+     * Marks the field as used. The resources of the appearance templates are not written into a {@code DR} of the
+     * field: {@code DR} belongs to the interactive form (ISO 32000-2, 2020, Table 145), which receives the same
+     * resources in {@code PdfAcroForm#isValid} and {@code PdfStamperImp#addFieldResources}.
+     */
     public void setUsed() {
         used = true;
         if (parent != null) {
@@ -372,13 +377,5 @@ public class PdfFormField extends PdfAnnotation {
             }
             put(PdfName.KIDS, array);
         }
-        if (templates == null) {
-            return;
-        }
-        PdfDictionary dic = new PdfDictionary();
-        for (PdfTemplate template : templates.keySet()) {
-            mergeResources(dic, (PdfDictionary) template.getResources());
-        }
-        put(PdfName.DR, dic);
     }
 }

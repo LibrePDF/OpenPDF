@@ -468,8 +468,8 @@ class ArlingtonModelConformanceTest {
     }
 
     /**
-     * OpenPDF writes the resources of the appearance of a form field as a {@code DR} entry of the field, which the
-     * model has for the interactive form only.
+     * The field dictionary of a radio button group is not a widget annotation and is validated as a plain widget
+     * annotation, so its field entries are reported.
      */
     @ParameterizedTest
     @CsvSource({"1.4, ARLINGTON1_4", "1.7, ARLINGTON1_7", "2.0, ARLINGTON2_0"})
@@ -504,9 +504,7 @@ class ArlingtonModelConformanceTest {
             writer.addAnnotation(push.getField());
         });
 
-        assertThat(ruleIds(pdf, flavour)).containsExactlyInAnyOrder("AnnotWidgetFieldTx-1",
-                "AnnotWidgetFieldChoice-1", "AnnotWidgetFieldBtnCheckbox-1", "AnnotWidgetFieldBtnPush-1",
-                "AnnotWidget-1");
+        assertThat(ruleIds(pdf, flavour)).containsExactlyInAnyOrder("AnnotWidget-1");
     }
 
     /**

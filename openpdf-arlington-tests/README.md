@@ -70,8 +70,8 @@ still allowed, so the tests do not count these rules as failures.
 The model reports the following for documents of OpenPDF. The tests assert these rules, so that a change of them
 does not go unnoticed. When one is fixed, change its test to `assertConforms`.
 
-- A form field has a `DR` entry, which only the interactive form can have: `AnnotWidgetFieldTx-1` and the rules of
-  the other widgets.
+- A field dictionary that is not a widget annotation, such as the parent of radio button widgets, is validated as a
+  plain widget annotation, so its field entries are reported: `AnnotWidget-1`.
 - An annotation has no appearance stream, which PDF 2.0 requires: `AnnotText-AP-11` and the rules of the other
   subtypes.
 - The key length 256 of AES-256 encryption is more than the model allows: `EncryptionStandard-Length-Integer-14`
