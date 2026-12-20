@@ -72,7 +72,6 @@ does not go unnoticed. When one is fixed, change its test to `assertConforms`.
 
 - A form field has a `DR` entry, which only the interactive form can have: `AnnotWidgetFieldTx-1` and the rules of
   the other widgets.
-- A radio button group has no default appearance, `DA`: `FieldBtnRadio-DA-7`.
 - An annotation has no appearance stream, which PDF 2.0 requires: `AnnotText-AP-11` and the rules of the other
   subtypes.
 - The key length 256 of AES-256 encryption is more than the model allows: `EncryptionStandard-Length-Integer-14`

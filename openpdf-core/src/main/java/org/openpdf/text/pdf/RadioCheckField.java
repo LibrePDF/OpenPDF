@@ -411,6 +411,20 @@ public class RadioCheckField extends BaseField {
             field.setFieldFlags(PdfFormField.FF_REQUIRED);
         }
         field.setValueAsName(checked ? onValue : "Off");
+        // the DA entry of a field is inheritable, so the group announces the default appearance that its
+        // kids draw with
+        try {
+            PdfAppearance da = new PdfAppearance(writer);
+            da.setFontAndSize(getRealFont(), fontSize);
+            if (textColor == null) {
+                da.setGrayFill(0);
+            } else {
+                da.setColorFill(textColor);
+            }
+            field.setDefaultAppearanceString(da);
+        } catch (IOException | DocumentException e) {
+            throw new ExceptionConverter(e);
+        }
         return field;
     }
 
