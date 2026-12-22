@@ -245,9 +245,9 @@ public class WebColors extends HashMap<String, int[]> {
 
         if (colorName.startsWith("#")) {
             return getRGBFromHex(colorName);
-        } else if (name.startsWith("rgb")) {
+        } else if (colorName.startsWith("rgb")) {
             return getRGBFromRGB(colorName);
-        } else if (name.startsWith("hsl")) {
+        } else if (colorName.startsWith("hsl")) {
             return getRGBFromHSL(colorName);
         } else {
             return getRGBFromName(colorName);
