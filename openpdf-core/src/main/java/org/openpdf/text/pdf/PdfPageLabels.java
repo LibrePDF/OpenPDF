@@ -76,6 +76,11 @@ public class PdfPageLabels {
     public static final int EMPTY = 5;
 
     /**
+     * Marks a range whose page label dictionary has no <code>/S</code> entry, so its labels consist of the prefix only
+     */
+    private static final char NO_NUMBER = '-';
+
+    /**
      * Dictionary values to set the logical page styles
      */
     static PdfName[] numberingStyle = new PdfName[]
@@ -136,10 +141,13 @@ public class PdfPageLabels {
                 }
                 if (d.contains(PdfName.S)) {
                     type = d.get(PdfName.S).toString().charAt(1);
+                } else {
+                    type = NO_NUMBER;
                 }
             }
             switch (type) {
                 default -> labelstrings[i] = prefix + pagecount;
+                case NO_NUMBER -> labelstrings[i] = prefix;
                 case 'R' -> labelstrings[i] = prefix + RomanNumberFactory.getUpperCaseString(pagecount);
                 case 'r' -> labelstrings[i] = prefix + RomanNumberFactory.getLowerCaseString(pagecount);
                 case 'A' -> labelstrings[i] = prefix + RomanAlphabetFactory.getUpperCaseString(pagecount);
