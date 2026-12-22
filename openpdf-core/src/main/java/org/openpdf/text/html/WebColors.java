@@ -218,7 +218,7 @@ public class WebColors extends HashMap<String, int[]> {
         NAMES.put("white", new int[]{0xff, 0xff, 0xff, 0xff});
         NAMES.put("whitesmoke", new int[]{0xf5, 0xf5, 0xf5, 0xff});
         NAMES.put("yellow", new int[]{0xff, 0xff, 0x00, 0xff});
-        NAMES.put("yellowgreen", new int[]{0x9, 0xacd, 0x32, 0xff});
+        NAMES.put("yellowgreen", new int[]{0x9a, 0xcd, 0x32, 0xff});
     }
 
     /**

@@ -41,6 +41,20 @@ public class WebColorsTest {
 
 
     @Test
+    public void testYellowGreen() {
+        Color expected = new Color(0x9a, 0xcd, 0x32, 0xff);
+        Assertions.assertEquals(expected, WebColors.getRGBColor("yellowgreen"));
+        Assertions.assertEquals(expected, Markup.decodeColor("yellowgreen"));
+    }
+
+    @Test
+    public void testAllNamedColors() {
+        for (String name : WebColors.NAMES.keySet()) {
+            Assertions.assertDoesNotThrow(() -> WebColors.getRGBColor(name), name);
+        }
+    }
+
+    @Test
     public void testHexadecimalSintax() {
         Color expected = new Color(0xff, 0x00, 0x99, 0xff);
         Assertions.assertEquals(expected, WebColors.getRGBColor("#f09"));
