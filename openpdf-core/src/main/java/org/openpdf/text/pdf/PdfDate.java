@@ -141,29 +141,17 @@ public class PdfDate extends PdfString {
         }
         sb.append(d, 0, 4); //year
         d = d.substring(4);
-        if (!startsWithTwoDigits(d)) {
-            return sb.toString();
-        }
-        sb.append('-').append(d, 0, 2); //month
-        d = d.substring(2);
-        if (!startsWithTwoDigits(d)) {
-            return sb.toString();
-        }
-        sb.append('-').append(d, 0, 2); //day
-        d = d.substring(2);
-        if (!startsWithTwoDigits(d)) {
-            return sb.toString();
-        }
-        sb.append('T').append(d, 0, 2); //hour
-        d = d.substring(2);
-        if (!startsWithTwoDigits(d)) {
-            return sb.append(":00").append(getW3CTimeZone(d)).toString();
-        }
-        sb.append(':').append(d, 0, 2); //minute
-        d = d.substring(2);
-        if (startsWithTwoDigits(d)) {
-            sb.append(':').append(d, 0, 2); //second
+        String[] separators = {"-", "-", "T", ":", ":"}; //month, day, hour, minute, second
+        int parts = 0;
+        while (parts < separators.length && startsWithTwoDigits(d)) {
+            sb.append(separators[parts++]).append(d, 0, 2);
             d = d.substring(2);
+        }
+        if (parts < 3) { //no hour
+            return sb.toString();
+        }
+        if (parts == 3) { //the W3C format has no hour without minutes
+            sb.append(":00");
         }
         return sb.append(getW3CTimeZone(d)).toString();
     }
