@@ -72,6 +72,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Properties;
 import java.util.StringTokenizer;
+import java.util.Locale;
 
 /**
  * @author psoares
@@ -251,20 +252,20 @@ public class FactoryProperties {
                             + "pt");
                 }
                 case Markup.CSS_KEY_FONTSTYLE -> {
-                    String ss = prop.getProperty(key).trim().toLowerCase();
+                    String ss = prop.getProperty(key).trim().toLowerCase(Locale.ROOT);
                     if (ss.equals("italic") || ss.equals("oblique")) {
                         h.put("i", null);
                     }
                 }
                 case Markup.CSS_KEY_FONTWEIGHT -> {
-                    String ss = prop.getProperty(key).trim().toLowerCase();
+                    String ss = prop.getProperty(key).trim().toLowerCase(Locale.ROOT);
                     if (ss.equals("bold") || ss.equals("700") || ss.equals("800")
                             || ss.equals("900")) {
                         h.put("b", null);
                     }
                 }
                 case Markup.CSS_KEY_TEXTDECORATION -> {
-                    String ss = prop.getProperty(key).trim().toLowerCase();
+                    String ss = prop.getProperty(key).trim().toLowerCase(Locale.ROOT);
                     if (ss.equals(Markup.CSS_VALUE_UNDERLINE)) {
                         h.put("u", null);
                     }
@@ -306,11 +307,11 @@ public class FactoryProperties {
                     }
                 }
                 case Markup.CSS_KEY_TEXTALIGN -> {
-                    String ss = prop.getProperty(key).trim().toLowerCase();
+                    String ss = prop.getProperty(key).trim().toLowerCase(Locale.ROOT);
                     h.put("align", ss);
                 }
                 case Markup.CSS_KEY_PADDINGLEFT -> {
-                    String ss = prop.getProperty(key).trim().toLowerCase();
+                    String ss = prop.getProperty(key).trim().toLowerCase(Locale.ROOT);
                     h.put("indent", Float.toString(parseLength(ss)));
                 }
             }

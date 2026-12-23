@@ -52,6 +52,7 @@ package org.openpdf.text;
 
 import org.openpdf.text.error_messages.MessageLocalization;
 import java.lang.reflect.Field;
+import java.util.Locale;
 
 /**
  * The <CODE>PageSize</CODE>-object contains a number of rectangles representing the most common paper sizes.
@@ -344,11 +345,11 @@ public class PageSize {
      * @return an object of type {@link Rectangle}
      */
     public static Rectangle getRectangle(String name) {
-        name = name.trim().toUpperCase();
+        name = name.trim().toUpperCase(Locale.ROOT);
         int pos = name.indexOf(' ');
         if (pos == -1) {
             try {
-                Field field = PageSize.class.getDeclaredField(name.toUpperCase());
+                Field field = PageSize.class.getDeclaredField(name.toUpperCase(Locale.ROOT));
                 return (Rectangle) field.get(null);
             } catch (Exception _) {
                 throw new RuntimeException(MessageLocalization.getComposedMessage("can.t.find.page.size.1", name));

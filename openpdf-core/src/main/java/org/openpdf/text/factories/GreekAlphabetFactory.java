@@ -49,6 +49,7 @@
 package org.openpdf.text.factories;
 
 import org.openpdf.text.SpecialSymbol;
+import java.util.Locale;
 
 /**
  * This class can produce String combinations representing a number built with Greek letters (from alpha to omega, then
@@ -87,7 +88,7 @@ public class GreekAlphabetFactory {
      * @return the letter combination
      */
     public static final String getUpperCaseString(int index) {
-        return getString(index).toUpperCase();
+        return getString(index).toUpperCase(Locale.ROOT);
     }
 
     /**

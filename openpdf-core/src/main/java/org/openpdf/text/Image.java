@@ -82,6 +82,7 @@ import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.IntStream;
+import java.util.Locale;
 
 
 /**
@@ -530,7 +531,7 @@ public abstract class Image extends Rectangle {
         }
 
         private boolean matches(String mediaType) {
-            return mediaType != null && mediaType.toUpperCase().contains(this.name());
+            return mediaType != null && mediaType.toUpperCase(Locale.ROOT).contains(this.name());
         }
 
         private boolean matches(int[] imageFirstBytes) {

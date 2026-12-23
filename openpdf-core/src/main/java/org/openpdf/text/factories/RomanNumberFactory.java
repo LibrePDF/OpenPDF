@@ -48,6 +48,8 @@
  */
 package org.openpdf.text.factories;
 
+import java.util.Locale;
+
 /**
  * This class can produce String combinations representing a roman number.
  */
@@ -137,7 +139,7 @@ public class RomanNumberFactory {
      * @return the roman number (lower case)
      */
     public static String getUpperCaseString(int index) {
-        return getString(index).toUpperCase();
+        return getString(index).toUpperCase(Locale.ROOT);
     }
 
     /**
