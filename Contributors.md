@@ -30,6 +30,7 @@ In GitHub User alphabetical order.
 * [@applikationsprogramvara](https://github.com/applikationsprogramvara)
 * [@arational](https://github.com/arational) - Ivan Stefanischin
 * [@armin-weber](https://github.com/armin-weber)
+* [@ashokram-si](https://github.com/ashokram-si) - Ashok Ram
 * [@bcersows](https://github.com/bcersows) - Björn Cersowsky
 * [@bradh](https://github.com/bradh) - Brad Hards
 * [@Brooklyn-0](https://github.com/Brooklyn-0)
