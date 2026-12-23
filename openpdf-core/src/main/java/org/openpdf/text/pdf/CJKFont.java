@@ -197,14 +197,14 @@ class CJKFont extends BaseFont {
                 return;
             }
             try {
-                InputStream is = getResourceStream(RESOURCE_PATH
-                        + "cjkfonts.properties");
-                cjkFonts.load(is);
-                is.close();
-                is = getResourceStream(RESOURCE_PATH
-                        + "cjkencodings.properties");
-                cjkEncodings.load(is);
-                is.close();
+                try (InputStream is = getResourceStream(RESOURCE_PATH
+                        + "cjkfonts.properties")) {
+                    cjkFonts.load(is);
+                }
+                try (InputStream is = getResourceStream(RESOURCE_PATH
+                        + "cjkencodings.properties")) {
+                    cjkEncodings.load(is);
+                }
             } catch (Exception _) {
                 cjkFonts = new Properties();
                 cjkEncodings = new Properties();
@@ -230,16 +230,16 @@ class CJKFont extends BaseFont {
     static char[] readCMap(String name) {
         try {
             name = name + ".cmap";
-            InputStream is = getResourceStream(RESOURCE_PATH + name);
-            if (is == null) {
-                return null;
+            try (InputStream is = getResourceStream(RESOURCE_PATH + name)) {
+                if (is == null) {
+                    return null;
+                }
+                char[] c = new char[0x10000];
+                for (int k = 0; k < 0x10000; ++k) {
+                    c[k] = (char) ((is.read() << 8) + is.read());
+                }
+                return c;
             }
-            char[] c = new char[0x10000];
-            for (int k = 0; k < 0x10000; ++k) {
-                c[k] = (char) ((is.read() << 8) + is.read());
-            }
-            is.close();
-            return c;
         } catch (Exception e) {
             // empty on purpose
         }
@@ -407,13 +407,13 @@ class CJKFont extends BaseFont {
     static HashMap<Object, Object> readFontProperties(String name) {
         try {
             name += ".properties";
-            InputStream is = getResourceStream(RESOURCE_PATH + name);
-            if (is == null) {
-                return null;
-            }
             Properties p = new Properties();
-            p.load(is);
-            is.close();
+            try (InputStream is = getResourceStream(RESOURCE_PATH + name)) {
+                if (is == null) {
+                    return null;
+                }
+                p.load(is);
+            }
             IntHashtable W = createMetric(p.getProperty("W"));
             p.remove("W");
             IntHashtable W2 = createMetric(p.getProperty("W2"));
