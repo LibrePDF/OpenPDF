@@ -611,17 +611,17 @@ public class FontFactoryImp implements FontProvider {
 
     public void register(String path, String alias) {
         try {
-            if (path.toLowerCase().endsWith(".ttf") || path.toLowerCase().endsWith(".otf")
-                    || path.toLowerCase().indexOf(".ttc,") > 0) {
+            if (path.toLowerCase(Locale.ROOT).endsWith(".ttf") || path.toLowerCase(Locale.ROOT).endsWith(".otf")
+                    || path.toLowerCase(Locale.ROOT).indexOf(".ttc,") > 0) {
                 Object[] allNames = BaseFont.getAllFontNames(path, BaseFont.WINANSI, null);
-                trueTypeFonts.put(((String) allNames[0]).toLowerCase(), path);
+                trueTypeFonts.put(((String) allNames[0]).toLowerCase(Locale.ROOT), path);
                 if (alias != null) {
-                    trueTypeFonts.put(alias.toLowerCase(), path);
+                    trueTypeFonts.put(alias.toLowerCase(Locale.ROOT), path);
                 }
                 // register all the font names with all the locales
                 String[][] names = (String[][]) allNames[2]; //full name
                 for (String[] name1 : names) {
-                    trueTypeFonts.put(name1[3].toLowerCase(), path);
+                    trueTypeFonts.put(name1[3].toLowerCase(Locale.ROOT), path);
                 }
                 String familyName = null;
                 names = (String[][]) allNames[1]; //family name
@@ -631,7 +631,7 @@ public class FontFactoryImp implements FontProvider {
                                 && TTFamilyOrder[k].equals(name[0])
                                 && TTFamilyOrder[k + 1].equals(name[1])
                                 && TTFamilyOrder[k + 2].equals(name[2])) {
-                            familyName = name[3].toLowerCase();
+                            familyName = name[3].toLowerCase(Locale.ROOT);
                             k = TTFamilyOrder.length;
                             break;
                         }
@@ -657,7 +657,7 @@ public class FontFactoryImp implements FontProvider {
                         }
                     }
                 }
-            } else if (path.toLowerCase().endsWith(".ttc")) {
+            } else if (path.toLowerCase(Locale.ROOT).endsWith(".ttc")) {
                 if (alias != null) {
                     System.err.println("class FontFactory: You can't define an alias for a true type collection.");
                 }
@@ -665,11 +665,11 @@ public class FontFactoryImp implements FontProvider {
                 for (int i = 0; i < names.length; i++) {
                     register(path + "," + i);
                 }
-            } else if (path.toLowerCase().endsWith(".afm") || path.toLowerCase().endsWith(".pfm")) {
+            } else if (path.toLowerCase(Locale.ROOT).endsWith(".afm") || path.toLowerCase(Locale.ROOT).endsWith(".pfm")) {
                 BaseFont bf = BaseFont.createFont(path, BaseFont.CP1252, false);
-                String fullName = bf.getFullFontName()[0][3].toLowerCase();
-                String familyName = bf.getFamilyFontName()[0][3].toLowerCase();
-                String psName = bf.getPostscriptFontName().toLowerCase();
+                String fullName = bf.getFullFontName()[0][3].toLowerCase(Locale.ROOT);
+                String familyName = bf.getFamilyFontName()[0][3].toLowerCase(Locale.ROOT);
+                String psName = bf.getPostscriptFontName().toLowerCase(Locale.ROOT);
                 registerFamily(familyName, fullName, null);
                 trueTypeFonts.put(psName, path);
                 trueTypeFonts.put(fullName, path);
@@ -718,7 +718,7 @@ public class FontFactoryImp implements FontProvider {
                         }
                     } else {
                         String name = file.getPath();
-                        String suffix = name.length() < 4 ? null : name.substring(name.length() - 4).toLowerCase();
+                        String suffix = name.length() < 4 ? null : name.substring(name.length() - 4).toLowerCase(Locale.ROOT);
                         if (".afm".equals(suffix) || ".pfm".equals(suffix)) {
                             /* Only register Type 1 fonts with matching .pfb files */
                             File pfb = new File(name.substring(0, name.length() - 4) + ".pfb");
@@ -813,7 +813,7 @@ public class FontFactoryImp implements FontProvider {
      * @return true if the font is found
      */
     public boolean isRegistered(String fontName) {
-        return trueTypeFonts.containsKey(fontName.toLowerCase());
+        return trueTypeFonts.containsKey(fontName.toLowerCase(Locale.ROOT));
     }
 
     /**
@@ -823,6 +823,6 @@ public class FontFactoryImp implements FontProvider {
      * @return the font path if found or null
      */
     public Object getFontPath(String fontname) {
-        return trueTypeFonts.get(fontname.toLowerCase());
+        return trueTypeFonts.get(fontname.toLowerCase(Locale.ROOT));
     }
 }
