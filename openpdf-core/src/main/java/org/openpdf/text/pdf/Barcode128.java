@@ -241,66 +241,80 @@ public class Barcode128 extends Barcode {
 
     static {
         ais.put(0, 20);
-        ais.put(1, 16);
-        ais.put(2, 16);
+        putAis(1, 3, 16);
         ais.put(10, -1);
-        ais.put(11, 8);
-        ais.put(12, 8);
-        ais.put(13, 8);
-        ais.put(15, 8);
-        ais.put(17, 8);
+        putAis(11, 13, 8);
+        putAis(15, 17, 8);
         ais.put(20, 4);
-        ais.put(21, -1);
-        ais.put(22, -1);
-        ais.put(23, -1);
-        ais.put(240, -1);
-        ais.put(241, -1);
-        ais.put(250, -1);
-        ais.put(251, -1);
-        ais.put(252, -1);
+        putAis(21, 23, -1);
+        ais.put(235, -1);
+        putAis(240, 243, -1);
+        putAis(250, 255, -1);
         ais.put(30, -1);
-        for (int k = 3100; k < 3700; ++k) {
-            ais.put(k, 10);
-        }
+        putAis(3100, 3699, 10);
         ais.put(37, -1);
-        for (int k = 3900; k < 3940; ++k) {
-            ais.put(k, -1);
-        }
-        ais.put(400, -1);
-        ais.put(401, -1);
+        putAis(3900, 3939, -1);
+        putAis(3940, 3943, 8);
+        putAis(3950, 3955, 10);
+        putAis(400, 401, -1);
         ais.put(402, 20);
         ais.put(403, -1);
-        for (int k = 410; k < 416; ++k) {
-            ais.put(k, 16);
-        }
-        ais.put(420, -1);
-        ais.put(421, -1);
+        putAis(410, 417, 16);
+        putAis(420, 421, -1);
         ais.put(422, 6);
         ais.put(423, -1);
         ais.put(424, 6);
-        ais.put(425, 6);
+        ais.put(425, -1);
         ais.put(426, 6);
+        ais.put(427, -1);
+        putAis(4300, 4320, -1);
+        ais.put(4307, 6);
+        ais.put(4309, 24);
+        ais.put(4317, 6);
+        putAis(4321, 4323, 5);
+        putAis(4324, 4325, 14);
+        ais.put(4326, 10);
+        putAis(4330, 4333, -1);
         ais.put(7001, 17);
         ais.put(7002, -1);
-        for (int k = 7030; k < 7040; ++k) {
-            ais.put(k, -1);
-        }
+        ais.put(7003, 14);
+        putAis(7004, 7005, -1);
+        ais.put(7006, 10);
+        putAis(7007, 7011, -1);
+        putAis(7020, 7023, -1);
+        putAis(7030, 7039, -1);
+        ais.put(7040, 8);
+        ais.put(7041, -1);
+        putAis(710, 717, -1);
+        putAis(7230, 7240, -1);
+        ais.put(7241, 6);
+        ais.put(7242, -1);
+        ais.put(7250, 12);
+        ais.put(7251, 16);
+        ais.put(7252, 5);
+        putAis(7253, 7257, -1);
+        ais.put(7258, 7);
+        ais.put(7259, -1);
         ais.put(8001, 18);
-        ais.put(8002, -1);
-        ais.put(8003, -1);
-        ais.put(8004, -1);
+        putAis(8002, 8004, -1);
         ais.put(8005, 10);
         ais.put(8006, 22);
-        ais.put(8007, -1);
-        ais.put(8008, -1);
-        ais.put(8018, 22);
-        ais.put(8020, -1);
+        putAis(8007, 8014, -1);
+        putAis(8017, 8018, 22);
+        putAis(8019, 8020, -1);
+        ais.put(8026, 22);
+        ais.put(8030, -1);
+        putAis(8040, 8041, 19);
+        ais.put(8042, 36);
+        ais.put(8043, -1);
         ais.put(8100, 10);
         ais.put(8101, 14);
         ais.put(8102, 6);
-        for (int k = 90; k < 100; ++k) {
-            ais.put(k, -1);
-        }
+        ais.put(8110, -1);
+        ais.put(8111, 8);
+        ais.put(8112, -1);
+        ais.put(8200, -1);
+        putAis(90, 99, -1);
     }
 
     /**
@@ -355,7 +369,8 @@ public class Barcode128 extends Barcode {
                 }
                 int n = 0;
                 int idlen = 0;
-                for (int k = 2; k < 5; ++k) {
+                // 23 is a withdrawn identifier of two digits, 235 is a current one
+                for (int k = code.startsWith("235") ? 3 : 2; k < 5; ++k) {
                     if (code.length() < k) {
                         break;
                     }
@@ -390,6 +405,32 @@ public class Barcode128 extends Barcode {
         }
         buf.append(removeFNC1(code));
         return buf.toString();
+    }
+
+    /**
+     * Adds a range of application identifiers with the same length to the table.
+     *
+     * @param first  the first application identifier
+     * @param last   the last application identifier
+     * @param length the length of the element string with the application identifier, -1 if it is variable
+     */
+    private static void putAis(int first, int last, int length) {
+        for (int ai = first; ai <= last; ++ai) {
+            ais.put(ai, length);
+        }
+    }
+
+    /**
+     * Returns <CODE>true</CODE> if a reader knows the length of the element string from the first two digits of its
+     * application identifier. After all the others the GS1 General Specifications require a <CODE>FNC1</CODE>, also
+     * when their length is fixed, unless the element string is the last one.
+     *
+     * @param ai the application identifier
+     * @return <CODE>true</CODE> if no <CODE>FNC1</CODE> is needed after the element string
+     */
+    private static boolean hasPredefinedLength(String ai) {
+        int prefix = Integer.parseInt(ai.substring(0, 2));
+        return prefix <= 4 || (prefix >= 11 && prefix <= 20) || (prefix >= 31 && prefix <= 36) || prefix == 41;
     }
 
     /**
@@ -861,13 +902,12 @@ public class Barcode128 extends Barcode {
                 idx = code.indexOf('(', end);
                 int next = (idx < 0 ? code.length() : idx);
                 ret += sai + code.substring(end + 1, next);
-                if (len < 0) {
-                    if (idx >= 0) {
-                        ret += FNC1;
-                    }
-                } else if (next - end - 1 + sai.length() != len) {
+                if (len > 0 && next - end - 1 + sai.length() != len) {
                     throw new IllegalArgumentException(
                             MessageLocalization.getComposedMessage("invalid.ai.length.1", sai));
+                }
+                if (idx >= 0 && !hasPredefinedLength(sai)) {
+                    ret += FNC1;
                 }
             }
             super.setCode(ret);
