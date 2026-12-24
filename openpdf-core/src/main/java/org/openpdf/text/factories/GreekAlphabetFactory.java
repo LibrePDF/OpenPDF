@@ -105,15 +105,15 @@ public class GreekAlphabetFactory {
         index--;
 
         int bytes = 1;
-        int start = 0;
-        int symbols = 24;
+        long start = 0;
+        long symbols = 24;
         while (index >= symbols + start) {
             bytes++;
             start += symbols;
             symbols *= 24;
         }
 
-        int c = index - start;
+        int c = (int) (index - start);
         char[] value = new char[bytes];
         while (bytes > 0) {
             bytes--;
