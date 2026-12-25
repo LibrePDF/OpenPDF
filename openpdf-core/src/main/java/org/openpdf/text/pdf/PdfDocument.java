@@ -1399,6 +1399,8 @@ public class PdfDocument extends Document {
         float lastHScale = Float.NaN;
         float baseWordSpacing = 0;
         float baseCharacterSpacing = 0;
+        float contentCharacterSpacing = text.getCharacterSpacing();
+        boolean characterSpacingWritten = false;
         float glueWidth = 0;
 
         numberOfSpaces = line.numberOfSpaces();
@@ -1661,10 +1663,6 @@ public class PdfDocument extends Document {
                         }
                         text.setTextMatrix(hScale, b, c, 1, xMarker, yMarker);
                     }
-                    if (chunk.isAttribute(Chunk.CHAR_SPACING)) {
-                        Float cs = (Float) chunk.getAttribute(Chunk.CHAR_SPACING);
-                        text.setCharacterSpacing(cs);
-                    }
                     if (chunk.isImage()) {
                         Image image = chunk.getImage();
                         float[] matrix = image.matrix();
@@ -1716,6 +1714,21 @@ public class PdfDocument extends Document {
             if (rise != 0) {
                 text.setTextRise(rise);
             }
+            // The text matrix scales the spacing too, but the width of the chunk contains it unscaled.
+            float spacingScale = hScale == 0 ? 1 : hScale;
+            Float ownCharacterSpacing = (Float) chunk.getAttribute(Chunk.CHAR_SPACING);
+            float characterSpacing = baseCharacterSpacing / spacingScale
+                    + (ownCharacterSpacing == null ? contentCharacterSpacing : ownCharacterSpacing / spacingScale);
+            // The content can be a part of another one that has a spacing, which the state here doesn't know.
+            if (characterSpacing != text.getCharacterSpacing()
+                    || !characterSpacingWritten && (isJustified || ownCharacterSpacing != null)) {
+                text.setCharacterSpacing(characterSpacing);
+                characterSpacingWritten = true;
+            }
+            if (isJustified && hScale != lastHScale) {
+                lastHScale = hScale;
+                text.setWordSpacing(baseWordSpacing / spacingScale);
+            }
             if (chunk.isImage()) {
                 adjustMatrix = true;
             } else if (chunk.isVerticalSeparator()) {
@@ -1731,11 +1744,6 @@ public class PdfDocument extends Document {
             } else if (isJustified && numberOfSpaces > 0 && chunk.isSpecialEncoding()) {
                 // If it is a CJK chunk or Unicode TTF we will have to simulate the
                 // space adjustment.
-                if (hScale != lastHScale) {
-                    lastHScale = hScale;
-                    text.setWordSpacing(baseWordSpacing / hScale);
-                    text.setCharacterSpacing(baseCharacterSpacing / hScale + text.getCharacterSpacing());
-                }
                 String s = chunk.toString();
                 int idx = indexOfSpace(s, 0);
                 if (idx < 0) {
@@ -1755,11 +1763,6 @@ public class PdfDocument extends Document {
                     text.showText(textArray);
                 }
             } else {
-                if (isJustified && hScale != lastHScale) {
-                    lastHScale = hScale;
-                    text.setWordSpacing(baseWordSpacing / hScale);
-                    text.setCharacterSpacing(baseCharacterSpacing / hScale + text.getCharacterSpacing());
-                }
                 text.showText(chunk.toString());
             }
 
@@ -1782,9 +1785,6 @@ public class PdfDocument extends Document {
                 adjustMatrix = true;
                 text.setTextMatrix(xMarker, yMarker);
             }
-            if (chunk.isAttribute(Chunk.CHAR_SPACING)) {
-                text.setCharacterSpacing(baseCharacterSpacing);
-            }
         }
         if (isJustified) {
             text.setWordSpacing(0);
@@ -1792,6 +1792,8 @@ public class PdfDocument extends Document {
             if (line.isNewlineSplit()) {
                 lastBaseFactor = 0;
             }
+        } else if (contentCharacterSpacing != text.getCharacterSpacing()) {
+            text.setCharacterSpacing(contentCharacterSpacing);
         }
         if (adjustMatrix) {
             text.moveText(baseXMarker - text.getXTLM(), 0);
