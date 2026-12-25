@@ -1227,9 +1227,7 @@ public class AcroFields {
                                     cb.setColorFill((Color) dao[DA_COLOR]);
                                 }
                                 PdfString s = new PdfString(cb.toString());
-                                item.getMerged(k).put(PdfName.DA, s);
-                                item.getWidget(k).put(PdfName.DA, s);
-                                markUsed(item.getWidget(k));
+                                setDefaultAppearance(item, k, s, hit.isHitAll(item.size()));
                             }
                         }
                     }
@@ -1249,9 +1247,7 @@ public class AcroFields {
                                         .append(" Tf ");
                                 cb.setColorFill((Color) value);
                                 PdfString s = new PdfString(cb.toString());
-                                item.getMerged(k).put(PdfName.DA, s);
-                                item.getWidget(k).put(PdfName.DA, s);
-                                markUsed(item.getWidget(k));
+                                setDefaultAppearance(item, k, s, hit.isHitAll(item.size()));
                             }
                         }
                     }
@@ -1276,9 +1272,7 @@ public class AcroFields {
                                     cb.setColorFill((Color) dao[DA_COLOR]);
                                 }
                                 PdfString s = new PdfString(cb.toString());
-                                item.getMerged(k).put(PdfName.DA, s);
-                                item.getWidget(k).put(PdfName.DA, s);
-                                markUsed(item.getWidget(k));
+                                setDefaultAppearance(item, k, s, hit.isHitAll(item.size()));
                             }
                         }
                     }
@@ -1314,6 +1308,25 @@ public class AcroFields {
         } catch (Exception e) {
             throw new ExceptionConverter(e);
         }
+    }
+
+    /**
+     * Stores a changed default appearance string. The string is an entry of the field, which its widgets inherit, so it
+     * is written to the field unless the widget has a string of its own or other widgets have to keep the old one.
+     *
+     * @param item       the field
+     * @param idx        the index of the changed widget
+     * @param da         the new default appearance string
+     * @param allWidgets <CODE>true</CODE> if all widgets of the field are changed
+     */
+    private void setDefaultAppearance(Item item, int idx, PdfString da, boolean allWidgets) {
+        item.getMerged(idx).put(PdfName.DA, da);
+        PdfDictionary target = item.getWidget(idx);
+        if (allWidgets && !target.contains(PdfName.DA)) {
+            target = item.getValue(idx);
+        }
+        target.put(PdfName.DA, da);
+        markUsed(target);
     }
 
     /**
@@ -3188,6 +3201,15 @@ public class AcroFields {
                 return true;
             }
             return hits.containsKey(n);
+        }
+
+        boolean isHitAll(int size) {
+            for (int n = 0; n < size; ++n) {
+                if (!isHit(n)) {
+                    return false;
+                }
+            }
+            return true;
         }
     }
 
