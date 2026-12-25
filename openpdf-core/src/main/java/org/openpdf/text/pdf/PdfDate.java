@@ -209,8 +209,10 @@ public class PdfDate extends PdfString {
                     calendar = new GregorianCalendar();
                 } else {
                     int offset = Integer.parseInt(s.substring(idx + 1, idx + 3)) * 60;
-                    if (idx + 5 < s.length()) {
-                        offset += Integer.parseInt(s.substring(idx + 4, idx + 6));
+                    // the apostrophe between the hours and the minutes is missing in some files
+                    int minutes = startsWithTwoDigits(s.substring(idx + 3)) ? idx + 3 : idx + 4;
+                    if (minutes + 1 < s.length()) {
+                        offset += Integer.parseInt(s.substring(minutes, minutes + 2));
                     }
                     calendar = new GregorianCalendar(new SimpleTimeZone(offset * sign * 60000, "ZPDF"));
                     slen = idx;

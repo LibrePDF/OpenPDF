@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -49,6 +50,24 @@ class PdfDateTest {
     })
     void w3cDateOfTheOtherForms(String pdfDate, String w3cDate) {
         assertThat(PdfDate.getW3CDate(pdfDate)).isEqualTo(w3cDate);
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', quoteCharacter = '"', value = {
+            "D:19981223195200+0530   | 1998-12-23T14:22:00Z",
+            "D:19981223195200-0330   | 1998-12-23T23:22:00Z",
+            "D:199812231952+0530     | 1998-12-23T14:22:00Z",
+            "D:19981223195200+05'30' | 1998-12-23T14:22:00Z",
+            "D:19981223195200+05'30  | 1998-12-23T14:22:00Z",
+            "D:19981223195200+05:30  | 1998-12-23T14:22:00Z",
+            "D:19981223195200-03'30' | 1998-12-23T23:22:00Z",
+            "D:19981223195200-08'    | 1998-12-24T03:52:00Z",
+            "D:19981223195200-08     | 1998-12-24T03:52:00Z",
+            "D:19981223195200Z       | 1998-12-23T19:52:00Z",
+            "D:19981223195200Z00'00' | 1998-12-23T19:52:00Z",
+    })
+    void decodedDateHasTheMinutesOfTheTimeZone(String pdfDate, Instant instant) {
+        assertThat(PdfDate.decode(pdfDate).toInstant()).isEqualTo(instant);
     }
 
     @Test
