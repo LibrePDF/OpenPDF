@@ -69,6 +69,7 @@ package org.openpdf.text.xml.simpleparser;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Locale;
 
 /**
  * Translates a IANA encoding name to a Java encoding.
@@ -281,7 +282,7 @@ public class IanaEncodings {
      * @return the java encoding
      */
     public static String getJavaEncoding(String iana) {
-        String IANA = iana.toUpperCase();
+        String IANA = iana.toUpperCase(Locale.ROOT);
         String jdec = map.get(IANA);
         if (jdec == null) {
             jdec = iana;
