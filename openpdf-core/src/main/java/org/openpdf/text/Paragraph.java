@@ -373,18 +373,39 @@ public class Paragraph extends Phrase {
     }
 
     /**
-     * Gets the total leading. This method is based on the assumption that the font of the Paragraph is the font of all
-     * the elements that make part of the paragraph. This isn't necessarily true.
+     * Gets the total leading. This method is based on the assumption that the font size of the Paragraph is the font
+     * size of all the elements that make part of the paragraph. This isn't necessarily true. If the font of the
+     * Paragraph has no size, the font size of the text that the paragraph starts with is used.
      *
      * @return the total leading (fixed and multiplied)
      */
     public float getTotalLeading() {
-        float m = font == null ?
-                Font.DEFAULTSIZE * multipliedLeading : font.getCalculatedLeading(multipliedLeading);
+        float m = multipliedLeading == 0 ? 0 : getFontSize() * multipliedLeading;
         if (m > 0 && !hasLeading()) {
             return m;
         }
         return getLeading() + m;
+    }
+
+    private float getFontSize() {
+        if (font != null && font.getSize() != Font.UNDEFINED) {
+            return font.getSize();
+        }
+        for (Element element : getChunks()) {
+            if (element instanceof Chunk chunk && hasText(chunk)) {
+                Font textFont = chunk.getFont();
+                return textFont != null && textFont.getSize() > 0 ? textFont.getSize() : Font.DEFAULTSIZE;
+            }
+        }
+        return Font.DEFAULTSIZE;
+    }
+
+    /**
+     * Images and separators have a placeholder as their content.
+     */
+    private static boolean hasText(Chunk chunk) {
+        String content = chunk.getContent();
+        return !content.isBlank() && !content.equals(Chunk.OBJECT_REPLACEMENT_CHARACTER);
     }
 
     /**

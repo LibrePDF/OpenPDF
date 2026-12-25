@@ -6,6 +6,7 @@ import java.io.ByteArrayOutputStream;
 import org.junit.jupiter.api.Test;
 import org.openpdf.text.pdf.PdfReader;
 import org.openpdf.text.pdf.PdfWriter;
+import org.openpdf.text.pdf.draw.LineSeparator;
 import org.openpdf.text.pdf.parser.PdfTextExtractor;
 
 class ParagraphTest {
@@ -33,6 +34,46 @@ class ParagraphTest {
 
         assertThat(new Paragraph(paragraph).getKeepTogether()).isTrue();
         assertThat(new ListItem(paragraph).getKeepTogether()).isTrue();
+    }
+
+    @Test
+    void multipliedLeadingUsesTheFontSizeThatTheTextStartsWith() {
+        Paragraph paragraph = new Paragraph();
+        paragraph.setMultipliedLeading(1.5f);
+        assertThat(paragraph.getTotalLeading()).isEqualTo(18f);
+
+        paragraph.add(new Chunk(new LineSeparator()));
+        paragraph.add(new Chunk("\n", new Font(Font.HELVETICA, 8)));
+        assertThat(paragraph.getTotalLeading()).isEqualTo(18f);
+
+        paragraph.add(new Phrase("text", new Font(Font.HELVETICA, 40)));
+        paragraph.add(new Chunk("small", new Font(Font.HELVETICA, 8)));
+        assertThat(paragraph.getTotalLeading()).isEqualTo(60f);
+
+        paragraph.setLeading(5, 1.5f);
+        assertThat(paragraph.getTotalLeading()).isEqualTo(65f);
+
+        paragraph.setLeading(20);
+        assertThat(paragraph.getTotalLeading()).isEqualTo(20f);
+    }
+
+    @Test
+    void textWithoutAFontSizeCountsAsDefaultSize() {
+        Paragraph paragraph = new Paragraph("text");
+        paragraph.setMultipliedLeading(1.5f);
+        paragraph.add(new Chunk("small", new Font(Font.HELVETICA, 6)));
+        paragraph.add(new Chunk("large", new Font(Font.HELVETICA, 40)));
+
+        assertThat(paragraph.getTotalLeading()).isEqualTo(18f);
+    }
+
+    @Test
+    void multipliedLeadingUsesTheFontOfTheParagraphIfItHasASize() {
+        Paragraph paragraph = new Paragraph("", new Font(Font.HELVETICA, 10));
+        paragraph.setMultipliedLeading(1.5f);
+        paragraph.add(new Chunk("large", new Font(Font.HELVETICA, 40)));
+
+        assertThat(paragraph.getTotalLeading()).isEqualTo(15f);
     }
 
     @Test
