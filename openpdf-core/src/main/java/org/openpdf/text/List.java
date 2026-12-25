@@ -317,7 +317,8 @@ public class List implements TextElementArray {
             if (numbered || lettered) {
                 symbolChunk = createSymbolChunk(getNextItemSymbolText());
             } else {
-                symbolChunk = symbol;
+                // a copy, as the item sets its own font on a symbol without a font
+                symbolChunk = new Chunk(symbol);
             }
             return configureAndAddItem(item, symbolChunk);
         } else if (o instanceof List nested) {
