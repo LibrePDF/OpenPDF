@@ -664,12 +664,12 @@ public class PdfChunk {
         if (ft.getFontType() == BaseFont.FONT_TYPE_CJK && ft.getUnicodeEquivalent(' ') != ' ') {
             if (value.length() > 1 && value.endsWith("\u0001")) {
                 value = value.substring(0, value.length() - 1);
-                return font.width('\u0001');
+                return getCharWidth('\u0001');
             }
         } else {
             if (value.length() > 1 && value.endsWith(" ")) {
                 value = value.substring(0, value.length() - 1);
-                return font.width(' ');
+                return getCharWidth(' ');
             }
         }
         return 0;
@@ -680,12 +680,12 @@ public class PdfChunk {
         if (ft.getFontType() == BaseFont.FONT_TYPE_CJK && ft.getUnicodeEquivalent(' ') != ' ') {
             if (value.length() > 1 && value.startsWith("\u0001")) {
                 value = value.substring(1);
-                return font.width('\u0001');
+                return getCharWidth('\u0001');
             }
         } else {
             if (value.length() > 1 && value.startsWith(" ")) {
                 value = value.substring(1);
-                return font.width(' ');
+                return getCharWidth(' ');
             }
         }
         return 0;
