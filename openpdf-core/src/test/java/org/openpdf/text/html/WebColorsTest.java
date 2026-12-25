@@ -48,6 +48,17 @@ public class WebColorsTest {
     }
 
     @Test
+    public void testGreyIsGray() {
+        for (String name : new String[]{"gray", "darkgray", "dimgray", "lightgray", "slategray", "darkslategray",
+                "lightslategray"}) {
+            String grey = name.replace("gray", "grey");
+            Color expected = WebColors.getRGBColor(name);
+            Assertions.assertEquals(expected, WebColors.getRGBColor(grey), grey);
+            Assertions.assertEquals(expected, Markup.decodeColor(grey), grey);
+        }
+    }
+
+    @Test
     public void testAllNamedColors() {
         for (String name : WebColors.NAMES.keySet()) {
             Assertions.assertDoesNotThrow(() -> WebColors.getRGBColor(name), name);
