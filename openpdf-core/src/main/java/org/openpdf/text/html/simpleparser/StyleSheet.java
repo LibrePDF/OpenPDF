@@ -50,6 +50,7 @@
 
 package org.openpdf.text.html.simpleparser;
 
+import java.util.Locale;
 import org.openpdf.text.html.Markup;
 import java.util.HashMap;
 import java.util.Map;
@@ -74,12 +75,12 @@ public class StyleSheet {
      */
     public void applyStyle(String tag, Map<String, String> props) {
         Map<String, String> styles = new HashMap<>();
-        Map<String, String> tagStyles = tagMap.get(tag.toLowerCase());
+        Map<String, String> tagStyles = tagMap.get(tag.toLowerCase(Locale.ROOT));
         if (tagStyles != null) {
             styles.putAll(tagStyles);
         }
         String cm = props.get(Markup.HTML_ATTR_CSS_CLASS);
-        Map<String, String> classStyles = cm == null ? null : classMap.get(cm.toLowerCase());
+        Map<String, String> classStyles = cm == null ? null : classMap.get(cm.toLowerCase(Locale.ROOT));
         if (classStyles != null) {
             props.remove(Markup.HTML_ATTR_CSS_CLASS);
             styles.putAll(classStyles);
@@ -89,21 +90,21 @@ public class StyleSheet {
     }
 
     public void loadStyle(String style, Map<String, String> props) {
-        classMap.put(style.toLowerCase(), props);
+        classMap.put(style.toLowerCase(Locale.ROOT), props);
     }
 
     public void loadStyle(String style, String key, String value) {
-        style = style.toLowerCase();
+        style = style.toLowerCase(Locale.ROOT);
         Map<String, String> props = classMap.computeIfAbsent(style, _ -> new HashMap<>());
         props.put(key, value);
     }
 
     public void loadTagStyle(String tag, Map<String, String> props) {
-        tagMap.put(tag.toLowerCase(), props);
+        tagMap.put(tag.toLowerCase(Locale.ROOT), props);
     }
 
     public void loadTagStyle(String tag, String key, String value) {
-        tag = tag.toLowerCase();
+        tag = tag.toLowerCase(Locale.ROOT);
         Map<String, String> props = tagMap.computeIfAbsent(tag, _ -> new HashMap<>());
         props.put(key, value);
     }

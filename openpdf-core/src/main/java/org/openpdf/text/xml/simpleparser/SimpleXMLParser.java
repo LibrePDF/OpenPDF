@@ -43,6 +43,7 @@
  */
 package org.openpdf.text.xml.simpleparser;
 
+import java.util.Locale;
 import org.openpdf.text.error_messages.MessageLocalization;
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -665,7 +666,7 @@ public final class SimpleXMLParser {
             case ATTRIBUTE_KEY -> {
                 attributekey = text.toString();
                 if (html) {
-                    attributekey = attributekey.toLowerCase();
+                    attributekey = attributekey.toLowerCase(Locale.ROOT);
                 }
             }
             case QUOTE, ATTRIBUTE_VALUE -> {
@@ -696,7 +697,7 @@ public final class SimpleXMLParser {
             tag = text.toString();
         }
         if (html) {
-            tag = tag.toLowerCase();
+            tag = tag.toLowerCase(Locale.ROOT);
         }
         text.setLength(0);
     }
