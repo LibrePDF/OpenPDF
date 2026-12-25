@@ -50,6 +50,7 @@ import org.openpdf.text.ExceptionConverter;
 import java.awt.Font;
 import java.io.File;
 import java.util.HashMap;
+import java.util.Locale;
 
 
 /**
@@ -83,7 +84,7 @@ public class DefaultFontMapper implements FontMapper {
                 return BaseFont.createFont(p.fontName, p.encoding, p.embedded, p.cached, p.ttfAfm, p.pfb);
             }
             final String fontKey;
-            final String logicalName = font.getName().toLowerCase();
+            final String logicalName = font.getName().toLowerCase(Locale.ROOT);
 
             if (logicalName.equals("dialoginput") || logicalName.contains("mono") || logicalName.startsWith(
                     "courier")) {
@@ -266,7 +267,7 @@ public class DefaultFontMapper implements FontMapper {
         int count = 0;
         for (File file1 : files) {
             file = file1;
-            String name = file.getPath().toLowerCase();
+            String name = file.getPath().toLowerCase(Locale.ROOT);
             try {
                 if (name.endsWith(".ttf") || name.endsWith(".otf") || name.endsWith(".afm")) {
                     Object[] allNames = BaseFont.getAllFontNames(file.getPath(), BaseFont.CP1252, null);
