@@ -53,6 +53,7 @@ import org.openpdf.text.ElementTags;
 import org.openpdf.text.xml.XmlPeer;
 import java.util.Properties;
 import org.xml.sax.Attributes;
+import java.util.Locale;
 
 /**
  * This interface is implemented by the peer of all the iText objects.
@@ -67,7 +68,7 @@ public class HtmlPeer extends XmlPeer {
      */
 
     public HtmlPeer(String name, String alias) {
-        super(name, alias.toLowerCase());
+        super(name, alias.toLowerCase(Locale.ROOT));
     }
 
     /**
@@ -78,7 +79,7 @@ public class HtmlPeer extends XmlPeer {
      */
 
     public void addAlias(String name, String alias) {
-        attributeAliases.put(alias.toLowerCase(), name);
+        attributeAliases.put(alias.toLowerCase(Locale.ROOT), name);
     }
 
     /**
@@ -93,7 +94,7 @@ public class HtmlPeer extends XmlPeer {
         if (attrs != null) {
             String attribute, value;
             for (int i = 0; i < attrs.getLength(); i++) {
-                attribute = getName(attrs.getQName(i).toLowerCase());
+                attribute = getName(attrs.getQName(i).toLowerCase(Locale.ROOT));
                 value = attrs.getValue(i);
                 attributes.setProperty(attribute, value);
             }

@@ -102,6 +102,18 @@ public class PdfVersionImp implements PdfVersion {
     /**
      * @see org.openpdf.text.pdf.interfaces.PdfVersion#setPdfVersion(String)
      */
+    /**
+     * Tells if the document is written as PDF 2.0.
+     *
+     * @return {@code true} if the version in the catalog, or else the version in the header, is 2.0
+     */
+    public boolean isPdf20() {
+        if (catalog_version != null) {
+            return PdfWriter.PDF_VERSION_2_0.equals(catalog_version);
+        }
+        return PdfWriter.VERSION_2_0.equals(header_version);
+    }
+
     public void setPdfVersion(String version) {
         if (headerWasWritten || appendmode) {
             setPdfVersion(getVersionAsName(version));

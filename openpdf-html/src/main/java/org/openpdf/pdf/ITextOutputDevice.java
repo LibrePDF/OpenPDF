@@ -40,6 +40,7 @@ import org.openpdf.text.pdf.PdfReader;
 import org.openpdf.text.pdf.PdfString;
 import org.openpdf.text.pdf.PdfTextArray;
 import org.openpdf.text.pdf.PdfWriter;
+import org.openpdf.text.pdf.PdfXConformanceException;
 import org.jspecify.annotations.Nullable;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
@@ -166,6 +167,9 @@ public class ITextOutputDevice extends AbstractOutputDevice implements OutputDev
 
     private boolean _onclickJavaScriptEnabled;
 
+    @Nullable
+    private PdfStructureBuilder _structure;
+
     public ITextOutputDevice(float dotsPerPoint) {
         _dotsPerPoint = dotsPerPoint;
     }
@@ -236,10 +240,79 @@ public class ITextOutputDevice extends AbstractOutputDevice implements OutputDev
         _currentPage.restoreState();
     }
 
+    /**
+     * Sets the builder of the structure tree of a tagged PDF, which also marks the content that is painted.
+     *
+     * @param structure the builder, or null if the PDF is not tagged
+     */
+    void setStructure(@Nullable PdfStructureBuilder structure) {
+        _structure = structure;
+    }
+
+    /**
+     * Sets whether the content that is painted from now on is in the margins of the page. In a tagged PDF such
+     * content is an artifact.
+     */
+    void setPagination(boolean pagination) {
+        if (_structure != null) {
+            _structure.setPagination(pagination);
+        }
+    }
+
+    private void beginContent() {
+        if (_structure != null) {
+            _structure.open(_currentPage);
+        }
+    }
+
+    private void endContent() {
+        if (_structure != null) {
+            _structure.close(_currentPage);
+        }
+    }
+
+    @Override
+    public void drawText(RenderingContext c, InlineText inlineText) {
+        if (_structure == null) {
+            super.drawText(c, inlineText);
+            return;
+        }
+        _structure.beginText(inlineText);
+        try {
+            super.drawText(c, inlineText);
+        } finally {
+            _structure.endContent();
+        }
+    }
+
+    @Override
+    public void paintListMarker(RenderingContext c, BlockBox box) {
+        if (_structure == null) {
+            super.paintListMarker(c, box);
+            return;
+        }
+        _structure.beginListMarker(box);
+        try {
+            super.paintListMarker(c, box);
+        } finally {
+            _structure.endContent();
+        }
+    }
+
     @Override
     public void paintReplacedElement(RenderingContext c, BlockBox box) {
         ITextReplacedElement element = (ITextReplacedElement) box.getReplacedElement();
-        element.paint(c, this, box);
+        if (_structure == null) {
+            element.paint(c, this, box);
+            return;
+        }
+        // a replaced element may write to the page directly, so all that it paints is one marked content sequence
+        _structure.beginReplaced(box, createLocalTargetArea(c, box), _currentPage);
+        try {
+            element.paint(c, this, box);
+        } finally {
+            _structure.endReplaced(_currentPage);
+        }
     }
 
     @Override
@@ -314,14 +387,14 @@ public class ITextOutputDevice extends AbstractOutputDevice implements OutputDev
                                 targetArea.setBorder(0);
                                 targetArea.setBorderWidth(0);
 
-                                addLinkAnnotation(action, targetArea);
+                                addLinkAnnotation(action, targetArea, elem, uri);
                             });
                         }
                     }
                 } else {
                     PdfAction action = new PdfAction(uri);
                     checkLinkArea(c, box).ifPresent(targetArea -> {
-                        addLinkAnnotation(action, targetArea);
+                        addLinkAnnotation(action, targetArea, elem, uri);
                     });
                 }
             }
@@ -342,7 +415,8 @@ public class ITextOutputDevice extends AbstractOutputDevice implements OutputDev
         return action;
     }
 
-    private void addLinkAnnotation(final PdfAction action, final org.openpdf.text.Rectangle targetArea) {
+    private void addLinkAnnotation(PdfAction action, org.openpdf.text.Rectangle targetArea, Element link,
+            String uri) {
         PdfAnnotation annot = new PdfAnnotation(_writer, targetArea.getLeft(), targetArea.getBottom(),
                 targetArea.getRight(), targetArea.getTop(), action);
         annot.put(PdfName.SUBTYPE, PdfName.LINK);
@@ -350,6 +424,9 @@ public class ITextOutputDevice extends AbstractOutputDevice implements OutputDev
 
         annot.setBorderStyle(new PdfBorderDictionary(0.0f, 0));
         annot.setBorder(new PdfBorderArray(0.0f, 0.0f, 0));
+        if (_structure != null) {
+            _structure.tagLink(link, annot, uri);
+        }
         _writer.addAnnotation(annot);
     }
 
@@ -547,6 +624,18 @@ public class ITextOutputDevice extends AbstractOutputDevice implements OutputDev
     }
 
     public void drawString(String s, float x, float y, @Nullable JustificationInfo info) {
+        drawString(s, x, y, info, 0f);
+    }
+
+    /**
+     * Draws the string with extra space after every character, which is how the CSS property letter-spacing is
+     * rendered. The space is written as the character spacing of the text, so that the string is still shown as a
+     * whole and a glyph layout manager can lay it out.
+     *
+     * @param info          the justification of the line, or null if the line is not justified
+     * @param letterSpacing the extra space after every character, 0 for none
+     */
+    public void drawString(String s, float x, float y, @Nullable JustificationInfo info, float letterSpacing) {
         if (Configuration.isTrue("xr.renderer.replace-missing-characters", false)) {
             s = replaceMissingCharacters(s);
         }
@@ -563,6 +652,7 @@ public class ITextOutputDevice extends AbstractOutputDevice implements OutputDev
         inverse.scale(_dotsPerPoint, _dotsPerPoint);
         double[] mx = new double[6];
         inverse.getMatrix(mx);
+        beginContent();
         cb.beginText();
         // Check if bold or italic need to be emulated
         boolean resetMode = false;
@@ -589,17 +679,24 @@ public class ITextOutputDevice extends AbstractOutputDevice implements OutputDev
             }
         }
         cb.setTextMatrix((float) mx[0], b, c, (float) mx[3], (float) mx[4], (float) mx[5]);
+        if (letterSpacing != 0f) {
+            cb.setCharacterSpacing(letterSpacing / _dotsPerPoint);
+        }
         if (info == null) {
             cb.showText(s);
         } else {
             PdfTextArray array = makeJustificationArray(s, info);
             cb.showText(array);
         }
+        if (letterSpacing != 0f) {
+            cb.setCharacterSpacing(0f);
+        }
         if (resetMode) {
             cb.setTextRenderingMode(PdfContentByte.TEXT_RENDER_MODE_FILL);
             cb.setLineWidth(1);
         }
         cb.endText();
+        endContent();
     }
 
     private String replaceMissingCharacters(String string) {
@@ -696,6 +793,7 @@ public class ITextOutputDevice extends AbstractOutputDevice implements OutputDev
             points = s.getPathIterator(IDENTITY);
         } else {
             points = s.getPathIterator(_transform);
+            beginContent();
         }
         float[] coords = new float[6];
         int traces = 0;
@@ -747,6 +845,9 @@ public class ITextOutputDevice extends AbstractOutputDevice implements OutputDev
                 }
                 cb.newPath();
             }
+        }
+        if (drawType != CLIP) {
+            endContent();
         }
     }
 
@@ -914,10 +1015,17 @@ public class ITextOutputDevice extends AbstractOutputDevice implements OutputDev
             double[] mx = new double[6];
             inverse.getMatrix(mx);
 
+            beginContent();
             try {
                 _currentPage.addImage(image, (float) mx[0], (float) mx[1], (float) mx[2], (float) mx[3], (float) mx[4], (float) mx[5]);
             } catch (DocumentException e) {
+                if (e.getCause() instanceof PdfXConformanceException conformance) {
+                    // an image that PDF/A or PDF/X does not allow, for example one with an alpha channel
+                    throw conformance;
+                }
                 throw new XRRuntimeException(e.getMessage(), e);
+            } finally {
+                endContent();
             }
         }
     }
@@ -954,7 +1062,9 @@ public class ITextOutputDevice extends AbstractOutputDevice implements OutputDev
         mx[3] = image.scaleHeight();
 
         _currentPage.restoreState();
+        beginContent();
         _currentPage.addTemplate(page, (float) mx[0], (float) mx[1], (float) mx[2], (float) mx[3], (float) mx[4], (float) mx[5]);
+        endContent();
         _currentPage.saveState();
     }
 
@@ -980,6 +1090,10 @@ public class ITextOutputDevice extends AbstractOutputDevice implements OutputDev
         writeOutline(c, root);
         writeNamedDestinations(c);
         _bookmarks.clear();
+        if (_structure != null) {
+            _structure.finish();
+            _structure = null;
+        }
     }
 
     private void writeOutline(RenderingContext c, Box root) {

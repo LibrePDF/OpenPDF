@@ -1418,12 +1418,6 @@ public class PdfSignatureAppearance {
         reference.put(PdfName.TRANSFORMMETHOD, PdfName.DOCMDP);
         reference.put(PdfName.TYPE, PdfName.SIGREF);
         reference.put(PdfName.TRANSFORMPARAMS, transformParams);
-        reference.put(new PdfName("DigestValue"), new PdfString("aa"));
-        PdfArray loc = new PdfArray();
-        loc.add(new PdfNumber(0));
-        loc.add(new PdfNumber(0));
-        reference.put(new PdfName("DigestLocation"), loc);
-        reference.put(new PdfName("DigestMethod"), new PdfName("SHA256"));
         reference.put(PdfName.DATA, writer.reader.getTrailer().get(PdfName.ROOT));
         PdfArray types = new PdfArray();
         types.add(reference);

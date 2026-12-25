@@ -18,7 +18,8 @@ class CssKnowledge {
 
     static final Set<IdentValue> OVERFLOW_APPLICABLE = Set.of(
             IdentValue.BLOCK, IdentValue.LIST_ITEM,
-            IdentValue.TABLE, IdentValue.INLINE_BLOCK, IdentValue.TABLE_CELL
+            IdentValue.TABLE, IdentValue.INLINE_BLOCK, IdentValue.TABLE_CELL,
+            IdentValue.FLEX, IdentValue.INLINE_FLEX
     );
 
     static final Set<IdentValue> MAY_HAVE_FIRST_LINE = Set.of(
@@ -36,11 +37,12 @@ class CssKnowledge {
     static final Set<IdentValue> BLOCK_EQUIVALENTS = Set.of(
             IdentValue.BLOCK, IdentValue.LIST_ITEM,
             IdentValue.RUN_IN, IdentValue.INLINE_BLOCK,
-            IdentValue.TABLE, IdentValue.INLINE_TABLE
+            IdentValue.TABLE, IdentValue.INLINE_TABLE,
+            IdentValue.FLEX, IdentValue.INLINE_FLEX
     );
 
     static final Set<IdentValue> LAID_OUT_IN_INLINE_CONTEXT = Set.of(
-            IdentValue.INLINE, IdentValue.INLINE_BLOCK, IdentValue.INLINE_TABLE
+            IdentValue.INLINE, IdentValue.INLINE_BLOCK, IdentValue.INLINE_TABLE, IdentValue.INLINE_FLEX
     );
 
     static final Set<IdentValue> TABLE_SECTIONS = Set.of(

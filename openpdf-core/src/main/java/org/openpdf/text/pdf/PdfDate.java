@@ -141,52 +141,42 @@ public class PdfDate extends PdfString {
         }
         sb.append(d, 0, 4); //year
         d = d.substring(4);
-        if (d.length() < 2) {
+        String[] separators = {"-", "-", "T", ":", ":"}; //month, day, hour, minute, second
+        int parts = 0;
+        while (parts < separators.length && startsWithTwoDigits(d)) {
+            sb.append(separators[parts++]).append(d, 0, 2);
+            d = d.substring(2);
+        }
+        if (parts < 3) { //no hour
             return sb.toString();
         }
-        sb.append('-').append(d, 0, 2); //month
-        d = d.substring(2);
-        if (d.length() < 2) {
-            return sb.toString();
+        if (parts == 3) { //the W3C format has no hour without minutes
+            sb.append(":00");
         }
-        sb.append('-').append(d, 0, 2); //day
-        d = d.substring(2);
-        if (d.length() < 2) {
-            return sb.toString();
+        return sb.append(getW3CTimeZone(d)).toString();
+    }
+
+    private static boolean startsWithTwoDigits(String d) {
+        return d.length() >= 2 && isDigit(d.charAt(0)) && isDigit(d.charAt(1));
+    }
+
+    private static boolean isDigit(char c) {
+        return c >= '0' && c <= '9';
+    }
+
+    /**
+     * Gives the W3C format of the time zone of a PDF date.
+     *
+     * @param d the time zone in the format OHH'mm', may be empty
+     * @return the time zone, <CODE>Z</CODE> if there is none
+     */
+    private static String getW3CTimeZone(String d) {
+        if ((d.startsWith("-") || d.startsWith("+")) && d.length() >= 3) {
+            int start = d.startsWith("'", 3) ? 4 : 3; //some producers leave out the apostrophe
+            String minutes = d.length() >= start + 2 ? d.substring(start, start + 2) : "00";
+            return d.substring(0, 3) + ':' + minutes;
         }
-        sb.append('T').append(d, 0, 2); //hour
-        d = d.substring(2);
-        if (d.length() < 2) {
-            sb.append(":00Z");
-            return sb.toString();
-        }
-        sb.append(':').append(d, 0, 2); //minute
-        d = d.substring(2);
-        if (d.length() < 2) {
-            sb.append('Z');
-            return sb.toString();
-        }
-        sb.append(':').append(d, 0, 2); //second
-        d = d.substring(2);
-        if (d.startsWith("-") || d.startsWith("+")) {
-            String sign = d.substring(0, 1);
-            d = d.substring(1);
-            String h = "00";
-            String m = "00";
-            if (d.length() >= 2) {
-                h = d.substring(0, 2);
-                if (d.length() > 2) {
-                    d = d.substring(3);
-                    if (d.length() >= 2) {
-                        m = d.substring(0, 2);
-                    }
-                }
-                sb.append(sign).append(h).append(':').append(m);
-                return sb.toString();
-            }
-        }
-        sb.append('Z');
-        return sb.toString();
+        return "Z";
     }
 
     /**
@@ -219,8 +209,10 @@ public class PdfDate extends PdfString {
                     calendar = new GregorianCalendar();
                 } else {
                     int offset = Integer.parseInt(s.substring(idx + 1, idx + 3)) * 60;
-                    if (idx + 5 < s.length()) {
-                        offset += Integer.parseInt(s.substring(idx + 4, idx + 6));
+                    // the apostrophe between the hours and the minutes is missing in some files
+                    int minutes = startsWithTwoDigits(s.substring(idx + 3)) ? idx + 3 : idx + 4;
+                    if (minutes + 1 < s.length()) {
+                        offset += Integer.parseInt(s.substring(minutes, minutes + 2));
                     }
                     calendar = new GregorianCalendar(new SimpleTimeZone(offset * sign * 60000, "ZPDF"));
                     slen = idx;

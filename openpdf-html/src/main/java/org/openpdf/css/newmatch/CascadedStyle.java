@@ -19,10 +19,14 @@
  */
 package org.openpdf.css.newmatch;
 
+import org.jspecify.annotations.Nullable;
 import org.w3c.dom.css.CSSPrimitiveValue;
 import org.openpdf.css.constants.CSSName;
 import org.openpdf.css.constants.IdentValue;
+import org.openpdf.css.parser.CustomProperties;
 import org.openpdf.css.parser.PropertyValue;
+import org.openpdf.css.sheet.CustomPropertyDeclaration;
+import org.openpdf.css.sheet.PendingDeclaration;
 import org.openpdf.css.sheet.PropertyDeclaration;
 
 import java.util.ArrayList;
@@ -34,6 +38,7 @@ import java.util.TreeMap;
 import static java.util.Arrays.asList;
 import static java.util.Collections.emptyMap;
 import static java.util.Collections.singletonList;
+import static java.util.Comparator.comparingInt;
 import static org.openpdf.css.sheet.StylesheetInfo.Origin.USER;
 
 
@@ -53,12 +58,34 @@ import static org.openpdf.css.sheet.StylesheetInfo.Origin.USER;
  * #getCascadedPropertyDeclarations()}. Check for individual property assignments
  * using {@link #hasProperty(CSSName)}. A CascadedStyle is immutable, as
  * properties can not be added or removed from it once instantiated.
+ * <p>
+ * A declaration that refers to a custom property with <code>var()</code> is not among the properties before
+ * the custom properties of the element are known: {@link #resolve(Map)} returns the style with them.
  *
  * @author Torbjoern Gannholm
  * @author Patrick Wright
  */
 public class CascadedStyle {
     private final Map<CSSName, PropertyDeclaration> cascadedProperties;
+
+    /**
+     * All declarations in the order of the cascade, if one of them is a {@link PendingDeclaration}: a later
+     * declaration of a property replaces an earlier one. Null if none of them is.
+     */
+    @Nullable
+    private final List<PropertyDeclaration> declarations;
+
+    /**
+     * The declarations of custom properties for the element, in the order of the cascade.
+     */
+    private final List<CustomPropertyDeclaration> customDeclarations;
+
+    /**
+     * The values of the custom properties of the element, if it has declarations of custom properties and
+     * the style is resolved. Null otherwise.
+     */
+    @Nullable
+    private final Map<String, String> customProperties;
 
     private String fingerprint;
 
@@ -103,7 +130,8 @@ public class CascadedStyle {
      */
     public static CascadedStyle createLayoutStyle(
             CascadedStyle startingPoint, PropertyDeclaration[] decls) {
-        return new CascadedStyle(startingPoint.cascadedProperties, asList(decls).iterator());
+        return new CascadedStyle(startingPoint.cascadedProperties, startingPoint.declarations,
+                asList(decls).iterator(), startingPoint.customDeclarations, startingPoint.customProperties);
     }
 
     /**
@@ -131,10 +159,23 @@ public class CascadedStyle {
      *             specificity.
      */
     CascadedStyle(Iterable<PropertyDeclaration> iter) {
-        this(emptyMap(), iter.iterator());
+        this(iter, List.of());
     }
 
-    private CascadedStyle(Map<CSSName, PropertyDeclaration> startingPoint, Iterator<PropertyDeclaration> iter) {
+    /**
+     * Constructs a new CascadedStyle of the declarations of properties and of custom properties that match an
+     * element, both sorted by the specificity of the CSS selector they came from.
+     */
+    CascadedStyle(Iterable<PropertyDeclaration> iter, List<CustomPropertyDeclaration> customDeclarations) {
+        this(emptyMap(), null, iter.iterator(), sort(customDeclarations), null);
+    }
+
+    private CascadedStyle(
+            Map<CSSName, PropertyDeclaration> startingPoint,
+            @Nullable List<PropertyDeclaration> startingDeclarations,
+            Iterator<PropertyDeclaration> iter,
+            List<CustomPropertyDeclaration> customDeclarations,
+            @Nullable Map<String, String> customProperties) {
         //do a bucket-sort on importance and origin
         //properties should already be in order of specificity
         List<List<PropertyDeclaration>> buckets = new ArrayList<>(PropertyDeclaration.IMPORTANCE_AND_ORIGIN_COUNT);
@@ -148,12 +189,40 @@ public class CascadedStyle {
         }
 
         Map<CSSName, PropertyDeclaration> cascadedProperties = new TreeMap<>(startingPoint);
+        boolean pending = startingDeclarations != null;
         for (List<PropertyDeclaration> bucket : buckets) {
             for (PropertyDeclaration prop : bucket) {
-                cascadedProperties.put(prop.getCSSName(), prop);
+                if (prop instanceof PendingDeclaration) {
+                    pending = true;
+                } else {
+                    cascadedProperties.put(prop.getCSSName(), prop);
+                }
             }
         }
         this.cascadedProperties = cascadedProperties;
+        if (pending) {
+            List<PropertyDeclaration> declarations = new ArrayList<>(
+                    startingDeclarations == null ? startingPoint.values() : startingDeclarations);
+            buckets.forEach(declarations::addAll);
+            this.declarations = declarations;
+        } else {
+            this.declarations = null;
+        }
+        this.customDeclarations = customDeclarations;
+        this.customProperties = customProperties;
+    }
+
+    /**
+     * Sorts the declarations of custom properties by importance and origin. Those of the same importance and
+     * origin stay in their order, which is that of the specificity of their selectors.
+     */
+    private static List<CustomPropertyDeclaration> sort(List<CustomPropertyDeclaration> declarations) {
+        if (declarations.size() < 2) {
+            return List.copyOf(declarations);
+        }
+        return declarations.stream()
+                .sorted(comparingInt(CustomPropertyDeclaration::getImportanceAndOrigin))
+                .toList();
     }
 
     /**
@@ -162,7 +231,67 @@ public class CascadedStyle {
      * properties.
      */
     private CascadedStyle(Map<CSSName, PropertyDeclaration> cascadedProperties) {
+        this(cascadedProperties, List.of(), null);
+    }
+
+    /**
+     * A style in which no declaration waits for the custom properties of the element.
+     */
+    private CascadedStyle(Map<CSSName, PropertyDeclaration> cascadedProperties,
+            List<CustomPropertyDeclaration> customDeclarations, @Nullable Map<String, String> customProperties) {
         this.cascadedProperties = cascadedProperties;
+        this.declarations = null;
+        this.customDeclarations = customDeclarations;
+        this.customProperties = customProperties;
+    }
+
+    /**
+     * Returns this style for an element whose parent has the given custom properties: the declarations that
+     * refer to a custom property with <code>var()</code> are replaced by the declarations they are for the
+     * element. A declaration that is not valid for the element, because a custom property has no value or
+     * because the value is not valid for the property, leaves the property without a declaration: the property
+     * is inherited, or has its initial value.
+     *
+     * @param inherited the values of the custom properties of the parent of the element, by name
+     * @return the style, which is this style if nothing in it depends on custom properties
+     */
+    public CascadedStyle resolve(Map<String, String> inherited) {
+        if (declarations == null && (customDeclarations.isEmpty() || customProperties != null)) {
+            return this;
+        }
+        Map<String, String> custom = inherited;
+        if (customProperties != null) {
+            custom = customProperties;
+        } else if (!customDeclarations.isEmpty()) {
+            custom = CustomProperties.compute(inherited, customDeclarations);
+        }
+        if (declarations == null) {
+            return new CascadedStyle(cascadedProperties, customDeclarations, custom);
+        }
+        Map<CSSName, PropertyDeclaration> resolved = new TreeMap<>();
+        for (PropertyDeclaration declaration : declarations) {
+            if (declaration instanceof PendingDeclaration pending) {
+                List<PropertyDeclaration> substituted = pending.resolve(custom);
+                if (substituted == null) {
+                    pending.getProperties().forEach(resolved::remove);
+                } else {
+                    substituted.forEach(property -> resolved.put(property.getCSSName(), property));
+                }
+            } else {
+                resolved.put(declaration.getCSSName(), declaration);
+            }
+        }
+        return new CascadedStyle(resolved, customDeclarations, customDeclarations.isEmpty() ? null : custom);
+    }
+
+    /**
+     * Returns the values of the custom properties of the element, by name, if the element has declarations of
+     * custom properties and they are resolved, see {@link #resolve(Map)}. Returns null otherwise: the custom
+     * properties of the element are then those of its parent.
+     */
+    @Nullable
+    public Map<String, String> getCustomProperties() {
+        return customProperties;
     }
 
     /**
@@ -226,8 +355,12 @@ public class CascadedStyle {
     public String getFingerprint() {
         if (fingerprint == null) {
             StringBuilder sb = new StringBuilder();
-            for (PropertyDeclaration propertyDeclaration : cascadedProperties.values()) {
+            for (PropertyDeclaration propertyDeclaration
+                    : declarations == null ? cascadedProperties.values() : declarations) {
                 sb.append(propertyDeclaration.getFingerprint());
+            }
+            for (CustomPropertyDeclaration customDeclaration : customDeclarations) {
+                sb.append(customDeclaration.getFingerprint());
             }
             fingerprint = sb.toString();
         }

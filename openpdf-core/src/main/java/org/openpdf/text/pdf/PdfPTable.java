@@ -726,6 +726,48 @@ public class PdfPTable implements LargeElement {
      */
     public float writeSelectedRows(int colStart, int colEnd, int rowStart, int rowEnd, float xPos, float yPos,
             PdfContentByte[] canvases) {
+        return writeRows(colStart, colEnd, rowStart, rowEnd, xPos, yPos, canvases, false);
+    }
+
+    /**
+     * Writes the rows of a page that {@link ColumnText} assembled for the table. These rows are already adjusted for
+     * the cells that span rows: a repeated header can end a span before the body does, and a continuation can start
+     * partway through one, so the rows of the selection must not be adjusted again.
+     *
+     * @param x        the x write coordinate
+     * @param y        the y write coordinate
+     * @param canvas   the <CODE>PdfContentByte</CODE> the rows are written to when <CODE>canvases</CODE> is null
+     * @param canvases an array of 4 <CODE>PdfContentByte</CODE> obtained from <CODE>beginWritingRows()</CODE>, or
+     *                 null to write to <CODE>canvas</CODE>
+     * @return the y coordinate position of the bottom of the last row
+     * @see #beginWritingRows(org.openpdf.text.pdf.PdfContentByte)
+     */
+    float writePageRows(float x, float y, PdfContentByte canvas, PdfContentByte[] canvases) {
+        PdfContentByte[] layers = canvases != null ? canvases : beginWritingRows(canvas);
+        float bottom = writeRows(0, -1, 0, -1, x, y, layers, true);
+        if (canvases == null) {
+            endWritingRows(layers);
+        }
+        return bottom;
+    }
+
+    /**
+     * Writes the selected rows and columns to the document.
+     *
+     * @param colStart           the first column to be written, zero index
+     * @param colEnd             the last column to be written + 1. If it is -1 all the columns to the end are written
+     * @param rowStart           the first row to be written, zero index
+     * @param rowEnd             the last row to be written + 1. If it is -1 all the rows to the end are written
+     * @param xPos               the x write coordinate
+     * @param yPos               the y write coordinate
+     * @param canvases           an array of 4 <CODE>PdfContentByte</CODE> obtained from
+     *                           <CODE>beginWritingRows()</CODE>
+     * @param rowsAlreadyAdjusted whether the rows are already adjusted for cells that span rows, as the rows that
+     *                           {@link ColumnText} assembles for a page are
+     * @return the y coordinate position of the bottom of the last row
+     */
+    private float writeRows(int colStart, int colEnd, int rowStart, int rowEnd, float xPos, float yPos,
+            PdfContentByte[] canvases, boolean rowsAlreadyAdjusted) {
         if (totalWidth <= 0) {
             throw new RuntimeException(
                     MessageLocalization.getComposedMessage("the.table.width.must.be.greater.than.zero"));
@@ -758,7 +800,7 @@ public class PdfPTable implements LargeElement {
 
         float yPosStart = yPos;
         for (int k = rowStart; k < rowEnd; ++k) {
-            PdfPRow row = rows.get(k);
+            PdfPRow row = rowsAlreadyAdjusted ? rows.get(k) : rowForWriting(k, rowEnd);
             if (row != null) {
                 row.writeCells(colStart, colEnd, xPos, yPos, canvases);
                 yPos -= row.getMaxHeights();
@@ -781,6 +823,27 @@ public class PdfPTable implements LargeElement {
         }
 
         return yPos;
+    }
+
+    /**
+     * Gets the row to write for a row of the selection: a copy with the heights of the following rows added to the
+     * cells that span them, as {@link #getRows(int, int)} makes for the rows of a page, when the row has such a cell.
+     *
+     * @param index the index of the row
+     * @param end   the first row that isn't part of the selection
+     * @return the row to write, or null when there is no row at the index
+     */
+    private PdfPRow rowForWriting(int index, int end) {
+        PdfPRow row = rows.get(index);
+        if (row == null) {
+            return null;
+        }
+        for (PdfPCell cell : row.getCells()) {
+            if (cell != null && cell.getRowspan() > 1) {
+                return adjustCellsInRow(index, end);
+            }
+        }
+        return row;
     }
 
     /**
@@ -1268,6 +1331,135 @@ public class PdfPTable implements LargeElement {
         list.add(firstRow);
         for (int i = start + 1; i < end; i++) {
             list.add(adjustCellsInRow(i, end));
+        }
+        return list;
+    }
+
+    /**
+     * Gets the height that the first rows lack when they are written without the rows that follow them, as the header
+     * rows are when they are repeated. A cell in these rows with a rowspan that reaches beyond them ends at the last
+     * of them, and the heights of the rows don't take the content of a cell with a rowspan into account.
+     *
+     * @param end the first row that isn't one of these rows
+     * @return the height to add to the last of these rows, so that the content of every cell fits; 0 if it fits
+     */
+    float getHeaderRowspanOverflow(int end) {
+        float overflow = 0;
+        int stop = Math.min(end, rows.size());
+        for (int rowIndex = 0; rowIndex < stop; rowIndex++) {
+            PdfPRow row = rows.get(rowIndex);
+            if (row == null) {
+                continue;
+            }
+            for (PdfPCell cell : row.getCells()) {
+                if (cell == null || rowIndex + cell.getRowspan() <= stop) {
+                    continue;
+                }
+                float available = 0;
+                for (int k = rowIndex; k < stop; k++) {
+                    available += getRowHeight(k);
+                }
+                overflow = Math.max(overflow, cell.getMaxHeight() - available);
+            }
+        }
+        return overflow;
+    }
+
+    /**
+     * Gets the height that the first row of a page lacks when a cell with a rowspan starts on an earlier page. The rows
+     * of the rowspan share the height of the cell, but the earlier page only shows the lines of the cell that fit there
+     * completely, so the lines that are left can need more height than the rows on this page have.
+     *
+     * @param start the first row on the page
+     * @return the height to add to the first row on the page, so that the rest of every cell fits; 0 if it fits
+     */
+    float getRowspanContinuationOverflow(int start) {
+        float overflow = 0;
+        if (start <= 0 || start >= rows.size()) {
+            return overflow;
+        }
+        for (int colIndex = 0; colIndex < getNumberOfColumns(); colIndex++) {
+            if (!rowSpanAbove(start, colIndex)) {
+                continue;
+            }
+            // the row the cell starts in
+            int rowIndex = start - 1;
+            while (rowSpanAbove(rowIndex, colIndex)) {
+                rowIndex--;
+            }
+            PdfPRow row = rows.get(rowIndex);
+            if (row == null) {
+                continue;
+            }
+            PdfPCell cell = row.getCells()[colIndex];
+            if (cell == null || cell.hasFixedHeight() || cell.getImage() != null || cell.getRotation() == 90
+                    || cell.getRotation() == 270) {
+                continue;
+            }
+            float consumed = 0;
+            for (int k = rowIndex; k < start; k++) {
+                consumed += getRowHeight(k);
+            }
+            float available = 0;
+            int stop = Math.min(rowIndex + cell.getRowspan(), rows.size());
+            for (int k = start; k < stop; k++) {
+                available += getRowHeight(k);
+            }
+            PdfPCell rest = new PdfPCell(cell);
+            rest.consumeHeight(consumed);
+            rest.getMaxHeight();
+            overflow = Math.max(overflow, rest.getHeight() - available);
+        }
+        return overflow;
+    }
+
+    /**
+     * Gets a selection of rows as they are written on a page that starts with the first of them.
+     *
+     * @param start       the first row in the selection
+     * @param end         the first row that isn't part of the selection
+     * @param extraHeight the height to add to the first row, see {@link #getRowspanContinuationOverflow(int)}
+     * @return a selection of rows
+     */
+    ArrayList<PdfPRow> getRows(int start, int end, float extraHeight) {
+        ArrayList<PdfPRow> list = getRows(start, end);
+        if (extraHeight > 0 && !list.isEmpty() && list.get(0) != null) {
+            PdfPRow first = list.get(0);
+            first.setMaxHeights(first.getMaxHeights() + extraHeight);
+        }
+        return list;
+    }
+
+    /**
+     * Gets the first rows of the table as they are written without the rows that follow them.
+     *
+     * @param end         the first row that isn't part of the selection
+     * @param extraHeight the height to add to the last row, see {@link #getHeaderRowspanOverflow(int)}
+     * @return a selection of rows
+     */
+    ArrayList<PdfPRow> getHeaderRows(int end, float extraHeight) {
+        ArrayList<PdfPRow> list = getRows(0, end);
+        if (extraHeight <= 0 || list.isEmpty()) {
+            return list;
+        }
+        int lastIndex = list.size() - 1;
+        PdfPRow last = list.get(lastIndex);
+        if (last == null) {
+            return list;
+        }
+        last.setMaxHeights(last.getMaxHeights() + extraHeight);
+        // the cells that reach the last row get higher with it
+        for (int rowIndex = 0; rowIndex < lastIndex; rowIndex++) {
+            PdfPRow row = list.get(rowIndex);
+            if (row == null) {
+                continue;
+            }
+            PdfPCell[] cells = row.getCells();
+            for (int i = 0; i < cells.length; i++) {
+                if (cells[i] != null && rowIndex + cells[i].getRowspan() > lastIndex) {
+                    row.setExtraHeight(i, row.extraHeights[i] + extraHeight);
+                }
+            }
         }
         return list;
     }

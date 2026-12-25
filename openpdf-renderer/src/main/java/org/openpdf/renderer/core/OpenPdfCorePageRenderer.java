@@ -105,7 +105,10 @@ import org.openpdf.text.pdf.PdfString;
  *       DeviceGray / DeviceRGB / DeviceCMYK images, and 8-bit Indexed
  *       images expanded through the palette into their base color space).
  *       An image's {@code /SMask} (soft mask), if present, is decoded as an
- *       8-bit DeviceGray alpha channel and composited onto it.</li>
+ *       8-bit DeviceGray alpha channel and composited onto it. Without a soft
+ *       mask, a {@code /Mask} is applied: the pixels in the colour ranges of a
+ *       colour key mask, or the pixels that a 1-bit image mask leaves out,
+ *       are transparent.</li>
  * </ul>
  *
  * <p>Inline images ({@code BI}/{@code ID}/{@code EI}) are promoted out of the
@@ -1779,7 +1782,141 @@ final class OpenPdfCorePageRenderer {
         if (base == null) {
             return null;
         }
-        return applySoftMask(base, stream);
+        return applyMasks(base, stream);
+    }
+
+    /**
+     * Makes the masked parts of an image transparent. An image has at most one mask that is used: a
+     * {@code /SMask} (soft mask) takes the place of a {@code /Mask} (PDF §8.9.6.1). A {@code /Mask}
+     * is an array of colour ranges (colour key masking, §8.9.6.4) or an image mask of one bit per
+     * pixel (explicit masking, §8.9.6.3). Returns {@code base} unchanged when the image has no mask,
+     * or the mask cannot be read.
+     */
+    private BufferedImage applyMasks(BufferedImage base, PRStream imageStream) {
+        if (direct(imageStream.get(PdfName.SMASK)) instanceof PRStream) {
+            return applySoftMask(base, imageStream);
+        }
+        PdfObject mask = direct(imageStream.get(PdfName.MASK));
+        try {
+            if (mask instanceof PdfArray ranges) {
+                return applyColorKeyMask(base, imageStream, ranges);
+            }
+            if (mask instanceof PRStream maskStream) {
+                return applyStencilMask(base, maskStream);
+            }
+        } catch (IOException | RuntimeException e) {
+            LOG.log(Level.DEBUG, "Skipping Mask due to: {0}", e.toString());
+        }
+        return base;
+    }
+
+    private static PdfObject direct(PdfObject object) {
+        return object instanceof PRIndirectReference ref ? PdfReader.getPdfObject(ref) : object;
+    }
+
+    /**
+     * Colour key masking (PDF §8.9.6.4): {@code ranges} holds a minimum and a maximum for every
+     * colour component, and a pixel whose components are all in their range is not painted. The
+     * ranges are compared with the samples of the image as they are stored, before they are
+     * converted to a colour, so for an Indexed image they are a range of palette indices. This
+     * supports the images whose samples are read here: 8 bits per component, not JPEG or JPEG 2000,
+     * whose samples are changed by the compression and which the PDF specification advises against
+     * for this kind of mask.
+     */
+    private BufferedImage applyColorKeyMask(BufferedImage base, PRStream imageStream, PdfArray ranges)
+            throws IOException {
+        PdfObject filterObj = imageStream.get(PdfName.FILTER);
+        if (hasFilter(filterObj, PdfName.DCTDECODE) || hasFilter(filterObj, PdfName.JPXDECODE)
+                || readBitsPerComponent(imageStream) != 8) {
+            return base;
+        }
+        PdfObject colorSpace = imageStream.get(PdfName.COLORSPACE);
+        int components = asIndexedColorSpace(colorSpace) != null ? 1 : imageComponents(colorSpace);
+        int width = base.getWidth();
+        int height = base.getHeight();
+        if (components <= 0 || ranges.size() != 2 * components) {
+            return base;
+        }
+        int[] limits = new int[2 * components];
+        for (int i = 0; i < limits.length; i++) {
+            if (!(ranges.getDirectObject(i) instanceof PdfNumber limit)) {
+                return base;
+            }
+            limits[i] = limit.intValue();
+        }
+        byte[] samples = PdfReader.getStreamBytes(imageStream);
+        if (!holdsRaster(samples, width, height, components)) {
+            return base;
+        }
+        BufferedImage out = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+        int offset = 0;
+        for (int y = 0; y < height; y++) {
+            for (int x = 0; x < width; x++) {
+                boolean masked = isInRanges(samples, offset, components, limits);
+                offset += components;
+                out.setRGB(x, y, masked ? 0 : 0xFF000000 | base.getRGB(x, y));
+            }
+        }
+        return out;
+    }
+
+    private static boolean isInRanges(byte[] samples, int offset, int components, int[] limits) {
+        for (int c = 0; c < components; c++) {
+            int sample = samples[offset + c] & 0xFF;
+            if (sample < limits[2 * c] || sample > limits[2 * c + 1]) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Explicit masking (PDF §8.9.6.3): {@code maskStream} is an image mask of one bit per pixel, with
+     * rows that start at a byte boundary. A pixel of the image is painted where the mask has a 0 and
+     * is not painted where it has a 1, or the other way round with a {@code /Decode} array of
+     * {@code [1 0]}. The mask need not have the size of the image; it is scaled to it with the
+     * nearest neighbour. A mask with a compression that {@link PdfReader#getStreamBytes(PRStream)}
+     * does not read, which are CCITT and JBIG2, is not applied.
+     */
+    private BufferedImage applyStencilMask(BufferedImage base, PRStream maskStream) throws IOException {
+        PdfNumber maskWidthN = maskStream.getAsNumber(PdfName.WIDTH);
+        PdfNumber maskHeightN = maskStream.getAsNumber(PdfName.HEIGHT);
+        PdfNumber bpcN = maskStream.getAsNumber(PdfName.BITSPERCOMPONENT);
+        // the bits per component of an image mask is 1, also when the entry is left out
+        if (maskWidthN == null || maskHeightN == null || (bpcN != null && bpcN.intValue() != 1)) {
+            return base;
+        }
+        int maskWidth = maskWidthN.intValue();
+        int maskHeight = maskHeightN.intValue();
+        if (maskWidth <= 0 || maskHeight <= 0) {
+            return base;
+        }
+        byte[] bits = PdfReader.getStreamBytes(maskStream);
+        long rowBytes = ((long) maskWidth + 7) / 8;
+        // the size in the dictionary is checked against the data, which is what was really read
+        if (rowBytes * maskHeight > bits.length) {
+            return base;
+        }
+        // with the default /Decode [0 1] a sample of 1 is masked out; [1 0] turns this around
+        int maskedBit = 1;
+        PdfArray decode = maskStream.getAsArray(PdfName.DECODE);
+        if (decode != null && decode.size() == 2 && decode.getDirectObject(0) instanceof PdfNumber first
+                && first.intValue() == 1) {
+            maskedBit = 0;
+        }
+        int width = base.getWidth();
+        int height = base.getHeight();
+        BufferedImage out = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < height; y++) {
+            int my = maskHeight == height ? y : (int) ((long) y * maskHeight / height);
+            int row = (int) (my * rowBytes);
+            for (int x = 0; x < width; x++) {
+                int mx = maskWidth == width ? x : (int) ((long) x * maskWidth / width);
+                int bit = (bits[row + (mx >> 3)] >> (7 - (mx & 7))) & 1;
+                out.setRGB(x, y, bit == maskedBit ? 0 : 0xFF000000 | base.getRGB(x, y));
+            }
+        }
+        return out;
     }
 
     private BufferedImage decodeBaseImage(PRStream stream, int width, int height) {
@@ -2748,7 +2885,7 @@ final class OpenPdfCorePageRenderer {
         if (docFont != null) {
             String name = docFont.getPostscriptFontName();
             if (name != null) {
-                String lower = name.toLowerCase();
+                String lower = name.toLowerCase(Locale.ROOT);
                 family = detectFontFamily(lower, family);
                 style = detectStyles(lower, style);
             }

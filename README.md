@@ -51,7 +51,7 @@ Add this to your pom.xml file to use the latest version of OpenPDF:
 <dependency>
   <groupId>com.github.librepdf</groupId>
   <artifactId>openpdf</artifactId>
-  <version>4.0.0</version>
+  <version>4.0.1</version>
 </dependency>
 ```
 
@@ -119,6 +119,9 @@ Useful for previews, thumbnails, or embedding PDFs in GUIs.
   `com.github.librepdf:pdf-swing`
 - [Pdf-toolbox](pdf-toolbox): The toolbox application, command line tools and the examples. **Maven artifact:**
   `com.github.librepdf:pdf-toolbox`
+- [Openpdf-arlington-tests](openpdf-arlington-tests): Tests that validate the PDF files of OpenPDF against the
+  Arlington PDF Model of the PDF specification, see [Conformance tests](#conformance-tests). New in OpenPDF 4.0.2.
+  The module has only tests and is not published as a Maven artifact.
 
 ---
 
@@ -221,6 +224,8 @@ The `openpdf` artifact has no required dependencies. This is what each module of
 | `pdf-swing`           | `openpdf`                                              |                                    |
 | `pdf-toolbox`         | `openpdf`                                              | BouncyCastle                       |
 
+The module `openpdf-arlington-tests` is not in this table: it has only tests and is not published.
+
 An optional dependency is not pulled in transitively. Add it to your project if you use the feature that needs it:
 
 * [BouncyCastle](https://www.bouncycastle.org/) is used to sign PDF files and to encrypt them for certificates,
@@ -242,6 +247,27 @@ regular BouncyCastle (`bcprov-jdk18on` and `bcpkix-jdk18on`) or BouncyCastle FIP
 
 OpenPDF 4.0 no longer uses ICU4J, dom4j, JFreeChart, JCommon, Apache FOP and the Jakarta Servlet API. The
 [changelog](changelogs/4.0.0.md) has the details.
+
+### Conformance tests
+
+The build validates PDF files that OpenPDF creates with [veraPDF](https://verapdf.org/), the open source validator
+of the PDF Association and the Open Preservation Foundation:
+
+* The tests of `openpdf-core` and `openpdf-html` validate against PDF/A-1 to PDF/A-4, PDF/UA-1, PDF/UA-2 and
+  Well-Tagged PDF.
+* The tests of [openpdf-arlington-tests](openpdf-arlington-tests) validate the objects of a document against the
+  [Arlington PDF Model](https://github.com/pdf-association/arlington-pdf-model) of the PDF specification itself, for
+  PDF 1.4 to PDF 2.0.
+
+veraPDF is a dependency of the tests only. An application that uses OpenPDF does not get it:
+
+| Test dependency                             | Used by                        | Since         |
+|---------------------------------------------|--------------------------------|---------------|
+| `org.verapdf:validation-model`              | `openpdf-core`, `openpdf-html` | before 4.0.2  |
+| `org.verapdf:validation-model-arlington`    | `openpdf-arlington-tests`      | OpenPDF 4.0.2 |
+
+OpenPDF 4.0.2 adds the module `openpdf-arlington-tests` and the test dependency
+`org.verapdf:validation-model-arlington`. It adds no dependency to the published artifacts.
 
 ### OpenPDF Java package name change from com.lowagie to org.openpdf
 

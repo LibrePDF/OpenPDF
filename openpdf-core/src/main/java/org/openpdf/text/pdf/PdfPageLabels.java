@@ -29,7 +29,6 @@ package org.openpdf.text.pdf;
 
 import org.openpdf.text.ExceptionConverter;
 import org.openpdf.text.error_messages.MessageLocalization;
-import org.openpdf.text.factories.RomanAlphabetFactory;
 import org.openpdf.text.factories.RomanNumberFactory;
 import java.io.IOException;
 import java.util.Arrays;
@@ -74,6 +73,17 @@ public class PdfPageLabels {
      * No logical page numbers are generated but fixed text may still exist
      */
     public static final int EMPTY = 5;
+
+    /**
+     * Marks a range whose page label dictionary has no <code>/S</code> entry, so its labels consist of the prefix only
+     */
+    private static final char NO_NUMBER = '-';
+
+    /**
+     * The maximum number of letters in a page label, which limits the length of a label with a damaged <code>/St</code>
+     * entry
+     */
+    private static final int MAX_LETTERS = 1000;
 
     /**
      * Dictionary values to set the logical page styles
@@ -136,18 +146,38 @@ public class PdfPageLabels {
                 }
                 if (d.contains(PdfName.S)) {
                     type = d.get(PdfName.S).toString().charAt(1);
+                } else {
+                    type = NO_NUMBER;
                 }
             }
             switch (type) {
                 default -> labelstrings[i] = prefix + pagecount;
+                case NO_NUMBER -> labelstrings[i] = prefix;
                 case 'R' -> labelstrings[i] = prefix + RomanNumberFactory.getUpperCaseString(pagecount);
                 case 'r' -> labelstrings[i] = prefix + RomanNumberFactory.getLowerCaseString(pagecount);
-                case 'A' -> labelstrings[i] = prefix + RomanAlphabetFactory.getUpperCaseString(pagecount);
-                case 'a' -> labelstrings[i] = prefix + RomanAlphabetFactory.getLowerCaseString(pagecount);
+                case 'A' -> labelstrings[i] = prefix + getLetters('A', pagecount);
+                case 'a' -> labelstrings[i] = prefix + getLetters('a', pagecount);
             }
             pagecount++;
         }
         return labelstrings;
+    }
+
+    /**
+     * Returns the number of a page in letters as defined in ISO 32000-2, section 12.4.2: A to Z for the first 26 pages,
+     * AA to ZZ for the next 26, and so on.
+     *
+     * @param firstLetter the letter of the number 1, which is 'A' or 'a'
+     * @param number      the number of the page
+     * @return the letters, or an empty string if the number is less than 1
+     */
+    private static String getLetters(char firstLetter, int number) {
+        if (number < 1) {
+            return "";
+        }
+        int index = number - 1;
+        char letter = (char) (firstLetter + index % 26);
+        return String.valueOf(letter).repeat(Math.min(index / 26 + 1, MAX_LETTERS));
     }
 
     /**

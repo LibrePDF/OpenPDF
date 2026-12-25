@@ -28,9 +28,11 @@ import org.openpdf.css.extend.TreeResolver;
 import org.openpdf.css.newmatch.Selector;
 import org.openpdf.css.newmatch.Selector.Axis;
 import org.openpdf.css.parser.property.PropertyBuilder;
+import org.openpdf.css.sheet.CustomPropertyDeclaration;
 import org.openpdf.css.sheet.FontFaceRule;
 import org.openpdf.css.sheet.MediaRule;
 import org.openpdf.css.sheet.PageRule;
+import org.openpdf.css.sheet.PendingDeclaration;
 import org.openpdf.css.sheet.PropertyDeclaration;
 import org.openpdf.css.sheet.Ruleset;
 import org.openpdf.css.sheet.RulesetContainer;
@@ -146,6 +148,52 @@ public class CSSParser {
             error(e, "property value", false);
             return null;
         }
+    }
+
+    /**
+     * Parses the value of a declaration in which the custom properties are substituted, see
+     * {@link PendingDeclaration}.
+     *
+     * @param cssName   the property, which may be a shorthand property
+     * @param value     the value, without <code>!important</code>
+     * @param origin    the origin of the style sheet of the declaration
+     * @param important whether the declaration has <code>!important</code>
+     * @param uri       the URI of the style sheet of the declaration, for the messages of the error handler
+     * @return the declarations of the property, or of the properties of a shorthand property, or null if the
+     *         value is not valid for the property. The error handler has got the reason then.
+     */
+    @Nullable
+    public List<PropertyDeclaration> parseDeclarationValue(
+            CSSName cssName, String value, Origin origin, boolean important, @Nullable String uri) {
+        _uri = uri;
+        try {
+            reset(new StringReader(value));
+            skip_whitespace();
+            List<PropertyValue> values = expr(isLiteral(cssName));
+            Token t = la();
+            if (t != Token.TK_EOF) {
+                throw new CSSParseException(t, Token.TK_EOF, getCurrentLine());
+            }
+            try {
+                return CSSName.getPropertyBuilder(cssName).buildDeclarations(cssName, values, origin, important, true);
+            } catch (CSSParseException e) {
+                e.setLine(getCurrentLine());
+                throw e;
+            }
+        } catch (IOException e) {
+            // "Shouldn't" happen
+            throw new RuntimeException(e.getMessage(), e);
+        } catch (CSSParseException e) {
+            error(e, "declaration", false);
+            return null;
+        }
+    }
+
+    /** Whether the identifiers of the value of the property keep their case. */
+    private static boolean isLiteral(CSSName cssName) {
+        return CSSName.FONT_FAMILY.equals(cssName)
+                || CSSName.FONT_SHORTHAND.equals(cssName)
+                || CSSName.FS_PDF_FONT_ENCODING.equals(cssName);
     }
 
 //    stylesheet
@@ -688,6 +736,10 @@ public class CSSParser {
         String result;
         if (t == Token.TK_IDENT) {
             result = getTokenValue(t);
+            if (result.startsWith("--")) {
+                // the name of a custom property is case-sensitive
+                result = getTokenValue(t, true);
+            }
             skip_whitespace();
         } else {
             push(t);
@@ -770,7 +822,7 @@ public class CSSParser {
                         t, new Token[] { Token.TK_COMMA, Token.TK_LBRACE }, getCurrentLine());
             }
 
-            if (!ruleset.getPropertyDeclarations().isEmpty()) {
+            if (!ruleset.getPropertyDeclarations().isEmpty() || !ruleset.getCustomProperties().isEmpty()) {
                 container.addContent(ruleset);
             }
         } catch (CSSParseException e) {
@@ -1115,6 +1167,8 @@ public class CSSParser {
                 selector.addOddChildCondition();
             case "last-child" ->
                 selector.addLastChildCondition();
+            case "root" ->
+                selector.addRootCondition();
             case "first-line", "first-letter", "before", "after" ->
                 selector.setPseudoElement(value);
             default ->
@@ -1237,6 +1291,10 @@ public class CSSParser {
             Token t = la();
             if (t == Token.TK_IDENT) {
                 String propertyName = property();
+                if (propertyName.startsWith("--")) {
+                    customProperty(ruleset, propertyName, inFontFace);
+                    return;
+                }
                 CSSName cssName = CSSName.getByPropertyName(propertyName);
 
                 boolean valid = checkCSSName(cssName, propertyName);
@@ -1244,6 +1302,14 @@ public class CSSParser {
                 t = next();
                 if (t == Token.TK_COLON) {
                     skip_whitespace();
+
+                    DeclarationText text = valid && !inFontFace ? declarationText(false) : null;
+                    if (text != null) {
+                        // the value is parsed when the custom properties of an element are known
+                        ruleset.addProperty(new PendingDeclaration(cssName, text.value(), text.important(),
+                                ruleset.getOrigin(), _uri, _supportCMYKColors));
+                        return;
+                    }
 
                     List<PropertyValue> values = expr(
                             CSSName.FONT_FAMILY.equals(cssName) ||
@@ -1285,6 +1351,171 @@ public class CSSParser {
         } catch (CSSParseException e) {
             error(e, "declaration", true);
             recover(false, true);
+        }
+    }
+
+    /**
+     * The declaration of a custom property, such as <code>--accent: #0a7</code>, after its name. The value is
+     * any text, which is kept as it is.
+     */
+    private void customProperty(Ruleset ruleset, String name, boolean inFontFace) throws IOException {
+        Token t = next();
+        if (t != Token.TK_COLON) {
+            push(t);
+            throw new CSSParseException(t, Token.TK_COLON, getCurrentLine());
+        }
+        skip_whitespace();
+        DeclarationText text = declarationText(true);
+        if (!inFontFace) {
+            ruleset.addCustomProperty(
+                    new CustomPropertyDeclaration(name, text.value(), text.important(), ruleset.getOrigin()));
+        }
+    }
+
+    /** The value of a declaration as it is written in the style sheet, without <code>!important</code>. */
+    private record DeclarationText(String value, boolean important) {
+    }
+
+    /**
+     * Reads the value of a declaration as text, if it is the value of a custom property or refers to one with
+     * <code>var()</code>. The value ends before the semicolon or the closing brace of the declaration, which
+     * is the next token then. A semicolon ends the value also in parentheses or brackets, so that the
+     * declarations after an unclosed parenthesis are still read.
+     *
+     * @param customProperty whether the value is that of a custom property
+     * @return the text, or null if the value is not that of a custom property and has no <code>var()</code>.
+     *         The value is not read then.
+     * @throws CSSParseException if the value has a <code>var()</code> or is that of a custom property, and
+     *                           its brackets do not match or a <code>var()</code> has no name of a custom
+     *                           property. The value is not read then.
+     */
+    @Nullable
+    private DeclarationText declarationText(boolean customProperty) throws IOException {
+        if (!customProperty && !_tokenizer.mayHaveVariables()) {
+            return null;
+        }
+        Token first = next();
+        CssTokenizer.Mark mark = _tokenizer.mark();
+        int from = _tokenizer.position();
+        ValueScan scan = new ValueScan(customProperty);
+        Token t = first;
+        while (!scan.isEnd(t)) {
+            scan.add(t, getRawTokenValue(), _tokenizer.position());
+            t = _tokenizer.next();
+        }
+        String value = _tokenizer.text(from, scan.end(_tokenizer.position())).strip();
+        if (scan.hasVariables() && scan.isValid() && CustomProperties.references(value) != null) {
+            push(t);
+            return new DeclarationText(value, scan.isImportant());
+        }
+        int line = getCurrentLine();
+        _tokenizer.reset(mark);
+        push(first);
+        if (!scan.hasVariables()) {
+            return null;
+        }
+        throw new CSSParseException("The value " + value + " is not valid.", line);
+    }
+
+    /**
+     * What the tokens of the value of a declaration tell about it: whether it has a <code>var()</code>, whether
+     * its brackets match, and where its <code>!important</code> is.
+     */
+    private static final class ValueScan {
+        /** The closing characters of the brackets that are open. */
+        private final StringBuilder open = new StringBuilder();
+        private int braces;
+        private boolean variables;
+        private boolean important;
+        private boolean valid = true;
+        /** The position of <code>!important</code>, or -1 if the value has none. */
+        private int importantAt = -1;
+
+        ValueScan(boolean customProperty) {
+            variables = customProperty;
+        }
+
+        /**
+         * Whether the token is after the value: the end of the style sheet, or a semicolon or a closing brace
+         * that is not in braces of the value.
+         */
+        boolean isEnd(Token token) {
+            if (token == Token.TK_EOF) {
+                return true;
+            }
+            return braces == 0 && (token == Token.TK_SEMICOLON || token == Token.TK_RBRACE);
+        }
+
+        /** Takes the next token of the value, with its text and its position in the style sheet. */
+        void add(Token token, String text, int position) {
+            if (important && token != Token.TK_S) {
+                // only the end of the declaration may follow !important
+                valid = false;
+            }
+            switch (token.getType()) {
+                case FUNCTION -> {
+                    open.append(')');
+                    variables |= text.equalsIgnoreCase("var(");
+                }
+                case LBRACE -> {
+                    open.append('}');
+                    braces++;
+                }
+                case LBRACKET -> open.append(']');
+                case OTHER -> openParenthesis(text);
+                case RPAREN, RBRACKET, RBRACE -> close(token, text);
+                case IMPORTANT_SYM -> important(position);
+                case INVALID -> valid = false;
+                default -> {
+                    // part of the value
+                }
+            }
+        }
+
+        private void openParenthesis(String text) {
+            if (text.equals("(")) {
+                open.append(')');
+            }
+        }
+
+        private void close(Token token, String text) {
+            int last = open.length() - 1;
+            if (last >= 0 && open.charAt(last) == text.charAt(0)) {
+                open.setLength(last);
+            } else {
+                valid = false;
+            }
+            if (token == Token.TK_RBRACE) {
+                braces--;
+            }
+        }
+
+        private void important(int position) {
+            if (open.isEmpty() && !important) {
+                important = true;
+                importantAt = position;
+            } else {
+                valid = false;
+            }
+        }
+
+        /** Whether the value is that of a custom property or has a <code>var()</code>. */
+        boolean hasVariables() {
+            return variables;
+        }
+
+        boolean isImportant() {
+            return important;
+        }
+
+        /** Whether the brackets of the value match and nothing follows its <code>!important</code>. */
+        boolean isValid() {
+            return valid && open.isEmpty();
+        }
+
+        /** The end of the text of the value, which is before <code>!important</code>. */
+        int end(int endOfDeclaration) {
+            return important ? importantAt : endOfDeclaration;
         }
     }
 
@@ -1936,7 +2167,7 @@ public class CSSParser {
         return (c >= '0' && c <= '9') || (c >= 'A' && c <= 'F') || (c >= 'a' && c <= 'f');
     }
 
-    private static String processEscapes(char[] ch, int start, int end) {
+    static String processEscapes(char[] ch, int start, int end) {
         StringBuilder result = new StringBuilder(ch.length + 10);
 
         for (int i = start; i < end; i++) {

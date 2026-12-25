@@ -13,17 +13,23 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.openpdf.text.Chunk;
 import org.openpdf.text.Document;
+import org.openpdf.text.Element;
 import org.openpdf.text.Font;
 import org.openpdf.text.Image;
 import org.openpdf.text.PageSize;
 import org.openpdf.text.Paragraph;
 import org.openpdf.text.Phrase;
+import org.openpdf.text.Rectangle;
 import org.openpdf.text.pdf.BaseFont;
+import org.openpdf.text.pdf.ColumnText;
+import org.openpdf.text.pdf.PdfAction;
+import org.openpdf.text.pdf.PdfAnnotation;
 import org.openpdf.text.pdf.PdfBoolean;
 import org.openpdf.text.pdf.PdfContentByte;
 import org.openpdf.text.pdf.PdfGState;
 import org.openpdf.text.pdf.PdfLayer;
 import org.openpdf.text.pdf.PdfName;
+import org.openpdf.text.pdf.PdfOutline;
 import org.openpdf.text.pdf.PdfPCell;
 import org.openpdf.text.pdf.PdfPTable;
 import org.openpdf.text.pdf.PdfString;
@@ -96,6 +102,75 @@ class VeraPdfConformanceTest {
     }
 
     @Test
+    void pdfA4WithTextImageTableLinkAndTransparency() throws Exception {
+        byte[] pdf = createPdfA(PdfWriter.PDFA4, true);
+
+        assertCompliant(pdf, PDFAFlavour.PDFA_4);
+        // PDF/A-4 has no conformance level, PDF/A-4e and PDF/A-4f require theirs
+        assertThat(validate(pdf, PDFAFlavour.PDFA_4_E)).isNotEmpty();
+        assertThat(validate(pdf, PDFAFlavour.PDFA_4_F)).isNotEmpty();
+    }
+
+    @Test
+    void pdfA4eWithTextImageTableLinkAndTransparency() throws Exception {
+        byte[] pdf = createPdfA(PdfWriter.PDFA4E, true);
+
+        assertCompliant(pdf, PDFAFlavour.PDFA_4_E);
+    }
+
+    @Test
+    void pdfA4WithImageWithAlphaChannelAndLayer() throws Exception {
+        byte[] pdf = createPdfAWithAlphaImageAndLayer(PdfWriter.PDFA4);
+
+        assertCompliant(pdf, PDFAFlavour.PDFA_4);
+    }
+
+    /**
+     * PDF/A-4 is based on PDF 2.0 and does not allow a document information dictionary, so a document of an earlier
+     * part of PDF/A is not PDF/A-4.
+     */
+    @Test
+    void pdfA2bIsNotPdfA4() throws Exception {
+        byte[] pdf = createPdfA(PdfWriter.PDFA2B, true);
+
+        assertThat(validate(pdf, PDFAFlavour.PDFA_4))
+                .anyMatch(failure -> failure.startsWith("6.1.2-1:"))
+                .anyMatch(failure -> failure.startsWith("6.1.3-4:"))
+                .anyMatch(failure -> failure.startsWith("6.7.3-2:"));
+    }
+
+    /**
+     * The XMP metadata of a PDF/A-4 document is created when the document is closed, here together with the
+     * identification of PDF/UA-2, which is based on PDF 2.0 as well.
+     */
+    @Test
+    void pdfA4AndPdfUa2WithPdfUAConformance() throws Exception {
+        String title = "OpenPDF PDF/A-4 and PDF/UA-2 test";
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        try (Document document = new Document(PageSize.A4)) {
+            PdfWriter writer = PdfWriter.getInstance(document, out);
+            writer.setPDFXConformance(PdfWriter.PDFA4);
+            writer.setPDFUAConformance(PdfWriter.PDFUA2);
+            writer.setLanguage("en-US");
+            document.addTitle(title);
+            document.open();
+            writer.setOutputIntents("sRGB IEC61966-2.1", null, "http://www.color.org", "sRGB IEC61966-2.1",
+                    ICC_Profile.getInstance(ColorSpace.CS_sRGB));
+            writeTaggedContent(writer, title);
+        }
+        byte[] pdf = out.toByteArray();
+
+        assertCompliant(pdf, PDFAFlavour.PDFA_4);
+        assertCompliant(pdf, PDFAFlavour.PDFUA_2);
+    }
+
+    @Test
+    void pdfAGetsXmpMetadataWhenTheDocumentIsClosed() throws Exception {
+        assertCompliant(createPdfAWithoutXmpMetadata(PdfWriter.PDFA1B), PDFAFlavour.PDFA_1_B);
+        assertCompliant(createPdfAWithoutXmpMetadata(PdfWriter.PDFA2B), PDFAFlavour.PDFA_2_B);
+    }
+
+    @Test
     void pdfA1bStillRejectsTransparency() {
         assertThatThrownBy(() -> createPdfA(PdfWriter.PDFA1B, true))
                 .isInstanceOf(PdfXConformanceException.class)
@@ -157,6 +232,50 @@ class VeraPdfConformanceTest {
         assertThat(validate(pdf, PDFAFlavour.PDFUA_1)).isNotEmpty();
     }
 
+    /**
+     * PDF/UA-2 requires that the destinations within the document are structure destinations: a link annotation, a
+     * bookmark and the open action go to a named destination of tagged content.
+     */
+    @Test
+    void pdfUa2WithLinkBookmarkAndOpenActionToNamedDestination() throws Exception {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        try (Document document = new Document(PageSize.A4)) {
+            PdfWriter writer = PdfWriter.getInstance(document, out);
+            writer.setPDFUAConformance(PdfWriter.PDFUA2);
+            writer.setLanguage("en-US");
+            writer.setTabs(PdfName.S);
+            document.addTitle("Structure destination");
+            document.open();
+            writer.setOpenAction("target");
+
+            BaseFont font = BaseFont.createFont("LiberationSerif-Regular.ttf", BaseFont.WINANSI, BaseFont.EMBEDDED,
+                    true, readResource(FONT), null);
+            PdfContentByte cb = writer.getDirectContent();
+            PdfStructureElement root = new PdfStructureElement(writer.getStructureTreeRoot(), PdfName.DOCUMENT);
+
+            PdfStructureElement link = new PdfStructureElement(new PdfStructureElement(root, PdfName.P),
+                    PdfName.LINK);
+            writeTaggedText(cb, link, font, 12, 790, "Go to the target");
+            PdfAnnotation annotation = PdfAnnotation.createLink(writer, new Rectangle(72, 785, 200, 802),
+                    PdfAnnotation.HIGHLIGHT_INVERT, "target");
+            annotation.put(PdfName.CONTENTS, new PdfString("Go to the target"));
+            writer.addAnnotation(annotation);
+            link.addAnnotation(annotation);
+
+            PdfStructureElement target = new PdfStructureElement(root, PdfName.P);
+            cb.beginMarkedContentSequence(target);
+            Chunk chunk = new Chunk("The target", new Font(font, 12)).setLocalDestination("target");
+            ColumnText column = new ColumnText(cb);
+            column.setSimpleColumn(new Phrase(chunk), 72, 400, 500, 500, 14, Element.ALIGN_LEFT);
+            column.go();
+            cb.endMarkedContentSequence();
+
+            new PdfOutline(writer.getRootOutline(), PdfAction.gotoLocalPage("target", false), "The target");
+        }
+
+        assertCompliant(out.toByteArray(), PDFAFlavour.PDFUA_2);
+    }
+
     @Test
     void pdfUa1WithoutPdfUAConformanceIsNotCompliant() throws Exception {
         String title = "Tagged, but not identified as PDF/UA";
@@ -171,6 +290,26 @@ class VeraPdfConformanceTest {
         }
 
         assertThat(validate(out.toByteArray(), PDFAFlavour.PDFUA_1)).isNotEmpty();
+    }
+
+    @Test
+    void pdfUa1WithSubsetOfUnicodeFontConforms() throws Exception {
+        // The CIDSet of a subset lists only the glyphs that are used, which PDF/UA-1 does not accept
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        try (Document document = new Document(PageSize.A4)) {
+            PdfWriter writer = PdfWriter.getInstance(document, out);
+            writer.setPDFUAConformance(PdfWriter.PDFUA1);
+            writer.setLanguage("en-US");
+            document.addTitle("Unicode font");
+            document.open();
+            BaseFont font = BaseFont.createFont("LiberationSerif-Regular.ttf", BaseFont.IDENTITY_H,
+                    BaseFont.EMBEDDED, true, readResource(FONT), null);
+            PdfStructureElement root = new PdfStructureElement(writer.getStructureTreeRoot(), PdfName.DOCUMENT);
+            writeTaggedText(writer.getDirectContent(), new PdfStructureElement(root, PdfName.P), font, 12, 790,
+                    "Text in a font with the encoding Identity-H: \u00e6\u00f8\u00e5");
+        }
+
+        assertCompliant(out.toByteArray(), PDFAFlavour.PDFUA_1);
     }
 
     private static byte[] createPdfUaWithConformance(int pdfaConformance) throws Exception {
@@ -262,6 +401,26 @@ class VeraPdfConformanceTest {
             writer.createXmpMetadata();
         } finally {
             closeQuietly(document);
+        }
+        return out.toByteArray();
+    }
+
+    /**
+     * Creates a PDF/A document without a call to {@link PdfWriter#createXmpMetadata()}.
+     */
+    private static byte[] createPdfAWithoutXmpMetadata(int conformance) throws Exception {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        try (Document document = new Document(PageSize.A4)) {
+            PdfWriter writer = PdfWriter.getInstance(document, out);
+            writer.setPDFXConformance(conformance);
+            document.addTitle("OpenPDF PDF/A test");
+            document.addAuthor("OpenPDF");
+            document.open();
+            writer.setOutputIntents("sRGB IEC61966-2.1", null, "http://www.color.org", "sRGB IEC61966-2.1",
+                    ICC_Profile.getInstance(ColorSpace.CS_sRGB));
+            Font font = new Font(BaseFont.createFont("LiberationSerif-Regular.ttf", BaseFont.IDENTITY_H,
+                    BaseFont.EMBEDDED, true, readResource(FONT), null), 12);
+            document.add(new Paragraph("PDF/A document with XMP metadata that OpenPDF creates.", font));
         }
         return out.toByteArray();
     }

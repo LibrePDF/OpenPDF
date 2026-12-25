@@ -153,7 +153,7 @@ public class BoxBuilder {
         Element source = c.getRootLayer().getMaster().getElement(); // HACK
 
         ChildBoxInfo info = new ChildBoxInfo();
-        CalculatedStyle pageStyle = new EmptyStyle().deriveStyle(pageInfo.getPageStyle());
+        CalculatedStyle pageStyle = c.getCss().getPageParentStyle().deriveStyle(pageInfo.getPageStyle());
 
         CalculatedStyle tableStyle = pageStyle.deriveStyle(
                 CascadedStyle.createLayoutStyle(
@@ -195,7 +195,9 @@ public class BoxBuilder {
         for (MarginBoxName name : names) {
             CascadedStyle cellStyle = pageInfo.createMarginBoxStyle(name, alwaysCreate);
             if (cellStyle != null) {
-                TableCellBox cell = createMarginBox(c, cellStyle, alwaysCreate);
+                // a margin box can refer to the custom properties of the page
+                TableCellBox cell = createMarginBox(
+                        c, cellStyle.resolve(pageStyle.getCustomProperties()), alwaysCreate);
                 if (cell != null) {
                     if (direction == VERTICAL) {
                         CalculatedStyle tableRowStyle = pageStyle.createAnonymousStyle(IdentValue.TABLE_ROW);
@@ -281,7 +283,10 @@ public class BoxBuilder {
     }
 
     private static void resolveChildren(BlockBox owner, List<Styleable> children, ChildBoxInfo info) {
-        if (!children.isEmpty()) {
+        if (!children.isEmpty() && owner.getStyle().isFlexContainer()) {
+            insertFlexItems(owner, children);
+            owner.setChildrenContentType(owner.getChildCount() == 0 ? ContentType.EMPTY : ContentType.BLOCK);
+        } else if (!children.isEmpty()) {
             if (info.isContainsBlockLevelContent()) {
                 insertAnonymousBlocks(owner, children, info.isLayoutRunningBlocks());
                 owner.setChildrenContentType(ContentType.BLOCK);
@@ -863,6 +868,8 @@ public class BoxBuilder {
             String peName, List<Styleable> children, ChildBoxInfo info) {
         CascadedStyle peStyle = c.getCss().getPseudoElementStyle(element, peName);
         if (peStyle != null) {
+            // the content and the counters may refer to the custom properties of the element
+            peStyle = peStyle.resolve(parentStyle.getCustomProperties());
             PropertyDeclaration contentDecl = peStyle.propertyByName(CSSName.CONTENT);
             PropertyDeclaration counterResetDecl = peStyle.propertyByName(CSSName.COUNTER_RESET);
             PropertyDeclaration counterIncrDecl = peStyle.propertyByName(CSSName.COUNTER_INCREMENT);
@@ -1239,6 +1246,36 @@ public class BoxBuilder {
         }
 
         createAnonymousBlock(parent, inline, savedParents);
+    }
+
+    /**
+     * Adds the children of a flex container. Every child is a flex item, so a run of text gets an anonymous
+     * block of its own. That block is a plain block box, not an {@link AnonymousBlockBox}, because a flex item
+     * has a width of its own.
+     */
+    private static void insertFlexItems(BlockBox parent, List<Styleable> children) {
+        List<Styleable> inline = new ArrayList<>();
+        for (Styleable child : children) {
+            if (child instanceof BlockBox block && !child.getStyle().isLaidOutInInlineContext()) {
+                createAnonymousFlexItem(parent, inline);
+                inline = new ArrayList<>();
+                parent.addChild(block);
+            } else {
+                inline.add(child);
+            }
+        }
+        createAnonymousFlexItem(parent, inline);
+    }
+
+    private static void createAnonymousFlexItem(BlockBox parent, List<Styleable> inline) {
+        WhitespaceStripper.stripInlineContent(inline);
+        if (!inline.isEmpty()) {
+            BlockBox item = new BlockBox(
+                    parent.getElement(), parent.getStyle().createAnonymousStyle(IdentValue.BLOCK), true);
+            item.setChildrenContentType(ContentType.INLINE);
+            item.setInlineContent(inline);
+            parent.addChild(item);
+        }
     }
 
     private static void createAnonymousBlock(Box parent, List<Styleable> inline, List<InlineBox> savedParents) {

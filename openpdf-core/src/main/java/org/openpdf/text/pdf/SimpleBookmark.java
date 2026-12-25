@@ -47,6 +47,7 @@
 
 package org.openpdf.text.pdf;
 
+import java.util.Locale;
 import org.openpdf.text.error_messages.MessageLocalization;
 import org.openpdf.text.xml.XMLUtil;
 import org.openpdf.text.xml.simpleparser.IanaEncodings;
@@ -598,7 +599,7 @@ public final class SimpleBookmark implements SimpleXMLDocHandler {
             }
             String style = (String) map.get("Style");
             if (style != null) {
-                style = style.toLowerCase();
+                style = style.toLowerCase(Locale.ROOT);
                 int bits = 0;
                 if (style.contains("italic")) {
                     bits |= 1;

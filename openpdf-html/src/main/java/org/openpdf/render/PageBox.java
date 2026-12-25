@@ -29,6 +29,7 @@ import org.openpdf.css.constants.MarginBoxName;
 import org.openpdf.css.newmatch.PageInfo;
 import org.openpdf.css.parser.FSFunction;
 import org.openpdf.css.parser.PropertyValue;
+import org.openpdf.css.sheet.PendingDeclaration;
 import org.openpdf.css.sheet.PropertyDeclaration;
 import org.openpdf.css.style.CalculatedStyle;
 import org.openpdf.css.style.CalculatedStyle.Edge;
@@ -356,7 +357,11 @@ public class PageBox {
         if (props != null && !props.isEmpty()) {
             for (PropertyDeclaration decl : props) {
                 if (decl.getCSSName().equals(CSSName.CONTENT)) {
-                    PropertyValue value = (PropertyValue) decl.getValue();
+                    PropertyDeclaration content = withCustomProperties(decl);
+                    if (content == null) {
+                        break;
+                    }
+                    PropertyValue value = (PropertyValue) content.getValue();
                     List<PropertyValue> values = value.getValues();
                     if (values.size() == 1) {
                         PropertyValue funcVal = values.getFirst();
@@ -374,6 +379,19 @@ public class PageBox {
                 }
             }
         }
+    }
+
+    /**
+     * Returns the declaration with the custom properties of the page in its value, or null if the value refers
+     * to a custom property with <code>var()</code> and is not valid with the custom properties of the page.
+     */
+    @Nullable
+    private PropertyDeclaration withCustomProperties(PropertyDeclaration declaration) {
+        if (declaration instanceof PendingDeclaration pending) {
+            List<PropertyDeclaration> resolved = pending.resolve(getStyle().getCustomProperties());
+            return resolved == null || resolved.isEmpty() ? null : resolved.getFirst();
+        }
+        return declaration;
     }
 
     private void layoutMarginAreas(LayoutContext c) {

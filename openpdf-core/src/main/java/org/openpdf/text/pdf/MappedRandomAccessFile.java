@@ -192,7 +192,8 @@ public class MappedRandomAccessFile implements AutoCloseable {
      * @see java.io.RandomAccessFile#seek(long)
      */
     public void seek(long pos) {
-        mappedByteBuffer.position(pos);
+        // as with a RandomAccessFile, a position after the end of the file is not an error: the next read returns -1
+        mappedByteBuffer.position(Math.clamp(pos, 0, mappedByteBuffer.limit()));
     }
 
     /**

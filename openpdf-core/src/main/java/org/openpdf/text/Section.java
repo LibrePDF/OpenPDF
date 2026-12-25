@@ -692,6 +692,8 @@ public class Section extends ArrayList<Element> implements TextElementArray, Lar
             s = o;
             if (s instanceof Section) {
                 ((Section) s).setChapterNumber(number);
+            } else if (s instanceof MarkedSection markedSection) {
+                ((Section) markedSection.element).setChapterNumber(number);
             }
         }
     }

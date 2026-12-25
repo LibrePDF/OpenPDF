@@ -51,6 +51,7 @@
 package org.openpdf.text.pdf.codec.wmf;
 
 import org.openpdf.text.DocumentException;
+import org.openpdf.text.Font;
 import org.openpdf.text.Image;
 import org.openpdf.text.error_messages.MessageLocalization;
 import org.openpdf.text.pdf.BaseFont;
@@ -137,6 +138,11 @@ public class MetaDo {
     public static final int META_CREATEREGION = 0x06FF;
 
     private static final long BYTES_PER_POINT = 4;
+
+    /**
+     * The skew that simulates an italic font, as for the text of a chunk.
+     */
+    private static final float ITALIC_SKEW = 0.21256f;
 
     public PdfContentByte cb;
     public InputMeta in;
@@ -702,7 +708,13 @@ public class MetaDo {
         cb.setColorFill(textColor);
         cb.beginText();
         cb.setFontAndSize(bf, fontSize);
-        cb.setTextMatrix(tx, ty);
+        int simulatedStyle = font.getSimulatedStyle();
+        if ((simulatedStyle & Font.BOLD) != 0) {
+            cb.setTextRenderingMode(PdfContentByte.TEXT_RENDER_MODE_FILL_STROKE);
+            cb.setLineWidth(fontSize / 30);
+            cb.setColorStroke(textColor);
+        }
+        cb.setTextMatrix(1, 0, (simulatedStyle & Font.ITALIC) != 0 ? ITALIC_SKEW : 0, 1, tx, ty);
         cb.showText(text);
         cb.endText();
         if (font.isUnderline()) {

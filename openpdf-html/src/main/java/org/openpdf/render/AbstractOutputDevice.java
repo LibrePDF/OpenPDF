@@ -64,29 +64,16 @@ public abstract class AbstractOutputDevice implements OutputDevice {
             setFont(iB.getStyle().getFSFont(c));
             setFontSpecification(iB.getStyle().getFontSpecification());
 
-            if (inlineText.getParent().getStyle().isTextJustify()) {
-                JustificationInfo info = inlineText.getParent().getLineBox().getJustificationInfo();
-                if (info != null) {
-                    c.getTextRenderer().drawString(
-                            c.getOutputDevice(),
-                            text,
-                            (float) (iB.getAbsX() + inlineText.getX()),
-                            (float) (iB.getAbsY() + iB.getBaseline()),
-                            info);
-                } else {
-                    c.getTextRenderer().drawString(
-                            c.getOutputDevice(),
-                            text,
-                            (float) (iB.getAbsX() + inlineText.getX()),
-                            (float) (iB.getAbsY() + iB.getBaseline()));
-                }
-            } else {
-                c.getTextRenderer().drawString(
-                        c.getOutputDevice(),
-                        text,
-                        (float) (iB.getAbsX() + inlineText.getX()),
-                        (float) (iB.getAbsY() + iB.getBaseline()));
-            }
+            JustificationInfo info = iB.getStyle().isTextJustify() ?
+                    iB.getLineBox().getJustificationInfo() :
+                    null;
+            c.getTextRenderer().drawString(
+                    c.getOutputDevice(),
+                    text,
+                    (float) (iB.getAbsX() + inlineText.getX()),
+                    (float) (iB.getAbsY() + iB.getBaseline()),
+                    info,
+                    iB.getStyle().getLetterSpacing(c));
         }
 
         if (c.debugDrawFontMetrics()) {
@@ -94,6 +81,17 @@ public abstract class AbstractOutputDevice implements OutputDevice {
         }
     }
 
+    /**
+     * Paints the marker of a list item. A marker that is text is drawn with the font of the list item, so the
+     * font specification of the list item is set as well. A device that emulates a bold or an italic font
+     * compares the font with its font specification, and would otherwise compare it with the specification of
+     * the text that was drawn last, which can be the last text of the page before.
+     */
+    @Override
+    public void paintListMarker(RenderingContext c, BlockBox box) {
+        setFontSpecification(box.getStyle().getFontSpecification());
+        OutputDevice.super.paintListMarker(c, box);
+    }
 
     private void drawFontMetrics(RenderingContext c, InlineText inlineText) {
         InlineLayoutBox iB = inlineText.getParent();

@@ -50,6 +50,7 @@
 
 package org.openpdf.text.html.simpleparser;
 
+import java.util.Locale;
 import org.openpdf.text.html.Markup;
 import java.util.HashMap;
 import java.util.Map;
@@ -65,43 +66,45 @@ public class StyleSheet {
     private final Map<String, Map<String, String>> classMap = new HashMap<>();
     private final Map<String, Map<String, String>> tagMap = new HashMap<>();
 
+    /**
+     * Adds the styles of a tag and of the class of an element to the attributes of that element. An attribute of the
+     * element has precedence over a style of its class, and a style of its class over a style of its tag.
+     *
+     * @param tag   the name of the tag
+     * @param props the attributes of the element, to which the styles are added
+     */
     public void applyStyle(String tag, Map<String, String> props) {
-        Map<String, String> map = tagMap.get(tag.toLowerCase());
-        if (map != null) {
-            Map<String, String> temp = new HashMap<>(map);
-            temp.putAll(props);
-            props.putAll(temp);
+        Map<String, String> styles = new HashMap<>();
+        Map<String, String> tagStyles = tagMap.get(tag.toLowerCase(Locale.ROOT));
+        if (tagStyles != null) {
+            styles.putAll(tagStyles);
         }
         String cm = props.get(Markup.HTML_ATTR_CSS_CLASS);
-        if (cm == null) {
-            return;
+        Map<String, String> classStyles = cm == null ? null : classMap.get(cm.toLowerCase(Locale.ROOT));
+        if (classStyles != null) {
+            props.remove(Markup.HTML_ATTR_CSS_CLASS);
+            styles.putAll(classStyles);
         }
-        map = classMap.get(cm.toLowerCase());
-        if (map == null) {
-            return;
-        }
-        props.remove(Markup.HTML_ATTR_CSS_CLASS);
-        Map<String, String> temp = new HashMap<>(map);
-        temp.putAll(props);
-        props.putAll(temp);
+        styles.putAll(props);
+        props.putAll(styles);
     }
 
     public void loadStyle(String style, Map<String, String> props) {
-        classMap.put(style.toLowerCase(), props);
+        classMap.put(style.toLowerCase(Locale.ROOT), props);
     }
 
     public void loadStyle(String style, String key, String value) {
-        style = style.toLowerCase();
+        style = style.toLowerCase(Locale.ROOT);
         Map<String, String> props = classMap.computeIfAbsent(style, _ -> new HashMap<>());
         props.put(key, value);
     }
 
     public void loadTagStyle(String tag, Map<String, String> props) {
-        tagMap.put(tag.toLowerCase(), props);
+        tagMap.put(tag.toLowerCase(Locale.ROOT), props);
     }
 
     public void loadTagStyle(String tag, String key, String value) {
-        tag = tag.toLowerCase();
+        tag = tag.toLowerCase(Locale.ROOT);
         Map<String, String> props = tagMap.computeIfAbsent(tag, _ -> new HashMap<>());
         props.put(key, value);
     }

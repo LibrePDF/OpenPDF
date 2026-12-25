@@ -143,6 +143,47 @@ class PdfWriterPdfUATest {
     }
 
     @Test
+    void pdfUA2CanBeCombinedWithPdfA4() throws Exception {
+        byte[] pdfAFirst = createPdf(writer -> {
+            writer.setPDFXConformance(PdfWriter.PDFA4);
+            writer.setPDFUAConformance(PdfWriter.PDFUA2);
+            writer.setLanguage("en");
+        }, "Accessible archive");
+        byte[] pdfUAFirst = createPdf(writer -> {
+            writer.setPDFUAConformance(PdfWriter.PDFUA2);
+            writer.setPDFXConformance(PdfWriter.PDFA4);
+            writer.setLanguage("en");
+        }, "Accessible archive");
+
+        for (byte[] pdf : new byte[][]{pdfAFirst, pdfUAFirst}) {
+            try (PdfReader reader = new PdfReader(pdf)) {
+                assertThat(reader.getPdfVersion()).isEqualTo("2.0");
+                // PDF/A-4 does not need an extension schema for the PDF/UA identification
+                String xmp = new String(reader.getMetadata(), StandardCharsets.UTF_8);
+                assertThat(xmp).contains("<pdfuaid:part>2</pdfuaid:part>")
+                        .contains("<pdfaid:part>4</pdfaid:part>")
+                        .contains("<pdfaid:rev>2020</pdfaid:rev>")
+                        .doesNotContain("pdfaExtension");
+            }
+        }
+    }
+
+    @Test
+    void pdfUA1CannotBeCombinedWithPdfA4() throws Exception {
+        PdfWriter pdfAFirst = PdfWriter.getInstance(new Document(), new ByteArrayOutputStream());
+        pdfAFirst.setPDFXConformance(PdfWriter.PDFA4);
+        PdfWriter pdfUAFirst = PdfWriter.getInstance(new Document(), new ByteArrayOutputStream());
+        pdfUAFirst.setPDFUAConformance(PdfWriter.PDFUA1);
+
+        assertThatThrownBy(() -> pdfAFirst.setPDFUAConformance(PdfWriter.PDFUA1))
+                .isInstanceOf(PdfUAConformanceException.class)
+                .hasMessageContaining("PDF/A-4");
+        assertThatThrownBy(() -> pdfUAFirst.setPDFXConformance(PdfWriter.PDFA4F))
+                .isInstanceOf(PdfXConformanceException.class)
+                .hasMessageContaining("PDF/A-4");
+    }
+
+    @Test
     void pdfUA2AcceptsEncryptionWithoutTheScreenReaderPermission() throws Exception {
         byte[] pdf = createPdf(writer -> {
             writer.setPDFUAConformance(PdfWriter.PDFUA2);

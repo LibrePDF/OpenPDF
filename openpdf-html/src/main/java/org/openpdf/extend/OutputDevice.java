@@ -30,6 +30,7 @@ import org.openpdf.render.FSFont;
 import org.openpdf.render.InlineLayoutBox;
 import org.openpdf.render.InlineText;
 import org.openpdf.render.LineBox;
+import org.openpdf.render.ListItemPainter;
 import org.openpdf.render.RenderingContext;
 import org.openpdf.render.TextDecoration;
 
@@ -61,6 +62,16 @@ public interface OutputDevice {
             BorderPropertySet border);
 
     void paintReplacedElement(RenderingContext c, BlockBox box);
+
+    /**
+     * Paints the marker of a list item. An output device overrides this method if it needs to know that what
+     * is painted is the marker of the item, as the output device of a tagged PDF does.
+     *
+     * @param box the box of the list item
+     */
+    default void paintListMarker(RenderingContext c, BlockBox box) {
+        ListItemPainter.paint(c, box);
+    }
 
     void drawDebugOutline(RenderingContext c, Box box, FSColor color);
 

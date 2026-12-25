@@ -354,7 +354,16 @@ public class PdfReader implements PdfViewerPreferences, Closeable {
         this.encryptionError = false;
     }
 
-    static int getPageRotation(PdfDictionary page) {
+    /**
+     * Gets the rotation of a page from its page dictionary. This value can be 0, 90, 180 or 270.
+     *
+     * @param page the page dictionary
+     * @return the page rotation
+     * @throws NullPointerException if the page dictionary is null
+     * @see #getPageRotation(int)
+     * @see #getPageSizeWithRotation(PdfDictionary)
+     */
+    public static int getPageRotation(PdfDictionary page) {
         if (page == null) {
             throw new NullPointerException("To get the rotation the page must not be null!");
         }
@@ -896,8 +905,16 @@ public class PdfReader implements PdfViewerPreferences, Closeable {
      * @return the decoded data
      */
     public static byte[] LZWDecode(byte[] in) {
+        return LZWDecode(in, null);
+    }
+
+    private static byte[] LZWDecode(byte[] in, PdfObject dicPar) {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
-        LZWDecoder lzw = new LZWDecoder();
+        PdfObject earlyChange = null;
+        if (dicPar != null && dicPar.isDictionary()) {
+            earlyChange = getPdfObject(((PdfDictionary) dicPar).get(PdfName.EARLYCHANGE));
+        }
+        LZWDecoder lzw = new LZWDecoder(!(earlyChange instanceof PdfNumber number) || number.intValue() != 0);
         lzw.decode(in, out);
         return out.toByteArray();
     }
@@ -944,12 +961,8 @@ public class PdfReader implements PdfViewerPreferences, Closeable {
                 case "/ASCIIHexDecode", "/AHx" -> b = ASCIIHexDecode(b);
                 case "/ASCII85Decode", "/A85" -> b = ASCII85Decode(b);
                 case "/LZWDecode" -> {
-                    b = LZWDecode(b);
-                    PdfObject dicParam;
-                    if (j < dp.size()) {
-                        dicParam = dp.get(j);
-                        b = decodePredictor(b, dicParam);
-                    }
+                    PdfObject dicParam = j < dp.size() ? getPdfObject(dp.get(j)) : null;
+                    b = decodePredictor(LZWDecode(b, dicParam), dicParam);
                 }
                 case "/Crypt" -> {
                     // nothing to do
@@ -4506,15 +4519,18 @@ public class PdfReader implements PdfViewerPreferences, Closeable {
                         acc.put(pageInhCandidate, obj);
                     }
                 }
-                PdfArray kids = (PdfArray) PdfReader.getPdfObjectRelease(top.get(PdfName.KIDS));
+                if (!(PdfReader.getPdfObjectRelease(top.get(PdfName.KIDS)) instanceof PdfArray kids)) {
+                    throw new InvalidPdfException(MessageLocalization.getComposedMessage("invalid.page.tree"));
+                }
                 for (PdfObject pdfObject : kids.getElements()) {
-                    PRIndirectReference ref = (PRIndirectReference) pdfObject;
-                    if (!(getPdfObject(ref) instanceof PdfDictionary dic)) {
+                    if (!(pdfObject instanceof PRIndirectReference ref)
+                            || !(getPdfObject(ref) instanceof PdfDictionary dic)) {
                         throw new InvalidPdfException(MessageLocalization.getComposedMessage("invalid.page.tree"));
                     }
                     int last = reader.lastXrefPartial;
                     PdfObject count = getPdfObjectRelease(dic.get(PdfName.COUNT));
-                    PdfArray childKids = (PdfArray) getPdfObjectRelease(dic.get(PdfName.KIDS));
+                    PdfArray childKids = getPdfObjectRelease(dic.get(PdfName.KIDS)) instanceof PdfArray array
+                            ? array : null;
                     reader.lastXrefPartial = last;
                     int acn = 1;
                     if (childKids != null && count != null && count.type() == PdfObject.NUMBER) {

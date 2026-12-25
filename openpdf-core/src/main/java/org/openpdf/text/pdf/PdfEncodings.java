@@ -184,9 +184,12 @@ public class PdfEncodings {
             int ptr = 0;
             byte[] b = new byte[len];
             int c = 0;
+            // A tab has no glyph in WinAnsiEncoding, and the raw 0x09 byte is rendered
+            // inconsistently by viewers (issue #1531), so it is encoded as a space.
+            boolean encodeTabAsSpace = hash == winansi;
             for (char char1 : cc) {
                 if (char1 < 128 || char1 > 160 && char1 <= 255) {
-                    c = char1;
+                    c = char1 == '\t' && encodeTabAsSpace ? ' ' : char1;
                 } else {
                     c = hash.get(char1);
                 }
@@ -248,7 +251,7 @@ public class PdfEncodings {
         if (hash != null) {
             int c = 0;
             if (char1 < 128 || char1 > 160 && char1 <= 255) {
-                c = char1;
+                c = char1 == '\t' && hash == winansi ? ' ' : char1;
             } else {
                 c = hash.get(char1);
             }

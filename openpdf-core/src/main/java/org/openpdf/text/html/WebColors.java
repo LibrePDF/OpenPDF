@@ -98,6 +98,7 @@ public class WebColors extends HashMap<String, int[]> {
         NAMES.put("darkgoldenrod", new int[]{0xb8, 0x86, 0x0b, 0xff});
         NAMES.put("darkgray", new int[]{0xa9, 0xa9, 0xa9, 0xff});
         NAMES.put("darkgreen", new int[]{0x00, 0x64, 0x00, 0xff});
+        NAMES.put("darkgrey", new int[]{0xa9, 0xa9, 0xa9, 0xff});
         NAMES.put("darkkhaki", new int[]{0xbd, 0xb7, 0x6b, 0xff});
         NAMES.put("darkmagenta", new int[]{0x8b, 0x00, 0x8b, 0xff});
         NAMES.put("darkolivegreen", new int[]{0x55, 0x6b, 0x2f, 0xff});
@@ -127,6 +128,7 @@ public class WebColors extends HashMap<String, int[]> {
         NAMES.put("gray", new int[]{0x80, 0x80, 0x80, 0xff});
         NAMES.put("green", new int[]{0x00, 0x80, 0x00, 0xff});
         NAMES.put("greenyellow", new int[]{0xad, 0xff, 0x2f, 0xff});
+        NAMES.put("grey", new int[]{0x80, 0x80, 0x80, 0xff});
         NAMES.put("honeydew", new int[]{0xf0, 0xff, 0xf0, 0xff});
         NAMES.put("hotpink", new int[]{0xff, 0x69, 0xb4, 0xff});
         NAMES.put("indianred", new int[]{0xcd, 0x5c, 0x5c, 0xff});
@@ -218,7 +220,7 @@ public class WebColors extends HashMap<String, int[]> {
         NAMES.put("white", new int[]{0xff, 0xff, 0xff, 0xff});
         NAMES.put("whitesmoke", new int[]{0xf5, 0xf5, 0xf5, 0xff});
         NAMES.put("yellow", new int[]{0xff, 0xff, 0x00, 0xff});
-        NAMES.put("yellowgreen", new int[]{0x9, 0xacd, 0x32, 0xff});
+        NAMES.put("yellowgreen", new int[]{0x9a, 0xcd, 0x32, 0xff});
     }
 
     /**
@@ -245,9 +247,9 @@ public class WebColors extends HashMap<String, int[]> {
 
         if (colorName.startsWith("#")) {
             return getRGBFromHex(colorName);
-        } else if (name.startsWith("rgb")) {
+        } else if (colorName.startsWith("rgb")) {
             return getRGBFromRGB(colorName);
-        } else if (name.startsWith("hsl")) {
+        } else if (colorName.startsWith("hsl")) {
             return getRGBFromHSL(colorName);
         } else {
             return getRGBFromName(colorName);

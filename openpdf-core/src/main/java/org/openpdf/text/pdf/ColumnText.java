@@ -406,6 +406,8 @@ public class ColumnText {
             canvas.concatCTM(cos, sin, -sin, cos, x, y);
         }
         ct.setSimpleColumn(phrase, llx, lly, urx, ury, 2, alignment);
+        // the line is written on the reference position, even when an image in it is higher than the column
+        ct.setFirstLineBaselineY(rotation == 0 ? y : 0);
         if (runDirection == PdfWriter.RUN_DIRECTION_RTL) {
             if (alignment == Element.ALIGN_LEFT) {
                 alignment = Element.ALIGN_RIGHT;
@@ -539,6 +541,11 @@ public class ColumnText {
         if (phrase == null || composite) {
             return;
         }
+        if (containsNestedTable(phrase)) {
+            // a table cannot become a chunk; lay the phrase out in composite mode instead
+            setCompositePieces(phrase);
+            return;
+        }
         addWaitingPhrase();
         if (bidiLine == null) {
             waitPhrase = phrase;
@@ -556,6 +563,11 @@ public class ColumnText {
      * @param phrase the text
      */
     public void setText(Phrase phrase) {
+        if (phrase != null && containsNestedTable(phrase)) {
+            // a table cannot become a chunk; lay the phrase out in composite mode instead
+            setCompositePieces(phrase);
+            return;
+        }
         bidiLine = null;
         composite = false;
         compositeColumn = null;
@@ -1256,6 +1268,17 @@ public class ColumnText {
             Element element = compositeElements.getFirst();
             if (element.type() == Element.PARAGRAPH) {
                 Paragraph para = (Paragraph) element;
+                if (containsNestedTable(para)) {
+                    // a paragraph that directly carries a nested PdfPTable cannot be flattened
+                    // into chunks, because a table contributes no chunks; split it into its
+                    // pieces so the table is laid out in order between the surrounding text
+                    compositeElements.removeFirst();
+                    List<Element> pieces = splitPhraseAroundNestedTables(para);
+                    for (int i = pieces.size() - 1; i >= 0; --i) {
+                        compositeElements.addFirst(pieces.get(i));
+                    }
+                    continue main_loop;
+                }
                 int status = 0;
                 for (int keep = 0; keep < 2; ++keep) {
                     float lastY = yLine;
@@ -1484,9 +1507,16 @@ public class ColumnText {
                 float footerHeight = table.getFooterHeight();
 
                 // make sure the header and footer fit on the page
-                boolean skipHeader = (!firstPass && table.isSkipFirstHeader() && listIdx <= headerRows);
+                boolean skipHeader = table.isSkipFirstHeader() && listIdx <= headerRows;
+                // the content directly follows the header rows in the first part of a table without footer rows
+                boolean headerJoinsContent = !skipHeader && realHeaderRows > 0 && footerRows == 0
+                        && listIdx <= headerRows;
+                // otherwise a cell in the header rows with a rowspan reaching beyond them ends at the last header
+                // row, which is extended when the cell needs more height than the header rows have
+                float headerOverflow = skipHeader || headerJoinsContent
+                        ? 0 : table.getHeaderRowspanOverflow(realHeaderRows);
                 if (!skipHeader) {
-                    yTemp -= headerHeight;
+                    yTemp -= headerHeight + headerOverflow;
                     if (yTemp < minY || yTemp > maxY) {
                         if (firstPass) {
                             compositeElements.removeFirst();
@@ -1504,6 +1534,15 @@ public class ColumnText {
                 if (!table.isComplete()) {
                     yTemp -= footerHeight;
                 }
+                // a cell with a rowspan that started on an earlier page can need more height for its remaining lines
+                // than its remaining rows have; the first row gets that height if it still fits on the page
+                float continuationOverflow = listIdx > headerRows
+                        ? table.getRowspanContinuationOverflow(listIdx) : 0;
+                if (continuationOverflow > 0
+                        && yTemp - table.getRowHeight(listIdx) - continuationOverflow < minY) {
+                    continuationOverflow = 0;
+                }
+                yTemp -= continuationOverflow;
                 for (k = listIdx; k < table.size(); ++k) {
                     float rowHeight = table.getRowHeight(k);
                     if (yTemp - rowHeight < minY) {
@@ -1559,7 +1598,7 @@ public class ColumnText {
                     PdfPTable nt = PdfPTable.shallowCopy(table);
                     List<PdfPRow> sub = nt.getRows();
 
-                    if (!skipHeader && realHeaderRows > 0 && footerRows == 0 && listIdx == headerRows) {
+                    if (headerJoinsContent) {
                         // the content directly follows the header rows, so we add them as one selection;
                         // otherwise a cell in the header rows with a rowspan reaching into the content
                         // would be split as if there was a page break after the header rows
@@ -1567,12 +1606,12 @@ public class ColumnText {
                     } else {
                         // first we add the real header rows (if necessary)
                         if (!skipHeader && realHeaderRows > 0) {
-                            sub.addAll(table.getRows(0, realHeaderRows));
+                            sub.addAll(table.getHeaderRows(realHeaderRows, headerOverflow));
                         } else {
                             nt.setHeaderRows(footerRows);
                         }
                         // then we add the real content
-                        sub.addAll(table.getRows(listIdx, k));
+                        sub.addAll(table.getRows(listIdx, k, continuationOverflow));
                     }
                     // if k < table.size(), we must indicate that the new table is complete;
                     // otherwise no footers will be added (because iText thinks the table continues on the same page)
@@ -1602,11 +1641,7 @@ public class ColumnText {
                     }
 
                     // now we render the rows of the new table
-                    if (canvases != null) {
-                        nt.writeSelectedRows(0, -1, x1, yLineWrite, canvases);
-                    } else {
-                        nt.writeSelectedRows(0, -1, x1, yLineWrite, canvas);
-                    }
+                    nt.writePageRows(x1, yLineWrite, canvas, canvases);
                     if (table.isExtendLastRow(newPageFollows)) {
                         last.setMaxHeights(rowHeight);
                     }
@@ -1642,6 +1677,98 @@ public class ColumnText {
                 compositeElements.removeFirst();
             }
         }
+    }
+
+    /**
+     * Checks whether a phrase directly contains a nested {@link PdfPTable}. Such a phrase cannot
+     * be flattened into chunks in text mode, because a table contributes no chunks.
+     *
+     * @param phrase the phrase to inspect
+     * @return true if the phrase directly contains a table
+     */
+    private static boolean containsNestedTable(Phrase phrase) {
+        for (Element child : phrase) {
+            if (child.type() == Element.PTABLE) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Splits a phrase around its directly nested tables into an ordered list of paragraphs and
+     * tables. The phrase properties are applied to every piece; spacing before is kept by the
+     * first piece and spacing after by the last piece.
+     *
+     * @param phrase the phrase to split; it must contain at least one nested table
+     * @return the ordered pieces of the phrase
+     */
+    private static List<Element> splitPhraseAroundNestedTables(Phrase phrase) {
+        List<Element> pieces = new ArrayList<>();
+        Paragraph piece = phrasePiece(phrase);
+        for (Element child : phrase) {
+            if (child.type() == Element.PTABLE) {
+                if (!piece.isEmpty()) {
+                    pieces.add(piece);
+                }
+                pieces.add(child);
+                piece = phrasePiece(phrase);
+            } else {
+                piece.add(child);
+            }
+        }
+        if (!piece.isEmpty()) {
+            pieces.add(piece);
+        }
+        if (phrase instanceof Paragraph paragraph) {
+            for (int i = 0; i < pieces.size(); i++) {
+                Element part = pieces.get(i);
+                if (part.type() == Element.PARAGRAPH) {
+                    Paragraph text = (Paragraph) part;
+                    text.setSpacingBefore(i == 0 ? paragraph.getSpacingBefore() : 0);
+                    text.setSpacingAfter(i == pieces.size() - 1 ? paragraph.getSpacingAfter() : 0);
+                }
+            }
+        }
+        return pieces;
+    }
+
+    /**
+     * Creates an empty paragraph that carries the layout properties of the given phrase, to hold
+     * one piece of the phrase when it is split around nested tables.
+     *
+     * @param source the phrase whose properties are copied
+     * @return an empty paragraph with the properties of the source phrase
+     */
+    private static Paragraph phrasePiece(Phrase source) {
+        Paragraph piece = new Paragraph();
+        piece.setFont(source.getFont());
+        piece.setLeading(source.getLeading(),
+                source instanceof Paragraph paragraph ? paragraph.getMultipliedLeading() : 0f);
+        if (source instanceof Paragraph paragraph) {
+            piece.setAlignment(paragraph.getAlignment());
+            piece.setIndentationLeft(paragraph.getIndentationLeft());
+            piece.setIndentationRight(paragraph.getIndentationRight());
+            piece.setFirstLineIndent(paragraph.getFirstLineIndent());
+            piece.setExtraParagraphSpace(paragraph.getExtraParagraphSpace());
+        }
+        return piece;
+    }
+
+    /**
+     * Replaces the content of this column with the pieces of a phrase that directly carries
+     * nested tables, so the tables are laid out in order between the surrounding text.
+     *
+     * @param phrase the phrase to split; it must contain at least one nested table
+     */
+    private void setCompositePieces(Phrase phrase) {
+        composite = true;
+        compositeElements = new LinkedList<>(splitPhraseAroundNestedTables(phrase));
+        compositeColumn = null;
+        bidiLine = null;
+        waitPhrase = null;
+        listIdx = 0;
+        splittedRow = false;
     }
 
     /**

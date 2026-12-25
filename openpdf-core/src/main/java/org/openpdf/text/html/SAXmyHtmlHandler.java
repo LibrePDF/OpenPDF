@@ -58,6 +58,7 @@ import org.openpdf.text.xml.SAXiTextHandler;
 import java.util.Properties;
 import java.util.Set;
 import org.xml.sax.Attributes;
+import java.util.Locale;
 
 /**
  * The <CODE>Tags</CODE>-class maps several XHTML-tags to iText-objects.
@@ -134,7 +135,7 @@ public class SAXmyHtmlHandler extends SAXiTextHandler<HtmlPeer> {
     public void startElement(String uri, String localName, String name, Attributes attrs) {
         // super.handleStartingTags is replaced with handleStartingTags
         // suggestion by Vu Ngoc Tan/Hop
-        String lowerCaseName = name.toLowerCase();
+        String lowerCaseName = name.toLowerCase(Locale.ROOT);
         if (HtmlTagMap.isHtml(lowerCaseName)) {
             // we do nothing
             return;
@@ -213,9 +214,9 @@ public class SAXmyHtmlHandler extends SAXiTextHandler<HtmlPeer> {
         Properties attributes = new Properties();
         if (attrs != null) {
             for (int i = 0; i < attrs.getLength(); i++) {
-                String attribute = attrs.getQName(i).toLowerCase();
+                String attribute = attrs.getQName(i).toLowerCase(Locale.ROOT);
                 String value = attrs.getValue(i);
-                attributes.setProperty(attribute, TEXT_ATTRIBUTES.contains(attribute) ? value : value.toLowerCase());
+                attributes.setProperty(attribute, TEXT_ATTRIBUTES.contains(attribute) ? value : value.toLowerCase(Locale.ROOT));
             }
         }
         handleStartingTags(lowerCaseName, attributes);
@@ -231,7 +232,7 @@ public class SAXmyHtmlHandler extends SAXiTextHandler<HtmlPeer> {
      */
     @Override
     public void endElement(String uri, String localName, String name) {
-        String lowerCaseName = name.toLowerCase();
+        String lowerCaseName = name.toLowerCase(Locale.ROOT);
         if (ElementTags.PARAGRAPH.equals(lowerCaseName)) {
             try {
                 document.add(stack.pop());

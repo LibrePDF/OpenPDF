@@ -1167,11 +1167,7 @@ public abstract class BaseFont {
      */
     public int getWidth(int char1) {
         if (fastWinansi) {
-            if (char1 < 128 || char1 >= 160 && char1 <= 255) {
-                return widths[char1];
-            } else {
-                return widths[PdfEncodings.winansi.get(char1)];
-            }
+            return getWinAnsiWidth(char1);
         } else {
             int total = 0;
             byte[] mbytes = convertToBytes((char) char1);
@@ -1196,12 +1192,7 @@ public abstract class BaseFont {
         if (fastWinansi) {
             int len = text.length();
             for (int k = 0; k < len; ++k) {
-                char char1 = text.charAt(k);
-                if (char1 < 128 || char1 >= 160 && char1 <= 255) {
-                    total += widths[char1];
-                } else {
-                    total += widths[PdfEncodings.winansi.get(char1)];
-                }
+                total += getWinAnsiWidth(text.charAt(k));
             }
             return total;
         } else {
@@ -1214,6 +1205,20 @@ public abstract class BaseFont {
             }
         }
         return total;
+    }
+
+    /**
+     * Gets the width of a single unicode char of a font with WinAnsiEncoding in normalized 1000 units.
+     *
+     * @param char1 the unicode char to get the width of
+     * @return the width in normalized 1000 units
+     */
+    private int getWinAnsiWidth(int char1) {
+        if (char1 < 128 || char1 >= 160 && char1 <= 255) {
+            // A tab is encoded as a space in WinAnsiEncoding (issue #1531), so it takes the space width.
+            return widths[char1 == '\t' ? ' ' : char1];
+        }
+        return widths[PdfEncodings.winansi.get(char1)];
     }
 
     /**

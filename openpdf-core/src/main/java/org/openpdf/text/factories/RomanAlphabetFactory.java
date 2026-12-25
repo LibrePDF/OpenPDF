@@ -50,6 +50,7 @@
 package org.openpdf.text.factories;
 
 import org.openpdf.text.error_messages.MessageLocalization;
+import java.util.Locale;
 
 /**
  * This class can produce String combinations representing a number. "a" to "z" represent 1 to 26, "AA" represents 27,
@@ -72,15 +73,15 @@ public class RomanAlphabetFactory {
 
         index--;
         int bytes = 1;
-        int start = 0;
-        int symbols = 26;
+        long start = 0;
+        long symbols = 26;
         while (index >= symbols + start) {
             bytes++;
             start += symbols;
             symbols *= 26;
         }
 
-        int c = index - start;
+        int c = (int) (index - start);
         char[] value = new char[bytes];
         while (bytes > 0) {
             value[--bytes] = (char) ('a' + (c % 26));
@@ -109,7 +110,7 @@ public class RomanAlphabetFactory {
      * @return the uppercase String representing the integer
      */
     public static final String getUpperCaseString(int index) {
-        return getString(index).toUpperCase();
+        return getString(index).toUpperCase(Locale.ROOT);
     }
 
 

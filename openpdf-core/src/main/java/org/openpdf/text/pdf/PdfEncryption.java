@@ -504,6 +504,10 @@ public class PdfEncryption {
                 (revision == STANDARD_ENCRYPTION_128 || revision == AES_128 || revision == AES_256_V3) ? 0xfffff0c0
                         : 0xffffffc0;
         permissions &= 0xfffffffc;
+        if (revision == AES_256_V3) {
+            // PDF 2.0 no longer has a permission for screen readers: bit 10 is always set (ISO 32000-2, table 22)
+            permissions |= PdfWriter.ALLOW_SCREENREADERS;
+        }
         this.permissions = permissions;
         documentID = createDocumentId();
         if (revision < AES_256_V3) {

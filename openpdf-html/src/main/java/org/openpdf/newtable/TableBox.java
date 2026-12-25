@@ -580,7 +580,11 @@ public class TableBox extends BlockBox {
                         setY(getY() + delta);
                         setPageClearance(delta);
                         calcCanvasLocation();
-                        c.translate(0, delta);
+                        // a table with the position absolute or fixed is in no block formatting context
+                        // that has to follow it, it establishes its own when its rows are laid out
+                        if (c.hasBlockFormattingContext()) {
+                            c.translate(0, delta);
+                        }
                     }
                 }
             }

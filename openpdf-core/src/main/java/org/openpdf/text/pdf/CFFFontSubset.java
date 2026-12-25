@@ -482,6 +482,9 @@ public class CFFFontSubset extends CFFFont {
                     // Builds the New Local Subrs index
                     NewLSubrsIndex[FD] = BuildNewIndex(fonts[Font].PrivateSubrsOffsetsArray[FD], hSubrsUsed[FD],
                             RETURN_OP);
+                } else {
+                    // The glyphs of a FD without local subrs can still call global subrs
+                    BuildSubrUsed(Font, FD, -1, null, new HashMap<>(), new ArrayList<>());
                 }
             }
         } else if (fonts[Font].privateSubrs >= 0) {
@@ -492,6 +495,9 @@ public class CFFFontSubset extends CFFFont {
             // by the glyphs. Scans the Subrs recursively.
             BuildSubrUsed(Font, -1, fonts[Font].privateSubrs, fonts[Font].SubrsOffsets, hSubrsUsedNonCID,
                     lSubrsUsedNonCID);
+        } else {
+            // The glyphs of a font without local subrs can still call global subrs
+            BuildSubrUsed(Font, -1, -1, null, new HashMap<>(), new ArrayList<>());
         }
         // For all fonts subset the Global Subroutines
         // Scan the Global Subr Hashmap recursively on the Gsubrs
@@ -535,8 +541,8 @@ public class CFFFontSubset extends CFFFont {
      *
      * @param Font         the font
      * @param FD           FD array processed. 0 indicates function was called by non CID font
-     * @param SubrOffset   the offset to the subr index to calc the bias
-     * @param SubrsOffsets the offset array of the subr index
+     * @param SubrOffset   the offset to the subr index to calc the bias, negative if there are no local subrs
+     * @param SubrsOffsets the offset array of the subr index, {@code null} if there are no local subrs
      * @param hSubr        HashMap of the subrs used
      * @param lSubr        ArrayList of the subrs used
      */
@@ -544,7 +550,7 @@ public class CFFFontSubset extends CFFFont {
             List<Integer> lSubr) {
 
         // Calc the Bias for the subr index
-        int LBias = CalcBias(SubrOffset, Font);
+        int LBias = SubrOffset >= 0 ? CalcBias(SubrOffset, Font) : 0;
 
         // For each glyph used find its GID, start & end pos
         for (Object o : glyphsInList) {
@@ -568,6 +574,9 @@ public class CFFFontSubset extends CFFFont {
                 //Find the Subrs called by the glyph and insert to hash:
                 ReadASubr(Start, End, GBias, LBias, hSubr, lSubr, SubrsOffsets);
             }
+        }
+        if (SubrsOffsets == null) {
+            return;
         }
         // For all Lsubrs used, check recursively for Lsubr & Gsubr used
         for (int i = 0; i < lSubr.size(); i++) {
@@ -605,7 +614,7 @@ public class CFFFontSubset extends CFFFont {
                 int Start = gsubrOffsets[Subr];
                 int End = gsubrOffsets[Subr + 1];
 
-                if (fonts[Font].isCID) {
+                if (fonts[Font].isCID || fonts[Font].privateSubrs < 0) {
                     ReadASubr(Start, End, GBias, 0, hGSubrsUsed, lGSubrsUsed, null);
                 } else {
                     ReadASubr(Start, End, GBias, LBias, hSubrsUsedNonCID, lSubrsUsedNonCID, fonts[Font].SubrsOffsets);

@@ -460,7 +460,12 @@ public class PdfDocument extends Document {
                     } else {
                         line.add(chunk);
                     }
-                    pageEmpty = false;
+                    // only a chunk that was placed on the page marks it as non-empty; the empty rest of a
+                    // line break renders nothing, and a page that received nothing visible must stay empty
+                    // so that the next newPage() skips it instead of writing a blank page
+                    if (line.size() > 0) {
+                        pageEmpty = false;
+                    }
                     if (chunk.isAttribute(Chunk.NEWPAGE)) {
                         newPage();
                     }
@@ -1394,6 +1399,8 @@ public class PdfDocument extends Document {
         float lastHScale = Float.NaN;
         float baseWordSpacing = 0;
         float baseCharacterSpacing = 0;
+        float contentCharacterSpacing = text.getCharacterSpacing();
+        boolean characterSpacingWritten = false;
         float glueWidth = 0;
 
         numberOfSpaces = line.numberOfSpaces();
@@ -1602,8 +1609,13 @@ public class PdfDocument extends Document {
                         if (nextChunk == null) {
                             subtract += hangingCorrection;
                         }
+                        PdfStructureElement structureElement = text.getCurrentStructureElement();
+                        if (structureElement == null) {
+                            structureElement = graphics.getCurrentStructureElement();
+                        }
                         localDestination((String) chunk.getAttribute(Chunk.LOCALDESTINATION),
-                                new PdfDestination(PdfDestination.XYZ, xMarker, yMarker + chunk.font().size(), 0));
+                                new PdfDestination(PdfDestination.XYZ, xMarker, yMarker + chunk.font().size(), 0),
+                                structureElement);
                     }
                     if (chunk.isAttribute(Chunk.GENERICTAG)) {
                         float subtract = lastBaseFactor;
@@ -1650,10 +1662,6 @@ public class PdfDocument extends Document {
                             hScale = hs;
                         }
                         text.setTextMatrix(hScale, b, c, 1, xMarker, yMarker);
-                    }
-                    if (chunk.isAttribute(Chunk.CHAR_SPACING)) {
-                        Float cs = (Float) chunk.getAttribute(Chunk.CHAR_SPACING);
-                        text.setCharacterSpacing(cs);
                     }
                     if (chunk.isImage()) {
                         Image image = chunk.getImage();
@@ -1706,6 +1714,21 @@ public class PdfDocument extends Document {
             if (rise != 0) {
                 text.setTextRise(rise);
             }
+            // The text matrix scales the spacing too, but the width of the chunk contains it unscaled.
+            float spacingScale = hScale == 0 ? 1 : hScale;
+            Float ownCharacterSpacing = (Float) chunk.getAttribute(Chunk.CHAR_SPACING);
+            float characterSpacing = baseCharacterSpacing / spacingScale
+                    + (ownCharacterSpacing == null ? contentCharacterSpacing : ownCharacterSpacing / spacingScale);
+            // The content can be a part of another one that has a spacing, which the state here doesn't know.
+            if (characterSpacing != text.getCharacterSpacing()
+                    || !characterSpacingWritten && (isJustified || ownCharacterSpacing != null)) {
+                text.setCharacterSpacing(characterSpacing);
+                characterSpacingWritten = true;
+            }
+            if (isJustified && hScale != lastHScale) {
+                lastHScale = hScale;
+                text.setWordSpacing(baseWordSpacing / spacingScale);
+            }
             if (chunk.isImage()) {
                 adjustMatrix = true;
             } else if (chunk.isVerticalSeparator()) {
@@ -1721,11 +1744,6 @@ public class PdfDocument extends Document {
             } else if (isJustified && numberOfSpaces > 0 && chunk.isSpecialEncoding()) {
                 // If it is a CJK chunk or Unicode TTF we will have to simulate the
                 // space adjustment.
-                if (hScale != lastHScale) {
-                    lastHScale = hScale;
-                    text.setWordSpacing(baseWordSpacing / hScale);
-                    text.setCharacterSpacing(baseCharacterSpacing / hScale + text.getCharacterSpacing());
-                }
                 String s = chunk.toString();
                 int idx = indexOfSpace(s, 0);
                 if (idx < 0) {
@@ -1745,11 +1763,6 @@ public class PdfDocument extends Document {
                     text.showText(textArray);
                 }
             } else {
-                if (isJustified && hScale != lastHScale) {
-                    lastHScale = hScale;
-                    text.setWordSpacing(baseWordSpacing / hScale);
-                    text.setCharacterSpacing(baseCharacterSpacing / hScale + text.getCharacterSpacing());
-                }
                 text.showText(chunk.toString());
             }
 
@@ -1772,9 +1785,6 @@ public class PdfDocument extends Document {
                 adjustMatrix = true;
                 text.setTextMatrix(xMarker, yMarker);
             }
-            if (chunk.isAttribute(Chunk.CHAR_SPACING)) {
-                text.setCharacterSpacing(baseCharacterSpacing);
-            }
         }
         if (isJustified) {
             text.setWordSpacing(0);
@@ -1782,6 +1792,8 @@ public class PdfDocument extends Document {
             if (line.isNewlineSplit()) {
                 lastBaseFactor = 0;
             }
+        } else if (contentCharacterSpacing != text.getCharacterSpacing()) {
+            text.setCharacterSpacing(contentCharacterSpacing);
         }
         if (adjustMatrix) {
             text.moveText(baseXMarker - text.getXTLM(), 0);
@@ -2125,7 +2137,12 @@ public class PdfDocument extends Document {
             if (obj[1] == null) {
                 obj[1] = writer.getPdfIndirectReference();
             }
-            action = new PdfAction((PdfIndirectReference) obj[1]);
+            if (writer.isStructureDestinationRequired()) {
+                // a destination by name, because only the named destination can have a structure destination
+                action = PdfAction.gotoLocalPage(name, false);
+            } else {
+                action = new PdfAction((PdfIndirectReference) obj[1]);
+            }
             obj[0] = action;
             localDestinations.put(name, obj);
         } else {
@@ -2144,6 +2161,21 @@ public class PdfDocument extends Document {
      * already existed
      */
     boolean localDestination(String name, PdfDestination destination) {
+        return localDestination(name, destination, null);
+    }
+
+    /**
+     * The local destination to where a local goto with the same name will jump to.
+     *
+     * @param name             the name of this local destination
+     * @param destination      the <CODE>PdfDestination</CODE> with the jump coordinates
+     * @param structureElement the structure element of the content at the destination, for a structure destination, or
+     *                         <CODE>null</CODE> if the content is not tagged
+     * @return <CODE>true</CODE> if the local destination was added,
+     * <CODE>false</CODE> if a local destination with the same name
+     * already existed
+     */
+    boolean localDestination(String name, PdfDestination destination, PdfStructureElement structureElement) {
         Object[] obj = localDestinations.get(name);
         if (obj == null) {
             obj = new Object[3];
@@ -2156,6 +2188,7 @@ public class PdfDocument extends Document {
         if (!destination.hasPage()) {
             destination.addPage(writer.getCurrentPage());
         }
+        destination.setStructureElement(structureElement);
         return true;
     }
 
@@ -2769,7 +2802,7 @@ public class PdfDocument extends Document {
             under.rectangle(tablerec);
             // end bugfix
 
-            ctx.cellGraphics = new PdfContentByte(null);
+            ctx.cellGraphics = new PdfContentByte(writer);
             // if the table continues on the next page
 
             if (!rows.isEmpty()) {
@@ -3052,8 +3085,10 @@ public class PdfDocument extends Document {
 
                 // if there is still text to render we render it
                 if (lines != null && !lines.isEmpty()) {
-                    // we write the text
-                    float cellTop = cell.getTop(ctx.pagetop - ctx.oldHeight - 5f/*adjust for decent size*/);
+                    // we write the text. A line of text starts 5 points higher so that its descender stays inside the
+                    // cell. A line that only draws an image fills its whole height, so the image is not moved.
+                    float textOffset = isImageLine(lines.get(0)) ? 0f : 5f;
+                    float cellTop = cell.getTop(ctx.pagetop - ctx.oldHeight - textOffset);
                     text.moveText(0, cellTop);
                     float cellDisplacement = flushLines() - cellTop;
 
@@ -3085,6 +3120,17 @@ public class PdfDocument extends Document {
 
             }
         }
+    }
+
+    /**
+     * Returns whether a line of a table cell consists of one image and nothing else.
+     *
+     * @param line the line
+     * @return true if the line only draws an image
+     */
+    private static boolean isImageLine(PdfLine line) {
+        PdfChunk chunk = line.getChunk(0);
+        return line.size() == 1 && chunk != null && chunk.isImage();
     }
 
     /**
@@ -3390,7 +3436,17 @@ public class PdfDocument extends Document {
                         }
                         PdfIndirectReference ref = (PdfIndirectReference) obj[1];
                         ar.add(new PdfString(name, null));
-                        ar.add(ref);
+                        PdfArray structureDestination = writer.isStructureDestinationRequired()
+                                ? ((PdfDestination) obj[2]).getStructureDestination() : null;
+                        if (structureDestination == null) {
+                            ar.add(ref);
+                        } else {
+                            // the page destination for PDF 1.7 processors and the structure destination of PDF 2.0
+                            PdfDictionary destination = new PdfDictionary();
+                            destination.put(PdfName.D, ref);
+                            destination.put(PdfName.SD, structureDestination);
+                            ar.add(destination);
+                        }
                     }
                     if (ar.size() > 0) {
                         PdfDictionary dests = new PdfDictionary();

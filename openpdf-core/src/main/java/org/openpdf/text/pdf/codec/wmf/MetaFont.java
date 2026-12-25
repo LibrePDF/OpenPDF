@@ -97,6 +97,7 @@ public class MetaFont extends MetaObject {
     int pitchAndFamily;
     String faceName = "arial";
     BaseFont font = null;
+    private int simulatedStyle = Font.NORMAL;
 
     public MetaFont() {
         type = META_FONT;
@@ -140,6 +141,7 @@ public class MetaFont extends MetaObject {
                 ((italic != 0) ? Font.ITALIC : 0) | ((bold != 0) ? Font.BOLD : 0), null);
         font = ff2.getBaseFont();
         if (font != null) {
+            simulatedStyle = ff2.getStyle();
             return font;
         }
         String fontName;
@@ -178,6 +180,16 @@ public class MetaFont extends MetaObject {
         }
 
         return font;
+    }
+
+    /**
+     * Gets the styles that the font of {@link #getFont()} does not have itself, so they have to be simulated.
+     *
+     * @return a combination of {@link Font#BOLD} and {@link Font#ITALIC}, or {@link Font#NORMAL}
+     */
+    int getSimulatedStyle() {
+        getFont();
+        return simulatedStyle;
     }
 
     public float getAngle() {

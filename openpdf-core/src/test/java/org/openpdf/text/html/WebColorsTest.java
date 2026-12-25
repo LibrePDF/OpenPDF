@@ -41,6 +41,31 @@ public class WebColorsTest {
 
 
     @Test
+    public void testYellowGreen() {
+        Color expected = new Color(0x9a, 0xcd, 0x32, 0xff);
+        Assertions.assertEquals(expected, WebColors.getRGBColor("yellowgreen"));
+        Assertions.assertEquals(expected, Markup.decodeColor("yellowgreen"));
+    }
+
+    @Test
+    public void testGreyIsGray() {
+        for (String name : new String[]{"gray", "darkgray", "dimgray", "lightgray", "slategray", "darkslategray",
+                "lightslategray"}) {
+            String grey = name.replace("gray", "grey");
+            Color expected = WebColors.getRGBColor(name);
+            Assertions.assertEquals(expected, WebColors.getRGBColor(grey), grey);
+            Assertions.assertEquals(expected, Markup.decodeColor(grey), grey);
+        }
+    }
+
+    @Test
+    public void testAllNamedColors() {
+        for (String name : WebColors.NAMES.keySet()) {
+            Assertions.assertDoesNotThrow(() -> WebColors.getRGBColor(name), name);
+        }
+    }
+
+    @Test
     public void testHexadecimalSintax() {
         Color expected = new Color(0xff, 0x00, 0x99, 0xff);
         Assertions.assertEquals(expected, WebColors.getRGBColor("#f09"));
@@ -77,6 +102,13 @@ public class WebColorsTest {
         Color expected = new Color(0xff, 0x00, 0x99, 0xff);
         Assertions.assertEquals(expected, WebColors.getRGBColor("rgb(255,0,153)"));
         Assertions.assertEquals(expected, WebColors.getRGBColor("rgb(255, 0, 153)"));
+    }
+
+    @Test
+    public void testRGBUpperCaseAndLeadingSpace() {
+        Color expected = new Color(0xff, 0x00, 0x99, 0xff);
+        Assertions.assertEquals(expected, WebColors.getRGBColor("RGB(255,0,153)"));
+        Assertions.assertEquals(expected, WebColors.getRGBColor(" rgb(255,0,153)"));
     }
 
     @Test
@@ -149,6 +181,13 @@ public class WebColorsTest {
         Assertions.assertEquals(expected, WebColors.getRGBColor("hsl(270deg, 60%, 70%)"));
         Assertions.assertEquals(expected, WebColors.getRGBColor("hsl(4.71239rad, 60%, 70%)"));
         Assertions.assertEquals(expected, WebColors.getRGBColor("hsl(.75turn, 60%, 70%)"));
+    }
+
+    @Test
+    public void testHSLUpperCaseAndLeadingSpace() {
+        Color expected = new Color(0xb3, 0x85, 0xe1, 0xff);
+        Assertions.assertEquals(expected, WebColors.getRGBColor("HSL(270,60%,70%)"));
+        Assertions.assertEquals(expected, WebColors.getRGBColor(" hsl(270,60%,70%)"));
     }
 
     @Test

@@ -5,7 +5,7 @@
 
   <groupId>com.github.librepdf</groupId>
   <artifactId>openpdf-parent</artifactId>
-  <version>4.0.1-SNAPSHOT</version> <!-- artifact.version -->
+  <version>4.0.2-SNAPSHOT</version> <!-- artifact.version -->
   <packaging>pom</packaging>
 
   <!-- please run mvn tidy:pom once in a while -->
@@ -53,6 +53,7 @@
     <module>openpdf-kotlin</module>
     <module>openpdf-html</module>
     <module>openpdf-renderer</module>
+    <module>openpdf-arlington-tests</module>
   </modules>
   <!-- Distribution config from http://central.sonatype.org/pages/apache-maven.html#distribution-management-and-authentication -->
   <distributionManagement>
@@ -76,14 +77,14 @@
     <maven-javadoc-plugin.version>3.12.0</maven-javadoc-plugin.version>
     <maven-release-plugin.version>3.3.1</maven-release-plugin.version>
     <maven-resources-plugin.version>3.5.0</maven-resources-plugin.version>
-    <maven-source-plugin.version>3.4.0</maven-source-plugin.version>
-    <maven-surefire-plugin.version>3.6.1</maven-surefire-plugin.version>
+    <maven-source-plugin.version>3.5.0</maven-source-plugin.version>
+    <maven-surefire-plugin.version>3.7.0</maven-surefire-plugin.version>
     <maven.test.failure.ignore>false</maven.test.failure.ignore>
 
     <!-- dependencies -->
     <bouncycastle.version>1.87</bouncycastle.version>
     <brotli4j.version>1.24.0</brotli4j.version>
-    <error_prone.version>2.53.0</error_prone.version>
+    <error_prone.version>2.54.0</error_prone.version>
     <slf4j.version>2.0.20</slf4j.version>
 
     <!-- test-dependencies -->
@@ -286,7 +287,8 @@
         <artifactId>maven-surefire-plugin</artifactId>
         <version>${maven-surefire-plugin.version}</version>
         <configuration>
-          <argLine>-Dnet.bytebuddy.experimental=true</argLine>
+          <!-- Mockito loads the agent of Byte Buddy at run time, and Brotli4j loads a native library -->
+          <argLine>-Dnet.bytebuddy.experimental=true -XX:+EnableDynamicAgentLoading --enable-native-access=ALL-UNNAMED</argLine>
         </configuration>
       </plugin>
       <plugin>
@@ -324,6 +326,10 @@
             <extensions>true</extensions>
             <configuration>
               <publishingServerId>central</publishingServerId>
+              <!-- a module with tests only -->
+              <excludeArtifacts>
+                <excludeArtifact>openpdf-arlington-tests</excludeArtifact>
+              </excludeArtifacts>
             </configuration>
           </plugin>
           <!-- Create javadoc for help -->

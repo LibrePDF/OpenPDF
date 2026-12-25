@@ -31,7 +31,8 @@ import org.jspecify.annotations.Nullable;
 /**
  * Splits a CSS style sheet into {@link Token}s.
  *
- * <p>The tokens are those of the CSS 2.1 grammar. Like a generated scanner, it returns the longest token that
+ * <p>The tokens are those of the CSS 2.1 grammar, and an identifier may start with two hyphens, as the name of a
+ * custom property does. Like a generated scanner, it returns the longest token that
  * matches at the current position, and when two tokens match the same text, the one listed first in the grammar.
  * It reads every character a fixed number of times and does not recurse, so the time it takes grows linearly
  * with the size of the style sheet, also for malformed input.
@@ -98,6 +99,16 @@ final class CssTokenizer {
     private int countedTo;
     private boolean afterCarriageReturn;
 
+    /** Whether the style sheet has the text <code>var(</code>, or null when that is not known yet. */
+    @Nullable
+    private Boolean variables;
+
+    /**
+     * A place in the style sheet to come back to with {@link #reset(Mark)}: the current token and its line.
+     */
+    record Mark(int start, int end, int line, int countedTo, boolean afterCarriageReturn) {
+    }
+
     /**
      * Starts over with the style sheet in the given reader. The reader is read on the first call of {@link #next()}.
      */
@@ -109,6 +120,46 @@ final class CssTokenizer {
         line = 0;
         countedTo = 0;
         afterCarriageReturn = false;
+        variables = null;
+    }
+
+    /** Remembers the current token, to read it and the tokens after it once more. */
+    Mark mark() {
+        return new Mark(start, end, line, countedTo, afterCarriageReturn);
+    }
+
+    /** Goes back to the token that was the current one when the mark was made. */
+    void reset(Mark mark) {
+        start = mark.start();
+        end = mark.end();
+        line = mark.line();
+        countedTo = mark.countedTo();
+        afterCarriageReturn = mark.afterCarriageReturn();
+    }
+
+    /** The position of the start of the current token in the style sheet. */
+    int position() {
+        return start;
+    }
+
+    /** The text of the style sheet between two positions. */
+    String text(int from, int to) {
+        return input.substring(from, to);
+    }
+
+    /**
+     * Whether the style sheet may refer to a custom property: it has the text <code>var(</code>, in any case. It
+     * can be read only after the first call of {@link #next()}.
+     */
+    boolean mayHaveVariables() {
+        if (variables == null) {
+            boolean found = false;
+            for (int i = input.indexOf('('); i >= 0 && !found; i = input.indexOf('(', i + 1)) {
+                found = i >= 3 && input.regionMatches(true, i - 3, "var", 0, 3);
+            }
+            variables = found;
+        }
+        return variables;
     }
 
     /**
@@ -587,6 +638,15 @@ final class CssTokenizer {
         int pos = i < input.length() && input.charAt(i) == '-' ? i + 1 : i;
         if (pos >= input.length()) {
             return -1;
+        }
+        if (pos > i && input.charAt(pos) == '-') {
+            // two hyphens start an identifier, whatever name characters follow: the name of a custom property
+            pos++;
+            int next;
+            while ((next = nameCharEnd(pos)) >= 0) {
+                pos = next;
+            }
+            return pos;
         }
         char c = input.charAt(pos);
         if (c == '_' || isAsciiLetter(c) || c >= 0x80) {

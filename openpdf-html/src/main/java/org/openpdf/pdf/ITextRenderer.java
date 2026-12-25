@@ -21,6 +21,7 @@ package org.openpdf.pdf;
 
 import org.openpdf.text.DocumentException;
 import org.openpdf.text.pdf.GlyphLayoutManager;
+import org.openpdf.text.pdf.PdfName;
 import org.openpdf.text.pdf.PdfPageEvent;
 import org.openpdf.text.pdf.PdfWriter;
 import org.jspecify.annotations.Nullable;
@@ -46,6 +47,7 @@ import org.openpdf.resource.HtmlParserConfig;
 import org.openpdf.resource.XMLResource;
 import org.openpdf.simple.extend.XhtmlNamespaceHandler;
 import org.openpdf.util.Configuration;
+import org.openpdf.util.XRRuntimeException;
 import org.xml.sax.InputSource;
 
 import javax.xml.transform.OutputKeys;
@@ -56,6 +58,8 @@ import javax.xml.transform.TransformerFactory;
 import javax.xml.transform.dom.DOMSource;
 import javax.xml.transform.stream.StreamResult;
 import java.awt.*;
+import java.awt.color.ColorSpace;
+import java.awt.color.ICC_Profile;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
@@ -117,8 +121,15 @@ public class ITextRenderer {
             PdfWriter.VERSION_2_0
     };
 
+    /** The identifier of the output condition of the output intent of a PDF/A document. */
+    private static final String SRGB = "sRGB IEC61966-2.1";
+
     @Nullable
     private Integer _pdfXConformance;
+
+    private boolean _tagged;
+
+    private int _pdfUAConformance = PdfWriter.PDFUANONE;
 
     @Nullable
     private PDFCreationListener _listener;
@@ -282,12 +293,107 @@ public class ITextRenderer {
         return _pdfVersion == null ? null : _pdfVersion;
     }
 
+    /**
+     * Sets the PDF/A or PDF/X conformance of the PDF, see {@link PdfWriter#setPDFXConformance(int)}.
+     *
+     * <p>With a PDF/A conformance, for example {@link PdfWriter#PDFA2B}, the PDF has what PDF/A requires of
+     * the file: its identification in the XMP metadata, and the output intent sRGB, which is the colour space of
+     * the colours of CSS, unless the application has set an output intent, see
+     * {@link PdfWriter#setOutputIntents(String, String, String, String, ICC_Profile)}. With the
+     * level A, which is {@link PdfWriter#PDFA1A}, {@link PdfWriter#PDFA2A} or {@link PdfWriter#PDFA3A}, the PDF
+     * is a tagged PDF, see {@link #setTagged(boolean)}.
+     *
+     * <p>The document must give what the PDF cannot have without it. All fonts must be embedded: the standard
+     * fonts of a PDF are not, so use <code>-fs-pdf-font-embed: embed</code> in an <code>@font-face</code> rule or
+     * {@link ITextFontResolver#addFont(String, boolean)}. PDF/A-1 does not allow transparency, which the
+     * property <code>opacity</code>, a colour with an alpha value and an image with an alpha channel need. The
+     * PDF is not created when a font is not embedded or when PDF/A-1 does not allow what the document uses: a
+     * {@link org.openpdf.text.pdf.PdfXConformanceException} is thrown instead.
+     *
+     * @param pdfXConformance a conformance of {@link PdfWriter}, such as {@link PdfWriter#PDFA2B}, or
+     *                        {@link PdfWriter#PDFXNONE} for no conformance, which is the default
+     */
     public void setPDFXConformance(int pdfXConformance) {
         _pdfXConformance = pdfXConformance;
     }
 
+    /**
+     * Returns the PDF/A or PDF/X conformance of the PDF.
+     *
+     * @return the conformance, {@link PdfWriter#PDFXNONE} if none is set
+     * @see #setPDFXConformance(int)
+     */
     public int getPDFXConformance() {
-        return _pdfXConformance == null ? '0' : _pdfXConformance;
+        return _pdfXConformance == null ? PdfWriter.PDFXNONE : _pdfXConformance;
+    }
+
+    /**
+     * Sets whether the PDF is a tagged PDF: a PDF with a structure tree that tells what the content of the pages
+     * is, in the order in which it is read. A tagged PDF is what assistive technology such as a screen reader
+     * needs, and what PDF/UA and the level A of PDF/A require.
+     *
+     * <p>The structure tree is built from the elements of the document: headings, paragraphs, lists, tables,
+     * links and images, with the alternative text of an image from its <code>alt</code> attribute. Backgrounds,
+     * borders, the content of the page margins and table headers that are repeated on a page are marked as
+     * artifacts. Form controls are not tagged.
+     *
+     * <p>This is off by default.
+     *
+     * @param tagged true to create a tagged PDF
+     * @see #setPDFUAConformance(int)
+     */
+    public void setTagged(boolean tagged) {
+        _tagged = tagged;
+    }
+
+    /**
+     * Returns whether the PDF is a tagged PDF.
+     *
+     * @return true if a tagged PDF is created
+     * @see #setTagged(boolean)
+     */
+    public boolean isTagged() {
+        return _tagged || _pdfUAConformance != PdfWriter.PDFUANONE || isPdfALevelA();
+    }
+
+    /**
+     * Returns whether the conformance is the level A of PDF/A, which requires a tagged PDF.
+     */
+    private boolean isPdfALevelA() {
+        int conformance = getPDFXConformance();
+        return conformance == PdfWriter.PDFA1A || conformance == PdfWriter.PDFA2A
+                || conformance == PdfWriter.PDFA3A;
+    }
+
+    /**
+     * Sets the PDF/UA conformance of the PDF. With {@link PdfWriter#PDFUA1} the PDF is a tagged PDF, see
+     * {@link #setTagged(boolean)}, that declares to conform to PDF/UA-1 (ISO 14289-1).
+     *
+     * <p>The document must give what the PDF cannot have without it: a title in a <code>title</code> element,
+     * a language in the <code>lang</code> attribute of the root element, fonts that are embedded (the standard
+     * fonts of a PDF are not; use <code>-fs-pdf-font-embed: embed</code> in an <code>@font-face</code> rule or
+     * {@link ITextFontResolver#addFont(String, boolean)}), an alternative text for every image and heading
+     * levels that are not skipped. A PDF/UA validator, such as veraPDF, reports what is missing.
+     *
+     * @param pdfUAConformance {@link PdfWriter#PDFUA1}, or {@link PdfWriter#PDFUANONE} for no conformance,
+     *                         which is the default
+     * @throws IllegalArgumentException for another conformance: PDF/UA-2 is not supported
+     */
+    public void setPDFUAConformance(int pdfUAConformance) {
+        if (pdfUAConformance != PdfWriter.PDFUANONE && pdfUAConformance != PdfWriter.PDFUA1) {
+            throw new IllegalArgumentException("Unsupported PDF/UA conformance: " + pdfUAConformance);
+        }
+        _pdfUAConformance = pdfUAConformance;
+    }
+
+    /**
+     * Returns the PDF/UA conformance of the PDF.
+     *
+     * @return {@link PdfWriter#PDFUA1} or {@link PdfWriter#PDFUANONE}
+     * @see #setPDFUAConformance(int)
+     */
+    public int getPDFUAConformance() {
+        return _pdfUAConformance;
     }
 
     public void layout() {
@@ -401,6 +507,14 @@ public class ITextRenderer {
             writer.setPDFXConformance(_pdfXConformance);
         }
 
+        if (_pdfUAConformance != PdfWriter.PDFUANONE) {
+            writer.setPDFUAConformance(_pdfUAConformance);
+        }
+
+        if (_tagged || isPdfALevelA()) {
+            writer.setTagged();
+        }
+
         if (pdfPageEvent != null) {
             writer.setPageEvent(pdfPageEvent);
         }
@@ -425,6 +539,22 @@ public class ITextRenderer {
         if (finish) {
             fireOnClose();
             doc.close();
+        }
+    }
+
+    /**
+     * Gives a PDF/A document the output intent sRGB, unless the application has set an output intent. PDF/A
+     * requires an output intent for the colours of CSS, which are written as device colours and are sRGB.
+     */
+    private static void addDefaultOutputIntent(PdfWriter writer) {
+        if (!writer.isPdfA() || writer.getExtraCatalog().get(PdfName.OUTPUTINTENTS) != null) {
+            return;
+        }
+        try {
+            writer.setOutputIntents(SRGB, null, "http://www.color.org", SRGB,
+                    ICC_Profile.getInstance(ColorSpace.CS_sRGB));
+        } catch (IOException e) {
+            throw new XRRuntimeException("Could not write the output intent of the PDF/A document", e);
         }
     }
 
@@ -453,6 +583,8 @@ public class ITextRenderer {
 
         _outputDevice.start(_doc);
         _outputDevice.setWriter(writer);
+        _outputDevice.setStructure(
+                writer.isTagged() ? new PdfStructureBuilder(writer, _sharedContext, _doc) : null);
         _outputDevice.initializePage(writer.getDirectContent(), firstPageSize.getHeight());
 
         _root.getLayer().assignPagePaintingPositions(c, PAGED_MODE_PRINT);
@@ -460,6 +592,7 @@ public class ITextRenderer {
         int pageCount = _root.getLayer().getPages().size();
         c.setPageCount(pageCount);
         firePreWrite(pageCount); // opportunity to adjust meta data
+        addDefaultOutputIntent(writer);
         setDidValues(doc); // set PDF header fields from meta data
         for (int i = 0; i < pageCount; i++) {
 
@@ -509,9 +642,11 @@ public class ITextRenderer {
     private void paintPage(RenderingContext c, PdfWriter writer, PageBox page) {
         provideMetadataToPage(writer, page);
 
+        _outputDevice.setPagination(true);
         page.paintBackground(c, 0, PAGED_MODE_PRINT);
         page.paintMarginAreas(c, 0, PAGED_MODE_PRINT);
         page.paintBorder(c, 0, PAGED_MODE_PRINT);
+        _outputDevice.setPagination(false);
 
         Shape working = _outputDevice.getClip();
 
