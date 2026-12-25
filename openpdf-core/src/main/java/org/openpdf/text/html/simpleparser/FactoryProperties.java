@@ -70,6 +70,7 @@ import org.openpdf.text.utils.NumberUtilities;
 import java.awt.Color;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Properties;
 import java.util.StringTokenizer;
 import java.util.Locale;
@@ -238,19 +239,15 @@ public class FactoryProperties {
             return;
         }
         Properties prop = Markup.parseAttributes(style);
+        // before the line height, which is relative to the font size of the element itself
+        String fontSize = prop.getProperty(Markup.CSS_KEY_FONTSIZE);
+        if (fontSize != null) {
+            h.put(ElementTags.SIZE, parseLength(fontSize, getParentFontSize(cprops)) + "pt");
+        }
         for (Object o : prop.keySet()) {
             String key = (String) o;
             switch (key) {
                 case Markup.CSS_KEY_FONTFAMILY -> h.put(ElementTags.FACE, prop.getProperty(key));
-                case Markup.CSS_KEY_FONTSIZE -> {
-                    float actualFontSize = parseLength(cprops.getProperty(ElementTags.SIZE), Markup.DEFAULT_FONT_SIZE);
-                    if (actualFontSize <= 0f) {
-                        actualFontSize = Markup.DEFAULT_FONT_SIZE;
-                    }
-                    h.put(ElementTags.SIZE, parseLength(prop
-                            .getProperty(key), actualFontSize)
-                            + "pt");
-                }
                 case Markup.CSS_KEY_FONTSTYLE -> {
                     String ss = prop.getProperty(key).trim().toLowerCase(Locale.ROOT);
                     if (ss.equals("italic") || ss.equals("oblique")) {
@@ -284,26 +281,9 @@ public class FactoryProperties {
                 }
                 case Markup.CSS_KEY_COLOR -> h.put(Markup.CSS_KEY_COLOR, prop.getProperty(key));
                 case Markup.CSS_KEY_LINEHEIGHT -> {
-                    String ss = prop.getProperty(key).trim();
-                    float actualFontSize = parseLength(cprops.getProperty(ElementTags.SIZE),
-                            Markup.DEFAULT_FONT_SIZE);
-                    if (actualFontSize <= 0f) {
-                        actualFontSize = Markup.DEFAULT_FONT_SIZE;
-                    }
-                    float v = parseLength(prop.getProperty(key), actualFontSize);
-                    if (ss.endsWith("%")) {
-                        h.put("leading", "0," + (v / 100));
-                        return;
-                    }
-                    if ("normal".equalsIgnoreCase(ss)) {
-                        h.put("leading", "0,1.5");
-                        return;
-                    }
-                    // Covering a case of line-height being a number
-                    if (v != 0 && Character.isDigit(ss.charAt(ss.length() - 1))) {
-                        h.put("leading", "0," + v);
-                    } else {
-                        h.put("leading", v + ",0");
+                    String leading = getLeading(prop.getProperty(key).trim(), getFontSize(h, cprops));
+                    if (leading != null) {
+                        h.put("leading", leading);
                     }
                 }
                 case Markup.CSS_KEY_TEXTALIGN -> {
@@ -316,6 +296,44 @@ public class FactoryProperties {
                 }
             }
         }
+    }
+
+    /**
+     * Gets the font size of an element: its own one, which can come from a style, an attribute or the tag, or else the
+     * one of its parent.
+     */
+    private static float getFontSize(Map<String, String> h, ChainedProperties cprops) {
+        String size = h.get(ElementTags.SIZE);
+        return (size == null ? Optional.<Float>empty() : NumberUtilities.parseFloat(cprops.getSizeInPoints(size)))
+                .filter(points -> points > 0f)
+                .orElseGet(() -> getParentFontSize(cprops));
+    }
+
+    private static float getParentFontSize(ChainedProperties cprops) {
+        float size = parseLength(cprops.getProperty(ElementTags.SIZE), Markup.DEFAULT_FONT_SIZE);
+        return size > 0f ? size : Markup.DEFAULT_FONT_SIZE;
+    }
+
+    /**
+     * Converts a line height to the value of the leading property: the fixed leading and the multiplied leading.
+     *
+     * @param lineHeight the CSS value of the line height
+     * @param fontSize   the font size of the element
+     * @return the leading, or null if the value is not a line height, for example <code>inherit</code>
+     */
+    private static String getLeading(String lineHeight, float fontSize) {
+        if ("normal".equalsIgnoreCase(lineHeight)) {
+            return "0,1.5";
+        }
+        if (!lineHeight.matches("\\+?\\.?\\d.*")) {
+            return null;
+        }
+        float value = parseLength(lineHeight, fontSize);
+        // Covering a case of line-height being a number
+        if (value != 0 && Character.isDigit(lineHeight.charAt(lineHeight.length() - 1))) {
+            return "0," + value;
+        }
+        return value + ",0";
     }
 
     public Chunk createChunk(String text, ChainedProperties props) {
