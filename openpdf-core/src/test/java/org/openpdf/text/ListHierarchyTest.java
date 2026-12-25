@@ -2,6 +2,7 @@ package org.openpdf.text;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.awt.Color;
 import org.junit.jupiter.api.Test;
 
 class ListHierarchyTest {
@@ -46,6 +47,40 @@ class ListHierarchyTest {
         assertThat(numberList.add("num")).isTrue();
         ListItem numberItem = (ListItem) numberList.getItems().get(0);
         assertThat(numberItem.getListSymbol().getContent()).isEqualTo((char) 172 + " ");
+    }
+
+    @Test
+    void symbolOfUnorderedListHasTheFontOfItsOwnItem() {
+        List list = new List(List.UNORDERED, 10f);
+        Chunk symbol = list.getSymbol();
+        Font red = new Font(Font.HELVETICA, 12, Font.NORMAL, Color.RED);
+        Font blue = new Font(Font.HELVETICA, 20, Font.NORMAL, Color.BLUE);
+        list.add(new ListItem("red", red));
+        list.add(new ListItem("blue", blue));
+
+        Chunk first = ((ListItem) list.getItems().get(0)).getListSymbol();
+        Chunk second = ((ListItem) list.getItems().get(1)).getListSymbol();
+        assertThat(first.getContent()).isEqualTo("- ");
+        assertThat(first.getFont().getColor()).isEqualTo(Color.RED);
+        assertThat(first.getFont().getSize()).isEqualTo(12f);
+        assertThat(second.getContent()).isEqualTo("- ");
+        assertThat(second.getFont().getColor()).isEqualTo(Color.BLUE);
+        assertThat(second.getFont().getSize()).isEqualTo(20f);
+        assertThat(symbol.getFont().isStandardFont()).isTrue();
+    }
+
+    @Test
+    void symbolOfUnorderedListKeepsItsOwnFont() {
+        List list = new List(List.UNORDERED, 10f);
+        Font green = new Font(Font.HELVETICA, 8, Font.BOLD, Color.GREEN);
+        list.setListSymbol(new Chunk("* ", green));
+        list.add(new ListItem("red", new Font(Font.HELVETICA, 12, Font.NORMAL, Color.RED)));
+
+        Chunk symbol = ((ListItem) list.getItems().get(0)).getListSymbol();
+        assertThat(symbol.getContent()).isEqualTo("* ");
+        assertThat(symbol.getFont().getColor()).isEqualTo(Color.GREEN);
+        assertThat(symbol.getFont().getSize()).isEqualTo(8f);
+        assertThat(symbol.getFont().getStyle()).isEqualTo(Font.BOLD);
     }
 
     @Test
