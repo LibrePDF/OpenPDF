@@ -189,6 +189,7 @@ public class FontFactoryImp implements FontProvider {
             return new Font(Font.UNDEFINED, size, style, color);
         }
         String lowerCaseFontname = fontname.toLowerCase(Locale.ROOT);
+        int requestedStyle = style;
 
         lock.readLock().lock();
         try {
@@ -196,17 +197,19 @@ public class FontFactoryImp implements FontProvider {
             if (fontFamilie != null) {
                 // some bugs were fixed here by Daniel Marczisovszky
                 int s = style == Font.UNDEFINED ? Font.NORMAL : style;
-                for (String font : fontFamilie) {
-                    int fontStyle = Font.getFontStyleFromName(font);
-                    if ((s & Font.BOLDITALIC) == fontStyle) {
-                        fontname = font;
-                        lowerCaseFontname = fontname.toLowerCase(Locale.ROOT);
-                        // If a styled font already exists, we don't want to use the separate style-Attribute.
-                        // For example: Helvetica-Bold should have a normal style, because it's already bold.
-                        // Remove all styles already present in the BaseFont
-                        style = s ^ fontStyle;
-                        break;
-                    }
+                // A font that is registered with the name of the family, but not as a part of it, comes before a font
+                // of the family with another style.
+                String familyName = lowerCaseFontname;
+                boolean exactOnly = trueTypeFonts.containsKey(familyName)
+                        && fontFamilie.stream().noneMatch(familyName::equalsIgnoreCase);
+                String font = findFamilyMember(fontFamilie, s & Font.BOLDITALIC, exactOnly);
+                if (font != null) {
+                    fontname = font;
+                    lowerCaseFontname = fontname.toLowerCase(Locale.ROOT);
+                    // If a styled font already exists, we don't want to use the separate style-Attribute.
+                    // For example: Helvetica-Bold should have a normal style, because it's already bold.
+                    // Remove all styles already present in the BaseFont
+                    style = s & ~Font.getFontStyleFromName(font);
                 }
             }
         } finally {
@@ -225,7 +228,7 @@ public class FontFactoryImp implements FontProvider {
                 fontname = trueTypeFonts.get(lowerCaseFontname);
                 // the font is not registered as truetype font
                 if (fontname == null) {
-                    return new Font(Font.UNDEFINED, size, style, color);
+                    return new Font(Font.UNDEFINED, size, requestedStyle, color);
                 }
                 // the font is registered as truetype font
                 basefont = BaseFont.createFont(fontname, encoding, embedded, cached, null, null);
@@ -236,10 +239,35 @@ public class FontFactoryImp implements FontProvider {
         } catch (IOException | NullPointerException _) {
             // the font is registered as a true type font, but the path was wrong
             // or null was entered as fontname and/or encoding
-            return new Font(Font.UNDEFINED, size, style, color);
+            return new Font(Font.UNDEFINED, size, requestedStyle, color);
         }
 
         return createFont(basefont, size, style, color);
+    }
+
+    /**
+     * Finds the font of a family to use for a style: the one with that style, or else the closest one. The closest is
+     * the font that has the most of the wanted styles and no other, so the missing ones can be simulated, or the first
+     * font if they all have a style that isn't wanted.
+     *
+     * @param family    the names of the fonts in the family
+     * @param style     the wanted combination of {@link Font#BOLD} and {@link Font#ITALIC}
+     * @param exactOnly true if only a font with exactly that style may be used
+     * @return the name of the font, or null if there is none
+     */
+    private static String findFamilyMember(List<String> family, int style, boolean exactOnly) {
+        String closest = null;
+        int closestMatch = -2;
+        for (String font : family) {
+            int fontStyle = Font.getFontStyleFromName(font);
+            // the number of wanted styles that the font has, or -1 if it has another one
+            int match = (fontStyle & ~style) == 0 ? Integer.bitCount(fontStyle) : -1;
+            if (match > closestMatch) {
+                closest = font;
+                closestMatch = match;
+            }
+        }
+        return exactOnly && closestMatch != Integer.bitCount(style) ? null : closest;
     }
 
     /**
@@ -557,22 +585,25 @@ public class FontFactoryImp implements FontProvider {
     /**
      * Register a font by giving explicitly the font family and name.
      *
-     * @param familyName the font family
-     * @param fullName   the font name
+     * @param familyName the font family (case-insensitive)
+     * @param fullName   the font name (case-insensitive)
      * @param path       the font path
      */
     public void registerFamily(String familyName, String fullName, String path) {
         if (path != null) {
             trueTypeFonts.put(fullName, path);
+            // fonts and families are looked up in lower case
+            trueTypeFonts.put(fullName.toLowerCase(Locale.ROOT), path);
         }
+        String family = familyName.toLowerCase(Locale.ROOT);
 
         lock.writeLock().lock();
         try {
-            List<String> tmp = fontFamilies.get(familyName);
+            List<String> tmp = fontFamilies.get(family);
             if (tmp == null) {
                 tmp = new ArrayList<>();
                 tmp.add(fullName);
-                fontFamilies.put(familyName, tmp);
+                fontFamilies.put(family, tmp);
             } else if (!tmp.contains(fullName)) {
                 int fullNameLength = fullName.length();
                 boolean inserted = false;

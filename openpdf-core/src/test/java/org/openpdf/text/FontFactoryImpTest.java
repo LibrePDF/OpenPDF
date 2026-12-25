@@ -12,6 +12,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.openpdf.text.pdf.BaseFont;
 import org.openpdf.text.pdf.PdfReader;
 import org.openpdf.text.pdf.PdfWriter;
+import org.openpdf.text.pdf.parser.PdfTextExtractor;
 
 class FontFactoryImpTest {
 
@@ -121,5 +122,126 @@ class FontFactoryImpTest {
 
         assertThat(font.getBaseFont().getPostscriptFontName()).isEqualTo("LiberationSerif");
         assertThat(font.getStyle()).isEqualTo(style);
+    }
+
+    /**
+     * A family without a font of the wanted style uses its closest font, and the missing styles are simulated.
+     */
+    @ParameterizedTest
+    @CsvSource({
+            "Regular, 0, Regular, 0",
+            "Regular, 1, Regular, 1",
+            "Regular, 7, Regular, 7",
+            "Bold, 0, Bold, 0",
+            "Bold, 2, Bold, 2",
+            "Bold, 3, Bold, 2",
+            "Regular Bold, 3, Bold, 2",
+            "Regular Italic, 1, Regular, 1",
+            "Regular Italic, 3, Italic, 1",
+            "Regular Bold Italic, 3, Bold, 2",
+            "Regular Bold Italic, 2, Italic, 0"
+    })
+    void familyShouldUseItsClosestFont(String members, int requestedStyle, String expected, int expectedStyle) {
+        FontFactoryImp fontFactory = new FontFactoryImp();
+        for (String member : members.split(" ")) {
+            // The names give the styles, so the files only have to be different ones.
+            fontFactory.registerFamily("test family", "Test " + member, fontOf(member));
+        }
+
+        Font font = fontFactory.getFont("Test Family", BaseFont.IDENTITY_H, true, 12, requestedStyle);
+
+        assertThat(font.getBaseFont()).isNotNull();
+        assertThat(font.getBaseFont().getPostscriptFontName()).isEqualTo(postscriptNameOf(expected));
+        assertThat(font.getStyle()).isEqualTo(expectedStyle);
+    }
+
+    private static String fontOf(String member) {
+        String file = switch (member) {
+            case "Regular" -> "Sarabun/Sarabun-Regular.ttf";
+            case "Bold" -> "Viaoda_Libre/ViaodaLibre-Regular.ttf";
+            default -> "liberation/LiberationSerif-Regular.ttf";
+        };
+        return FontFactoryImpTest.class.getResource("/fonts/" + file).toExternalForm();
+    }
+
+    private static String postscriptNameOf(String member) {
+        return switch (member) {
+            case "Regular" -> "Sarabun-Regular";
+            case "Bold" -> "ViaodaLibre-Regular";
+            default -> "LiberationSerif";
+        };
+    }
+
+    @Test
+    void boldTextShouldStayInAFamilyWithoutABoldFont() throws Exception {
+        FontFactoryImp fontFactory = new FontFactoryImp();
+        fontFactory.register(getClass().getResource("/fonts/NotoSansKhmer/NotoSansKhmer-Regular.ttf")
+                .toExternalForm());
+        String khmer = "\u1780\u1781\u1782";
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        try (Document document = new Document()) {
+            PdfWriter.getInstance(document, out);
+            document.open();
+            document.add(new Paragraph(khmer,
+                    fontFactory.getFont("Noto Sans Khmer", BaseFont.IDENTITY_H, true, 12, Font.BOLD)));
+        }
+
+        try (PdfReader reader = new PdfReader(out.toByteArray())) {
+            assertThat(new PdfTextExtractor(reader).getTextFromPage(1)).contains(khmer);
+        }
+    }
+
+    /**
+     * The regular font often has the name of its family. The closest font still comes first.
+     */
+    @Test
+    void regularFontWithTheNameOfItsFamilyShouldNotHideACloserFont() {
+        FontFactoryImp fontFactory = new FontFactoryImp();
+        fontFactory.registerFamily("Test Family", "Test Family", fontOf("Regular"));
+        fontFactory.registerFamily("Test Family", "Test Family Bold", fontOf("Bold"));
+
+        Font font = fontFactory.getFont("Test Family", BaseFont.IDENTITY_H, true, 12, Font.BOLDITALIC);
+
+        assertThat(font.getBaseFont().getPostscriptFontName()).isEqualTo("ViaodaLibre-Regular");
+        assertThat(font.getStyle()).isEqualTo(Font.ITALIC);
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {Font.UNDEFINED, Font.BOLD, Font.BOLDITALIC})
+    void fontThatCannotBeLoadedShouldKeepTheRequestedStyle(int style) {
+        FontFactoryImp fontFactory = new FontFactoryImp();
+        fontFactory.registerFamily("test family", "Test Bold", null);
+
+        Font font = fontFactory.getFont("test family", 12, style);
+
+        assertThat(font.getBaseFont()).isNull();
+        assertThat(font.getStyle()).isEqualTo(style);
+    }
+
+    /**
+     * A font that is registered with the name of the family itself is used for a style that the family does not have.
+     */
+    @Test
+    void fontWithTheNameOfTheFamilyShouldComeBeforeItsClosestFont() {
+        FontFactoryImp fontFactory = new FontFactoryImp();
+        fontFactory.registerFamily("test family", "Test Italic", fontOf("Italic"));
+        fontFactory.register(fontOf("Regular"), "test family");
+
+        Font font = fontFactory.getFont("test family", BaseFont.IDENTITY_H, true, 12, Font.NORMAL);
+
+        assertThat(font.getBaseFont().getPostscriptFontName()).isEqualTo("Sarabun-Regular");
+    }
+
+    @Test
+    void registeredFamilyShouldBeFoundInAnyCase() {
+        FontFactoryImp fontFactory = new FontFactoryImp();
+        fontFactory.registerFamily("My Family", "My Family Bold", fontOf("Bold"));
+
+        assertThat(fontFactory.isRegistered("My Family Bold")).isTrue();
+        assertThat(fontFactory.getRegisteredFamily("My Family")).containsExactly("My Family Bold");
+        for (String name : new String[]{"My Family", "my family", "MY FAMILY", "My Family Bold"}) {
+            Font font = fontFactory.getFont(name, BaseFont.IDENTITY_H, true, 12, Font.BOLD);
+            assertThat(font.getBaseFont()).as(name).isNotNull();
+        }
     }
 }
