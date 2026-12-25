@@ -1,0 +1,27 @@
+name: OpenPDF Early Access JDK Build
+
+on:
+  push:
+    branches: [ "master" ]
+  pull_request:
+    branches: [ "master" ]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        java: ['28-ea', '29-ea']
+    name: Build with Java ${{ matrix.java }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: oracle-openjdk # Temurin has no Java 29 yet
+          java-version: ${{ matrix.java }}
+          cache: maven
+      - run: ./mvnw -B install
