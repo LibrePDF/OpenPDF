@@ -55,6 +55,12 @@ import java.io.OutputStream;
  */
 public class LZWDecoder {
 
+    /**
+     * The codes have at most 12 bits.
+     */
+    private static final int MAX_TABLE_SIZE = 4096;
+
+    private final int earlyChange;
     byte[][] stringTable;
     byte[] data = null;
     OutputStream uncompData;
@@ -71,6 +77,16 @@ public class LZWDecoder {
     };
 
     public LZWDecoder() {
+        this(true);
+    }
+
+    /**
+     * Creates a decoder for the given value of the <code>EarlyChange</code> parameter.
+     *
+     * @param earlyChange <code>true</code> if the code length increases one code early, which is the default in PDF
+     */
+    public LZWDecoder(boolean earlyChange) {
+        this.earlyChange = earlyChange ? 1 : 0;
     }
 
     /**
@@ -133,7 +149,7 @@ public class LZWDecoder {
      */
     public void initializeStringTable() {
 
-        stringTable = new byte[8192][];
+        stringTable = new byte[MAX_TABLE_SIZE][];
 
         for (int i = 0; i < 256; i++) {
             stringTable[i] = new byte[1];
@@ -169,16 +185,7 @@ public class LZWDecoder {
         System.arraycopy(oldString, 0, string, 0, length);
         string[length] = newString;
 
-        // Add this new String to the table
-        stringTable[tableIndex++] = string;
-
-        if (tableIndex == 511) {
-            bitsToGet = 10;
-        } else if (tableIndex == 1023) {
-            bitsToGet = 11;
-        } else if (tableIndex == 2047) {
-            bitsToGet = 12;
-        }
+        addStringToTable(string);
     }
 
     /**
@@ -187,15 +194,20 @@ public class LZWDecoder {
      * @param string bytes
      */
     public void addStringToTable(byte[] string) {
+        if (tableIndex >= MAX_TABLE_SIZE) {
+            // The table is full and stays as it is until the next Clear Table code
+            return;
+        }
 
         // Add this new String to the table
         stringTable[tableIndex++] = string;
 
-        if (tableIndex == 511) {
+        int nextIndex = tableIndex + earlyChange;
+        if (nextIndex == 512) {
             bitsToGet = 10;
-        } else if (tableIndex == 1023) {
+        } else if (nextIndex == 1024) {
             bitsToGet = 11;
-        } else if (tableIndex == 2047) {
+        } else if (nextIndex == 2048) {
             bitsToGet = 12;
         }
     }
