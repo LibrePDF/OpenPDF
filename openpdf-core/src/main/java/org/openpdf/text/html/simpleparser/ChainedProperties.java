@@ -126,40 +126,48 @@ public class ChainedProperties {
         // adjust the font size
         String value = prop.get(ElementTags.SIZE);
         if (value != null) {
-            if (value.endsWith("pt")) {
-                prop.put(ElementTags.SIZE, value.substring(0,
-                        value.length() - 2));
-            } else {
-                int s = 0;
-                if (value.startsWith("+") || value.startsWith("-")) {
-                    String old = getOrDefault("basefontsize", "12");
-                    float f = Float.parseFloat(old);
-                    int c = (int) f;
-                    for (int k = fontSizes.length - 1; k >= 0; --k) {
-                        if (c >= fontSizes[k]) {
-                            s = k;
-                            break;
-                        }
-                    }
-                    int inc = Integer.parseInt(value.startsWith("+") ? value
-                            .substring(1) : value);
-                    s += inc;
-                } else {
-                    try {
-                        s = Integer.parseInt(value) - 1;
-                    } catch (NumberFormatException _) {
-                        s = 0;
-                    }
-                }
-                if (s < 0) {
-                    s = 0;
-                } else if (s >= fontSizes.length) {
-                    s = fontSizes.length - 1;
-                }
-                prop.put(ElementTags.SIZE, Integer.toString(fontSizes[s]));
-            }
+            prop.put(ElementTags.SIZE, getSizeInPoints(value));
         }
         chain.add(new Object[]{key, prop});
+    }
+
+    /**
+     * Converts the size of an element, for example "12pt", "3" or "+1", to points.
+     *
+     * @param value the size, not <CODE>null</CODE>
+     * @return the size in points, without a unit
+     */
+    String getSizeInPoints(String value) {
+        if (value.endsWith("pt")) {
+            return value.substring(0, value.length() - 2);
+        }
+        int s = 0;
+        if (value.startsWith("+") || value.startsWith("-")) {
+            String old = getOrDefault("basefontsize", "12");
+            float f = Float.parseFloat(old);
+            int c = (int) f;
+            for (int k = fontSizes.length - 1; k >= 0; --k) {
+                if (c >= fontSizes[k]) {
+                    s = k;
+                    break;
+                }
+            }
+            int inc = Integer.parseInt(value.startsWith("+") ? value
+                    .substring(1) : value);
+            s += inc;
+        } else {
+            try {
+                s = Integer.parseInt(value) - 1;
+            } catch (NumberFormatException _) {
+                s = 0;
+            }
+        }
+        if (s < 0) {
+            s = 0;
+        } else if (s >= fontSizes.length) {
+            s = fontSizes.length - 1;
+        }
+        return Integer.toString(fontSizes[s]);
     }
 
     public void removeChain(String key) {

@@ -264,6 +264,12 @@ public class HTMLWorker implements SimpleXMLDocHandler, DocListener {
                 cprops.addToChain(follow, prop);
                 return;
             }
+            boolean heading = tag.equals("h1") || tag.equals("h2") || tag.equals("h3")
+                    || tag.equals("h4") || tag.equals("h5") || tag.equals("h6");
+            if (heading && !style.containsKey(ElementTags.SIZE)) {
+                int v = 7 - Integer.parseInt(tag.substring(1));
+                style.put(ElementTags.SIZE, Integer.toString(v));
+            }
             FactoryProperties.insertStyle(style, cprops);
             if (tag.equals(HtmlTags.ANCHOR)) {
                 cprops.addToChain(tag, style);
@@ -445,12 +451,7 @@ public class HTMLWorker implements SimpleXMLDocHandler, DocListener {
                 return;
             }
             endElement("p");
-            if (tag.equals("h1") || tag.equals("h2") || tag.equals("h3")
-                    || tag.equals("h4") || tag.equals("h5") || tag.equals("h6")) {
-                if (!style.containsKey(ElementTags.SIZE)) {
-                    int v = 7 - Integer.parseInt(tag.substring(1));
-                    style.put(ElementTags.SIZE, Integer.toString(v));
-                }
+            if (heading) {
                 cprops.addToChain(tag, style);
                 return;
             }
