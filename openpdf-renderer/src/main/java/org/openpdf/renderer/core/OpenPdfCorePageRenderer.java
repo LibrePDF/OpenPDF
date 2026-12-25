@@ -2885,7 +2885,7 @@ final class OpenPdfCorePageRenderer {
         if (docFont != null) {
             String name = docFont.getPostscriptFontName();
             if (name != null) {
-                String lower = name.toLowerCase();
+                String lower = name.toLowerCase(Locale.ROOT);
                 family = detectFontFamily(lower, family);
                 style = detectStyles(lower, style);
             }

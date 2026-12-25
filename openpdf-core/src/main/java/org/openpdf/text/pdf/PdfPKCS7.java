@@ -48,6 +48,7 @@ package org.openpdf.text.pdf;
 
 import static org.bouncycastle.asn1.x509.Extension.authorityInfoAccess;
 
+import java.util.Locale;
 import org.openpdf.bouncycastle.BouncyCastleHelper;
 import org.openpdf.text.ExceptionConverter;
 import org.openpdf.text.error_messages.MessageLocalization;
@@ -534,7 +535,7 @@ public class PdfPKCS7 {
         this.privKey = privKey;
         this.provider = provider;
 
-        digestAlgorithm = allowedDigests.get(hashAlgorithm.toUpperCase());
+        digestAlgorithm = allowedDigests.get(hashAlgorithm.toUpperCase(Locale.ROOT));
         if (digestAlgorithm == null) {
             throw new NoSuchAlgorithmException(
                     MessageLocalization.getComposedMessage("unknown.hash.algorithm.1",
@@ -2005,7 +2006,7 @@ public class PdfPKCS7 {
                                     .getComposedMessage("badly.formated.directory.string"));
                 }
 
-                String id = token.substring(0, index).toUpperCase();
+                String id = token.substring(0, index).toUpperCase(Locale.ROOT);
                 String value = token.substring(index + 1);
                 List<String> vs = valuesMap.computeIfAbsent(id, _ -> new ArrayList<>());
                 vs.add(value);

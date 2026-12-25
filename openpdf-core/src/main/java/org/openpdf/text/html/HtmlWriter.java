@@ -51,6 +51,7 @@ package org.openpdf.text.html;
 
 import static org.openpdf.text.error_messages.MessageLocalization.getComposedMessage;
 
+import java.util.Locale;
 import org.openpdf.text.Anchor;
 import org.openpdf.text.Annotation;
 import org.openpdf.text.BadElementException;
@@ -1249,7 +1250,7 @@ public class HtmlWriter extends DocWriter {
             int fontstyle = font.getStyle();
             BaseFont bf = font.getBaseFont();
             if (bf != null) {
-                String ps = bf.getPostscriptFontName().toLowerCase();
+                String ps = bf.getPostscriptFontName().toLowerCase(Locale.ROOT);
                 if (ps.contains("bold")) {
                     if (fontstyle == Font.UNDEFINED) {
                         fontstyle = 0;
