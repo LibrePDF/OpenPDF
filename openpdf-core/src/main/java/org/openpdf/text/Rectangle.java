@@ -967,8 +967,8 @@ public class Rectangle implements Element {
         if (rect.border != UNDEFINED) {
             this.border = rect.border;
         }
-        if (useVariableBorders) {
-            this.useVariableBorders = rect.useVariableBorders;
+        if (rect.useVariableBorders) {
+            this.useVariableBorders = true;
         }
         if (rect.borderWidth != UNDEFINED) {
             this.borderWidth = rect.borderWidth;
