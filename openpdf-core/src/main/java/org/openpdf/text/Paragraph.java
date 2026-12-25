@@ -218,6 +218,7 @@ public class Paragraph extends Phrase {
             setSpacingBefore(p.getSpacingBefore());
             setExtraParagraphSpace(p.getExtraParagraphSpace());
             setRunDirection(p.getRunDirection());
+            setKeepTogether(p.getKeepTogether());
         }
     }
 
