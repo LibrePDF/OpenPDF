@@ -406,6 +406,8 @@ public class ColumnText {
             canvas.concatCTM(cos, sin, -sin, cos, x, y);
         }
         ct.setSimpleColumn(phrase, llx, lly, urx, ury, 2, alignment);
+        // the line is written on the reference position, even when an image in it is higher than the column
+        ct.setFirstLineBaselineY(rotation == 0 ? y : 0);
         if (runDirection == PdfWriter.RUN_DIRECTION_RTL) {
             if (alignment == Element.ALIGN_LEFT) {
                 alignment = Element.ALIGN_RIGHT;
