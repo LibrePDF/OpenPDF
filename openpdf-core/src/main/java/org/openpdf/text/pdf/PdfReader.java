@@ -905,8 +905,16 @@ public class PdfReader implements PdfViewerPreferences, Closeable {
      * @return the decoded data
      */
     public static byte[] LZWDecode(byte[] in) {
+        return LZWDecode(in, null);
+    }
+
+    private static byte[] LZWDecode(byte[] in, PdfObject dicPar) {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
-        LZWDecoder lzw = new LZWDecoder();
+        PdfObject earlyChange = null;
+        if (dicPar != null && dicPar.isDictionary()) {
+            earlyChange = getPdfObject(((PdfDictionary) dicPar).get(PdfName.EARLYCHANGE));
+        }
+        LZWDecoder lzw = new LZWDecoder(!(earlyChange instanceof PdfNumber number) || number.intValue() != 0);
         lzw.decode(in, out);
         return out.toByteArray();
     }
@@ -953,12 +961,8 @@ public class PdfReader implements PdfViewerPreferences, Closeable {
                 case "/ASCIIHexDecode", "/AHx" -> b = ASCIIHexDecode(b);
                 case "/ASCII85Decode", "/A85" -> b = ASCII85Decode(b);
                 case "/LZWDecode" -> {
-                    b = LZWDecode(b);
-                    PdfObject dicParam;
-                    if (j < dp.size()) {
-                        dicParam = dp.get(j);
-                        b = decodePredictor(b, dicParam);
-                    }
+                    PdfObject dicParam = j < dp.size() ? getPdfObject(dp.get(j)) : null;
+                    b = decodePredictor(LZWDecode(b, dicParam), dicParam);
                 }
                 case "/Crypt" -> {
                     // nothing to do
