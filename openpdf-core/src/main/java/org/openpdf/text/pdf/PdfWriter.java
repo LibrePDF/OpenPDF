@@ -1940,6 +1940,17 @@ public class PdfWriter extends DocWriter implements
     }
 
     /**
+     * Gets the XMP metadata of the document, as set by {@link #setXmpMetadata(byte[])} or created by
+     * {@link #createXmpMetadata()}. To change the created metadata, call {@link #createXmpMetadata()}, change the
+     * result of this method and pass it to {@link #setXmpMetadata(byte[])}.
+     *
+     * @return the XMP metadata, or {@code null} if it was neither set nor created yet
+     */
+    public byte[] getXmpMetadata() {
+        return xmpMetadata;
+    }
+
+    /**
      * Use this method to set the XMP Metadata for each page.
      *
      * @param xmpMetadata The xmpMetadata to set.
