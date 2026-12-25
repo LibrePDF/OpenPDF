@@ -2800,7 +2800,7 @@ public class PdfDocument extends Document {
             under.rectangle(tablerec);
             // end bugfix
 
-            ctx.cellGraphics = new PdfContentByte(null);
+            ctx.cellGraphics = new PdfContentByte(writer);
             // if the table continues on the next page
 
             if (!rows.isEmpty()) {
