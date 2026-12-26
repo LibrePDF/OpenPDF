@@ -1091,6 +1091,9 @@ public class ColumnText {
                 if (Float.isNaN(firstLineY)) {
                     firstLineY = yLine;
                 }
+                if (pdf != null) {
+                    pdf.layOut(line);
+                }
                 updateFilledWidth(rectangularWidth - line.widthLeft());
                 x1 = leftX;
             } else {
@@ -1127,6 +1130,7 @@ public class ColumnText {
                 }
             }
             if (!simulate) {
+                pdf.layOut(line);
                 currentValues[0] = currentFont;
                 text.setTextMatrix(x1 + (line.isRTL() ? rightIndent : firstIndent) + line.indentLeft(), yLine);
                 pdf.writeLineToContent(line, text, graphics, currentValues, ratio);

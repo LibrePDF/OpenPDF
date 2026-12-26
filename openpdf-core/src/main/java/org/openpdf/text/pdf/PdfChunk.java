@@ -167,6 +167,11 @@ public class PdfChunk {
      */
     protected boolean changeLeading = false;
 
+    /**
+     * The measures of the text if a {@link GlyphLayoutManager} lays it out, <CODE>null</CODE> otherwise
+     */
+    private GlyphLayoutManager.TextMetrics layoutMetrics;
+
     // constructors
 
     /**
@@ -603,11 +608,56 @@ public class PdfChunk {
         if (isAttribute(Chunk.TAB)) {
             return 0.0f;
         }
+        float width = isLaidOut() ? layoutMetrics.width() * font.hScale : font.width(value);
         if (isAttribute(Chunk.CHAR_SPACING)) {
             Float cs = (Float) getAttribute(Chunk.CHAR_SPACING);
-            return font.width(value) + value.length() * cs;
+            return width + spacedLength() * cs;
         }
-        return font.width(value);
+        return width;
+    }
+
+    /**
+     * Returns the sum of the widths of the single characters.
+     */
+    float widthOfCharacters() {
+        float width = 0;
+        for (int i = 0; i < value.length(); i++) {
+            if (Utilities.isSurrogatePair(value, i)) {
+                width += getCharWidth(Utilities.convertToUtf32(value, i));
+                i++;
+            } else {
+                width += getCharWidth(value.charAt(i));
+            }
+        }
+        return width;
+    }
+
+    /**
+     * Measures the text as the <CODE>GlyphLayoutManager</CODE> will write it: kerning, ligatures and the shaping of e.g.
+     * Arabic change the width of the text and the number of glyphs.
+     *
+     * @param glyphLayoutManager the layout manager that writes the text
+     */
+    void layOut(GlyphLayoutManager glyphLayoutManager) {
+        if (!isImage() && !isSeparator() && !isTab() && glyphLayoutManager.hasFont(font.getFont())) {
+            layoutMetrics = glyphLayoutManager.measureText(font.getFont(), font.size(), value);
+        }
+    }
+
+    /**
+     * Tells if a <CODE>GlyphLayoutManager</CODE> lays out the text of this chunk.
+     *
+     * @return <CODE>true</CODE> after {@link #layOut(GlyphLayoutManager)} if the font was loaded with the layout manager
+     */
+    boolean isLaidOut() {
+        return layoutMetrics != null;
+    }
+
+    /**
+     * Gets how often the character spacing is added to the text.
+     */
+    private int spacedLength() {
+        return isLaidOut() ? layoutMetrics.glyphCount() : value.length();
     }
 
     /**
@@ -637,7 +687,7 @@ public class PdfChunk {
         while ((idx = value.indexOf(' ', idx + 1)) >= 0) {
             ++numberOfSpaces;
         }
-        return width() + (value.length() * charSpacing + numberOfSpaces * wordSpacing);
+        return width() + (spacedLength() * charSpacing + numberOfSpaces * wordSpacing);
     }
 
     /**
@@ -892,6 +942,9 @@ public class PdfChunk {
     }
 
     int lengthUtf32() {
+        if (isLaidOut()) {
+            return layoutMetrics.glyphCount();
+        }
         if (!BaseFont.IDENTITY_H.equals(encoding)) {
             return value.length();
         }
