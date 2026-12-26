@@ -1268,6 +1268,12 @@ public class PdfDocument extends Document {
                     pageEmpty = false;
                 }
             } else {
+                // the current line is the last one of this page; without it, newPage() would keep an empty page and
+                // the line would be lost. While the page is initialized, a page event that adds such a line would add
+                // it to each new page again, without an end.
+                if (line.size() > 0 && !initializingPage) {
+                    pageEmpty = false;
+                }
                 // if the end of the line is reached, we start a new page
                 newPage();
             }
@@ -1344,6 +1350,7 @@ public class PdfDocument extends Document {
 
             // this is a line in the loop
             l = line1;
+            layOut(l);
 
             float moveTextX = l.indentLeft() - indentLeft() + indentation.indentLeft + indentation.listIndentLeft
                     + indentation.sectionIndentLeft;
@@ -1383,6 +1390,19 @@ public class PdfDocument extends Document {
             }
         }
         return -1;
+    }
+
+    /**
+     * Measures the text of a line as it is written if the document has a <CODE>GlyphLayoutManager</CODE>. Has to be
+     * called before the line is aligned and written.
+     *
+     * @param line the line to be written
+     */
+    void layOut(PdfLine line) {
+        GlyphLayoutManager glyphLayoutManager = writer == null ? null : writer.getPdfDocument().getGlyphLayoutManager();
+        if (glyphLayoutManager != null) {
+            line.layOut(glyphLayoutManager);
+        }
     }
 
     /**
@@ -1753,6 +1773,9 @@ public class PdfDocument extends Document {
                 PdfTextArray array = new PdfTextArray();
                 array.add((tabPosition - xMarker) * 1000f / chunk.font.size() / hScale);
                 text.showText(array);
+            } else if (isJustified && chunk.isLaidOut()) {
+                writer.getPdfDocument().getGlyphLayoutManager().showJustifiedText(text, currentFont.getFont(),
+                        currentFont.size(), chunk.toString(), baseWordSpacing / spacingScale);
             } else if (isJustified && numberOfSpaces > 0 && chunk.isSpecialEncoding()) {
                 // If it is a CJK chunk or Unicode TTF we will have to simulate the
                 // space adjustment.

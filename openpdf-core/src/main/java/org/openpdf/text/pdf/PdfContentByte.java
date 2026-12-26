@@ -1955,16 +1955,23 @@ public class PdfContentByte {
 
     public float getEffectiveStringWidth(String text, boolean kerned) {
         BaseFont bf = state.fontDetails.getBaseFont();
+        GlyphLayoutManager glyphLayoutManager =
+                writer == null ? null : writer.getPdfDocument().getGlyphLayoutManager();
 
         float w;
+        int length = text.length();
         if (kerned) {
             w = bf.getWidthPointKerned(text, state.size);
+        } else if (glyphLayoutManager != null && glyphLayoutManager.hasFont(bf)) {
+            GlyphLayoutManager.TextMetrics metrics = glyphLayoutManager.measureText(bf, state.size, text);
+            w = metrics.width();
+            length = metrics.glyphCount();
         } else {
             w = bf.getWidthPoint(text, state.size);
         }
 
-        if (state.charSpace != 0.0f && text.length() > 1) {
-            w += state.charSpace * (text.length() - 1);
+        if (state.charSpace != 0.0f && length > 1) {
+            w += state.charSpace * (length - 1);
         }
 
         int ft = bf.getFontType();

@@ -17,6 +17,10 @@ Is anything broken because of the new code? Any changes in method signatures?
 Please specify your full name here, so that we can verify your identity. 
 If you have a conflict of interest describe this here also.
 
+## AI coding usage 
+Please specify if the pull request was made using AI coding tools, and if so which AI model.
+
+
 ## Testing details
 
 Any other details about how to test the new feature or bugfix?
