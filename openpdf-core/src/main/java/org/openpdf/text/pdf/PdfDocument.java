@@ -307,6 +307,11 @@ public class PdfDocument extends Document {
      * again, and newPage() must not start that page a second time.
      */
     private boolean initializingPage = false;
+
+    /**
+     * True if initPage() has counted the current page and the application has not set the page number since then.
+     */
+    private boolean pageCounted = false;
     /**
      * This is the flag meaning whether document is creating footer.
      */
@@ -872,6 +877,10 @@ public class PdfDocument extends Document {
             setNewPageSizeAndMargins();
             resetText(true);
             if (!initializingPage) {
+                if (pageCounted) {
+                    // initPage() counts the page, but this is still the same one
+                    pageN--;
+                }
                 initPage();
             }
             return false;
@@ -1071,6 +1080,7 @@ public class PdfDocument extends Document {
             return;
         }
         super.setPageCount(pageN);
+        pageCounted = false;
     }
 
     /**
@@ -1081,6 +1091,7 @@ public class PdfDocument extends Document {
             return;
         }
         super.resetPageCount();
+        pageCounted = false;
     }
 
     /**
@@ -1160,6 +1171,7 @@ public class PdfDocument extends Document {
     private void initPageContent() throws DocumentException {
         // the pagenumber is incremented
         pageN++;
+        pageCounted = true;
 
         // initialization of some page objects
         annotationsImp.resetAnnotations();
