@@ -20,6 +20,11 @@ If you have a conflict of interest describe this here also.
 ## AI coding usage 
 Please specify if the pull request was made using AI coding tools, and if so which AI model.
 
+## Code review and verification 
+How did you review the pull request? 
+Did you read and understand all the changes?
+Explain the changes in this PR using your own words.
+
 
 ## Testing details
 
