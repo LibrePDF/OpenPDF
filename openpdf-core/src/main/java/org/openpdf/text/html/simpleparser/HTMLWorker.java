@@ -274,7 +274,7 @@ public class HTMLWorker implements SimpleXMLDocHandler, DocListener {
             if (tag.equals(HtmlTags.ANCHOR)) {
                 cprops.addToChain(tag, style);
                 if (currentParagraph == null) {
-                    currentParagraph = new Paragraph();
+                    currentParagraph = FactoryProperties.createParagraph(cprops);
                 }
                 stack.push(currentParagraph);
                 currentParagraph = new Paragraph();
