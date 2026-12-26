@@ -111,6 +111,12 @@ public class PdfLine {
 
     protected boolean isRTL = false;
 
+    /**
+     * <CODE>true</CODE> if the remaining width was computed character by character, as <CODE>BidiLine</CODE> does. The
+     * width of a text can differ from it, e.g. in Khmer.
+     */
+    private boolean measuredByCharacter = false;
+
     // constructors
 
     /**
@@ -151,6 +157,7 @@ public class PdfLine {
         this.line = line;
         this.newlineSplit = newlineSplit;
         this.isRTL = isRTL;
+        this.measuredByCharacter = true;
     }
 
     // methods
@@ -222,6 +229,29 @@ public class PdfLine {
             }
         }
         line.add(chunk);
+    }
+
+    /**
+     * Corrects the width that is left in this line for text that a <CODE>GlyphLayoutManager</CODE> lays out. The line
+     * was filled with the width of the text without the layout.
+     *
+     * @param glyphLayoutManager the layout manager that writes the text
+     */
+    void layOut(GlyphLayoutManager glyphLayoutManager) {
+        float difference = 0;
+        for (PdfChunk chunk : line) {
+            if (chunk.isTab()) {
+                // the text after a tab starts at the position of the tab
+                difference = 0;
+            } else if (!chunk.isLaidOut()) {
+                float usedWidth = measuredByCharacter ? chunk.widthOfCharacters() : chunk.width();
+                chunk.layOut(glyphLayoutManager);
+                if (chunk.isLaidOut()) {
+                    difference += usedWidth - chunk.width();
+                }
+            }
+        }
+        width += difference;
     }
 
     // methods to retrieve information

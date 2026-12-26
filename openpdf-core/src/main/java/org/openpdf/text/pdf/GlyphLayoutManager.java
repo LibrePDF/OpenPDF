@@ -48,6 +48,8 @@ import java.awt.geom.AffineTransform;
 import java.awt.geom.Point2D;
 import java.io.InputStream;
 import java.text.Bidi;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import org.openpdf.text.pdf.GlyphLayoutFontManager.FontLoadException;
 import org.openpdf.text.pdf.GlyphLayoutFontManager.FontOptions;
@@ -234,6 +236,50 @@ public class GlyphLayoutManager {
     }
 
     /**
+     * Tells if the font was loaded with this GlyphLayoutManager. Other than {@link #supportsFont(BaseFont)} it does not
+     * throw an exception if it was not.
+     *
+     * @param baseFont BaseFont
+     * @return true if text in this font can be laid out
+     */
+    boolean hasFont(BaseFont baseFont) {
+        return glyphLayoutFontManager.getAwtFont(baseFont) != null;
+    }
+
+    /**
+     * Measures a text as {@link #showText(PdfContentByte, BaseFont, float, String)} writes it.
+     *
+     * @param baseFont base font to use
+     * @param fontSize font size to apply
+     * @param text     text to measure
+     * @return the width and the number of glyphs
+     */
+    TextMetrics measureText(BaseFont baseFont, float fontSize, String text) {
+        if (text.isEmpty()) {
+            return new TextMetrics(0, 0);
+        }
+        float width = 0;
+        int glyphCount = 0;
+        List<String> runs = divideMixedText(baseFont, fontSize, text);
+        if (!runs.isEmpty()) {
+            for (String run : runs) {
+                TextMetrics metrics = measureText(baseFont, fontSize, run);
+                width += metrics.width();
+                glyphCount += metrics.glyphCount();
+            }
+            return new TextMetrics(width, glyphCount);
+        }
+        GlyphVector glyphVector = computeGlyphVector(baseFont, fontSize, text);
+        for (int i = 0; i < glyphVector.getNumGlyphs(); i++) {
+            if (!FontDetails.isAwtNonGlyph(glyphVector.getGlyphCode(i))) {
+                glyphCount++;
+            }
+        }
+        width = (float) glyphVector.getGlyphPosition(glyphVector.getNumGlyphs()).getX();
+        return new TextMetrics(width, glyphCount);
+    }
+
+    /**
      * Shows a text using glyph positioning (if needed)
      *
      * @param cb       object containing the content of the page
@@ -242,10 +288,32 @@ public class GlyphLayoutManager {
      * @param text     text to show
      */
     public void showText(PdfContentByte cb, BaseFont baseFont, float fontSize, String text) {
-
         if (ifMixedThenDivideTextAndShow(cb, baseFont, fontSize, text)) {
             return;
         }
+        showRun(cb, baseFont, fontSize, text, 0);
+    }
+
+    /**
+     * Shows a text of a justified line using glyph positioning
+     *
+     * @param cb          object containing the content of the page
+     * @param baseFont    base font to use
+     * @param fontSize    font size to apply
+     * @param text        text to show
+     * @param wordSpacing extra space to add at every space of the text
+     */
+    void showJustifiedText(PdfContentByte cb, BaseFont baseFont, float fontSize, String text, float wordSpacing) {
+        List<String> runs = divideMixedText(baseFont, fontSize, text);
+        if (runs.isEmpty()) {
+            showRun(cb, baseFont, fontSize, text, wordSpacing);
+        }
+        for (String run : runs) {
+            showJustifiedText(cb, baseFont, fontSize, run, wordSpacing);
+        }
+    }
+
+    private void showRun(PdfContentByte cb, BaseFont baseFont, float fontSize, String text, float wordSpacing) {
         GlyphVector glyphVector = computeGlyphVector(baseFont, fontSize, text);
         completeCmap(cb, baseFont, text, glyphVector);
 
@@ -253,7 +321,9 @@ public class GlyphLayoutManager {
             beginMarkedContentSequence(cb, text);
         }
 
-        if (hasNoAdjustments(glyphVector)) {
+        if (wordSpacing != 0) {
+            adjustAndShowText(cb, fontSize, glyphVector, text, wordSpacing);
+        } else if (hasNoAdjustments(glyphVector)) {
             cb.showText(glyphVector);
         } else {
             adjustAndShowText(cb, fontSize, glyphVector);
@@ -329,6 +399,23 @@ public class GlyphLayoutManager {
      * @return true, if bidi is mixed, else false
      */
     protected boolean ifMixedThenDivideTextAndShow(PdfContentByte cb, BaseFont baseFont, float fontSize, String text) {
+        List<String> runs = divideMixedText(baseFont, fontSize, text);
+        for (String run : runs) {
+            showText(cb, baseFont, fontSize, run);
+        }
+        return !runs.isEmpty();
+    }
+
+    /**
+     * Divides a text with mixed directions into its runs
+     *
+     * @param baseFont base font
+     * @param fontSize size
+     * @param text     text
+     * @return the runs from left to right, empty if the text has only one direction
+     */
+    private List<String> divideMixedText(BaseFont baseFont, float fontSize, String text) {
+        List<String> runs = new ArrayList<>();
         if (getFontRunDirection(baseFont, fontSize) < 0 && Bidi.requiresBidi(text.toCharArray(), 0, text.length())) {
             Bidi bidi = new Bidi(text, defaultBidiDirection);
             if (bidi.isMixed()) {
@@ -338,13 +425,11 @@ public class GlyphLayoutManager {
                     int run = bidi.baseIsLeftToRight() ? i : bidi.getRunCount() - 1 - i;
                     int start = bidi.getRunStart(run);
                     int limit = bidi.getRunLimit(run);
-                    String part = text.substring(start, limit);
-                    showText(cb, baseFont, fontSize, part);
+                    runs.add(text.substring(start, limit));
                 }
-                return true;
             }
         }
-        return false;
+        return runs;
     }
 
     /**
@@ -376,18 +461,30 @@ public class GlyphLayoutManager {
      * @param glyphVector the given glyph vector
      */
     protected void adjustAndShowText(PdfContentByte cb, final float fontSize, final GlyphVector glyphVector) {
+        adjustAndShowText(cb, fontSize, glyphVector, "", 0);
+    }
+
+    private void adjustAndShowText(PdfContentByte cb, final float fontSize, final GlyphVector glyphVector, String text,
+            float wordSpacing) {
 
         final float delta = 1e-5f;
         final float factorX = 1000f / fontSize;
-        float lastX = 0f;
+        // the position a viewer writes the next glyph at if it is not moved
+        float expectedX = 0f;
 
         PdfGlyphArray ga = new PdfGlyphArray();
 
         for (int i = 0; i < glyphVector.getNumGlyphs(); i++) {
+            if (FontDetails.isAwtNonGlyph(glyphVector.getGlyphCode(i))) {
+                // e.g. a zero width non-joiner, it only has an effect on the glyphs next to it
+                continue;
+            }
             Point2D p = glyphVector.getGlyphPosition(i);
-            float ax = (i == 0) ? 0.0f : glyphVector.getGlyphMetrics(i - 1).getAdvanceX();
-            float dx = (float) p.getX() - lastX - ax;
+            float dx = (float) p.getX() - expectedX;
             float py = (float) p.getY();
+            if (wordSpacing != 0 && isSpace(text.charAt(glyphVector.getGlyphCharIndex(i)))) {
+                dx += wordSpacing;
+            }
 
             if (Math.abs(py) >= delta) {
                 if (!ga.isEmpty()) {
@@ -405,16 +502,28 @@ public class GlyphLayoutManager {
                 ga.clear();
                 cb.setTextRise(0.0f);
             }
-            lastX = (float) p.getX();
+            expectedX = (float) p.getX() + glyphVector.getGlyphMetrics(i).getAdvanceX();
         }
         Point2D p = glyphVector.getGlyphPosition(glyphVector.getNumGlyphs());
-        float ax = (glyphVector.getNumGlyphs() == 0) ? 0.0f
-                : glyphVector.getGlyphMetrics(glyphVector.getNumGlyphs() - 1).getAdvanceX();
-        float dx = (float) p.getX() - lastX - ax;
+        float dx = (float) p.getX() - expectedX;
         if (Math.abs(dx) >= delta) {
             ga.add(-dx * factorX);
         }
         cb.showText(ga);
         ga.clear();
+    }
+
+    private static boolean isSpace(char c) {
+        return c == ' ' || c == '\u00A0';
+    }
+
+    /**
+     * The measures of a text that is laid out.
+     *
+     * @param width      the width in points
+     * @param glyphCount the number of glyphs, which can be smaller than the number of characters because of ligatures
+     */
+    record TextMetrics(float width, int glyphCount) {
+
     }
 }
