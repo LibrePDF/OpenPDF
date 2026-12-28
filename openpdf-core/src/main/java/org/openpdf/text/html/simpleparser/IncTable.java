@@ -47,6 +47,7 @@
 
 package org.openpdf.text.html.simpleparser;
 
+import org.openpdf.text.Rectangle;
 import org.openpdf.text.pdf.PdfPCell;
 import org.openpdf.text.pdf.PdfPTable;
 import java.util.ArrayList;
@@ -105,11 +106,7 @@ public class IncTable {
         if (rows.isEmpty()) {
             return new PdfPTable(1);
         }
-        int ncol = 0;
-        for (PdfPCell pCell : rows.get(0)) {
-            ncol += pCell.getColspan();
-        }
-        PdfPTable table = new PdfPTable(ncol);
+        PdfPTable table = new PdfPTable(countColumns());
         String width = props.get("width");
         if (width == null) {
             table.setWidthPercentage(100);
@@ -121,11 +118,46 @@ public class IncTable {
                 table.setLockedWidth(true);
             }
         }
+        // a row with fewer cells than the table has columns is filled with cells without a border
+        int defaultBorder = table.getDefaultCell().getBorder();
+        table.getDefaultCell().setBorder(Rectangle.NO_BORDER);
         for (List<PdfPCell> col : rows) {
             for (PdfPCell pdfPCell : col) {
                 table.addCell(pdfPCell);
             }
+            table.completeRow();
         }
+        table.getDefaultCell().setBorder(defaultBorder);
         return table;
+    }
+
+    /**
+     * Counts the columns that the table needs, so that no row has more cells than fit into it. The colspan of a cell
+     * that is alone in its row, or that ends a row other than the first one, adds no columns: it is cut to the width
+     * of the table, so that for example a title row with colspan="100" does not squash the other rows.
+     */
+    private int countColumns() {
+        // for each column, the number of rows that a cell with a rowspan still covers
+        Map<Integer, Integer> covered = new HashMap<>();
+        int ncol = 0;
+        for (int row = 0; row < rows.size(); row++) {
+            List<PdfPCell> cells = rows.get(row);
+            int column = 0;
+            for (int i = 0; i < cells.size(); i++) {
+                while (covered.getOrDefault(column, 0) > 0) {
+                    column++;
+                }
+                int colspan = cells.get(i).getColspan();
+                if (i == cells.size() - 1 && (row > 0 || cells.size() == 1)) {
+                    colspan = Math.max(1, Math.min(colspan, ncol - column));
+                }
+                for (int j = 0; j < colspan; j++) {
+                    covered.put(column++, cells.get(i).getRowspan());
+                }
+            }
+            ncol = Math.max(ncol, column);
+            covered.replaceAll((key, rowsLeft) -> rowsLeft - 1);
+        }
+        return ncol;
     }
 }
