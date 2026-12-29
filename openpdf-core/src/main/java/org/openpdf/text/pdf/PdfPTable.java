@@ -59,7 +59,9 @@ import org.openpdf.text.Rectangle;
 import org.openpdf.text.error_messages.MessageLocalization;
 import org.openpdf.text.pdf.events.PdfPTableEventForwarder;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
+import java.util.Objects;
 
 /**
  * This is a table that can be put at an absolute position but can also be added to the document as the class
@@ -142,6 +144,8 @@ public class PdfPTable implements LargeElement {
      * Holds value of property skipFirstHeader.
      */
     private boolean skipFirstHeader = false;
+
+    private boolean flushed;
     /**
      * Holds value of property skipLastFooter.
      *
@@ -1111,7 +1115,11 @@ public class PdfPTable implements LargeElement {
                 totalHeight -= row.getMaxHeights();
             }
         }
-        rows.remove(rowNumber);
+        PdfPRow deleted = rows.remove(rowNumber);
+        if (deleted != null && !deleted.isMayNotBreak() && rowNumber < rows.size() && rows.get(rowNumber) != null) {
+            // the first row of a group was deleted, so the next row is the first one now
+            rows.get(rowNumber).setMayNotBreak(false);
+        }
         if (rowNumber < headerRows) {
             --headerRows;
             if (rowNumber >= (headerRows - footerRows)) {
@@ -1313,9 +1321,11 @@ public class PdfPTable implements LargeElement {
                             extra += getRowHeight(j);
                         }
                         firstRow.setExtraHeight(colIndex, extra);
-                        float diff = getRowspanHeight(rowIndex, colIndex)
-                                - getRowHeight(start) - extra;
-                        firstRow.getCells()[colIndex].consumeHeight(diff);
+                        float written = 0;
+                        for (int j = rowIndex; j < start; j++) {
+                            written += getRowHeight(j);
+                        }
+                        firstRow.getCells()[colIndex].consumeHeight(written);
                     }
                 }
             }
@@ -1823,6 +1833,85 @@ public class PdfPTable implements LargeElement {
     }
 
     /**
+     * Keeps rows together on one page: if they don't fit on the rest of a page, all of them move to the next one. Rows
+     * that are higher than a page together are still split over multiple pages. Rows that come first in a cell or a
+     * {@link ColumnText} are not moved, so they are split if they don't fit there. The rows must have been added to
+     * the table, and in a table that is added to the document in parts, they must be in the same part. A single row is
+     * not a group, see {@link #setSplitLate(boolean)} for it.
+     *
+     * @param start the first row, where the header rows count too
+     * @param end   the first row that isn't kept together with these rows
+     * @throws IndexOutOfBoundsException if the table doesn't have these rows
+     */
+    public void keepRowsTogether(int start, int end) {
+        Objects.checkFromToIndex(start, end, rows.size());
+        for (int k = start + 1; k < end; k++) {
+            rows.get(k).setMayNotBreak(true);
+        }
+    }
+
+    /**
+     * Keeps rows together on one page, as {@link #keepRowsTogether(int, int)} does. Only rows that follow each other
+     * are kept together, so the rows 2, 3, 7 and 8 are two groups.
+     *
+     * @param rowNumbers the rows, where the header rows count too
+     * @throws IndexOutOfBoundsException if the table doesn't have these rows
+     */
+    public void keepRowsTogether(int[] rowNumbers) {
+        int[] sorted = rowNumbers.clone();
+        Arrays.sort(sorted);
+        int start = 0;
+        for (int k = 1; k <= sorted.length; k++) {
+            if (k == sorted.length || sorted[k] > sorted[k - 1] + 1) {
+                keepRowsTogether(sorted[start], sorted[k - 1] + 1);
+                start = k;
+            }
+        }
+    }
+
+    /**
+     * Discards rows that have been written.
+     *
+     * @param start        the first row to discard
+     * @param end          the first row that has not been written
+     * @param keepRowspans whether to keep the rows from the first one with a cell that continues after them
+     */
+    void discardWrittenRows(int start, int end, boolean keepRowspans) {
+        for (int k = start; k < end; k++) {
+            PdfPRow row = rows.get(k);
+            int remaining = end - k;
+            boolean continues = keepRowspans && row != null && Arrays.stream(row.getCells())
+                    .anyMatch(cell -> cell != null && cell.getRowspan() > remaining);
+            if (continues) {
+                return;
+            }
+            rows.set(k, null);
+        }
+    }
+
+    /**
+     * Checks if a row is kept together with the row before or after it.
+     */
+    boolean isKeptTogether(int row) {
+        return rows.get(row).isMayNotBreak() || row + 1 < rows.size() && rows.get(row + 1).isMayNotBreak();
+    }
+
+    /**
+     * Gets the first of the rows that are kept together with a row.
+     *
+     * @param row   the row
+     * @param first the first row to take into account
+     * @return the first row of the group
+     */
+    int getKeepTogetherStart(int row, int first) {
+        int start = row;
+        while (start > first && rows.get(start).isMayNotBreak()) {
+            start--;
+        }
+        return start;
+    }
+
+    /**
      * Gets the number of rows in the footer.
      *
      * @return the number of rows in the footer
@@ -1866,6 +1955,16 @@ public class PdfPTable implements LargeElement {
     public void flushContent() {
         deleteBodyRows();
         setSkipFirstHeader(true);
+        flushed = true;
+    }
+
+    /**
+     * Writes the header rows again when the next part of a table that is added in parts starts on a new page.
+     */
+    void repeatHeaderAfterFlush() {
+        if (flushed) {
+            setSkipFirstHeader(false);
+        }
     }
 
     /**

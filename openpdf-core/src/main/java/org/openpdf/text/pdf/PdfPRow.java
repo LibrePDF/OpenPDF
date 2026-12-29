@@ -91,6 +91,8 @@ public class PdfPRow {
 
     private int[] canvasesPos;
 
+    private boolean mayNotBreak;
+
     /**
      * Constructs a new PdfPRow with the cells in the array that was passed as a parameter.
      *
@@ -110,6 +112,7 @@ public class PdfPRow {
     public PdfPRow(PdfPRow row) {
         maxHeight = row.maxHeight;
         calculated = row.calculated;
+        mayNotBreak = row.mayNotBreak;
         cells = new PdfPCell[row.cells.length];
         for (int k = 0; k < cells.length; ++k) {
             if (row.cells[k] != null) {
@@ -174,6 +177,26 @@ public class PdfPRow {
             cell.setTop(0);
         }
         return true;
+    }
+
+    /**
+     * Checks if a page break directly before this row is avoided.
+     *
+     * @return true if this row is kept on the page of the row before it, if possible
+     */
+    public boolean isMayNotBreak() {
+        return mayNotBreak;
+    }
+
+    /**
+     * If true, a page break directly before this row is avoided: the row is kept on the page of the row before it. The
+     * default is false. Rows that are higher than a page together are still split over multiple pages.
+     *
+     * @param mayNotBreak whether to avoid a page break directly before this row
+     * @see PdfPTable#keepRowsTogether(int, int)
+     */
+    public void setMayNotBreak(boolean mayNotBreak) {
+        this.mayNotBreak = mayNotBreak;
     }
 
     /**
