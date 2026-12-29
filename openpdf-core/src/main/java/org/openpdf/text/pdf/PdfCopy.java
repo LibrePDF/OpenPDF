@@ -426,6 +426,10 @@ public class PdfCopy extends PdfWriter {
         PdfDictionary catalog = reader.getCatalog();
         PRIndirectReference hisRef = null;
         PdfObject o = catalog.get(PdfName.ACROFORM);
+        if (o instanceof PdfDictionary directForm) {
+            acroForm = addToBody(copyDictionary(directForm)).getIndirectReference();
+            return;
+        }
         if (o != null && o.type() == PdfObject.INDIRECT) {
             hisRef = (PRIndirectReference) o;
         }
