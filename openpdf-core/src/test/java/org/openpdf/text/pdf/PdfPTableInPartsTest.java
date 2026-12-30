@@ -37,7 +37,7 @@ class PdfPTableInPartsTest {
     void partsHaveTheSamePagesAsTheWholeTable(int header, int footer, boolean splitLate, boolean splitRows)
             throws Exception {
         for (int textHeight = 0; textHeight <= 60; textHeight += 20) {
-            float spacing = textHeight;
+            float spacing = (float) textHeight;
             List<List<String>> expected = null;
             for (int partSize = 36; partSize > 0; partSize--) {
                 PdfPTable table = table(header, footer);
