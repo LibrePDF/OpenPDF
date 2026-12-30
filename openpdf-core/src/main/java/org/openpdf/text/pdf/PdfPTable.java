@@ -1148,6 +1148,7 @@ public class PdfPTable implements LargeElement {
             rows2.add(rows.get(k));
         }
         rows = rows2;
+        flushed = false;
         totalHeight = 0;
         if (totalWidth > 0) {
             totalHeight = getHeaderHeight();
@@ -1954,18 +1955,18 @@ public class PdfPTable implements LargeElement {
      * @since iText 2.0.8
      */
     public void flushContent() {
-        deleteBodyRows();
-        setSkipFirstHeader(true);
-        flushed = true;
+        if (size() > headerRows) {
+            deleteBodyRows();
+            setSkipFirstHeader(true);
+            flushed = true;
+        }
     }
 
     /**
-     * Writes the header rows again when the next part of a table that is added in parts starts on a new page.
+     * Checks if the first rows of this table were added to a document already, so that it has the next part now.
      */
-    void repeatHeaderAfterFlush() {
-        if (flushed) {
-            setSkipFirstHeader(false);
-        }
+    boolean isFlushed() {
+        return flushed;
     }
 
     /**

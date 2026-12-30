@@ -1491,7 +1491,7 @@ public class ColumnText {
 
                 // offsets
                 float yTemp = yLine;
-                if (!firstPass && listIdx == 0) {
+                if (!firstPass && listIdx == 0 && !table.isFlushed()) {
                     yTemp -= table.spacingBefore();
                 }
                 float yLineWrite = yTemp;
@@ -1513,6 +1513,13 @@ public class ColumnText {
                     tableWidth = rectangularWidth * table.getWidthPercentage() / 100f;
                     table.setTotalWidth(tableWidth);
                 }
+                switch (table.getHorizontalAlignment()) {
+                    case Element.ALIGN_LEFT -> {
+                        // nothing to do
+                    }
+                    case Element.ALIGN_RIGHT -> x1 += rectangularWidth - tableWidth;
+                    default -> x1 += (rectangularWidth - tableWidth) / 2f;
+                }
 
                 // how many header rows are real header rows; how many are footer rows?
                 int headerRows = table.getHeaderRows();
@@ -1526,6 +1533,7 @@ public class ColumnText {
 
                 // make sure the header and footer fit on the page
                 boolean skipHeader = table.isSkipFirstHeader() && listIdx <= headerRows;
+                boolean continued = skipHeader && table.isFlushed() && !firstPass && !simulate;
                 // the content directly follows the header rows in the first part of a table without footer rows
                 boolean headerJoinsContent = !skipHeader && realHeaderRows > 0 && footerRows == 0
                         && listIdx <= headerRows;
@@ -1549,7 +1557,8 @@ public class ColumnText {
                 if (listIdx < headerRows) {
                     listIdx = headerRows;
                 }
-                if (!table.isComplete()) {
+                if (skipHeader) {
+                    // otherwise the height of the header rows includes the footer rows
                     yTemp -= footerHeight;
                 }
                 // a cell with a rowspan that started on an earlier page can need more height for its remaining lines
@@ -1581,14 +1590,8 @@ public class ColumnText {
                     } else if (!firstPass && !groupDeferred) {
                         groupDeferred = true;
                         groupMoved = continuesAfterMove;
-                        if (!simulate) {
-                            table.repeatHeaderAfterFlush();
-                        }
-                        return NO_MORE_COLUMN;
+                        return endColumnBeforeTable(table, continued, x1, yLineWrite);
                     }
-                }
-                if (!table.isComplete()) {
-                    yTemp += footerHeight;
                 }
                 // either k is the first row that doesn't fit on the page (break);
                 if (k < table.size() && !groupMoved) {
@@ -1603,7 +1606,7 @@ public class ColumnText {
                         PdfPRow newRow = table.getRow(k).splitRow(table, k, h);
                         if (newRow == null) {
                             if (k == listIdx) {
-                                return NO_MORE_COLUMN;
+                                return endColumnBeforeTable(table, continued, x1, yLineWrite);
                             }
                         } else {
                             yTemp = minY;
@@ -1611,9 +1614,8 @@ public class ColumnText {
                         }
                     } else if (!table.isSplitRows() && k == listIdx && firstPass) {
                         return NO_MORE_COLUMN;
-                    } else if (k == listIdx && !firstPass && (!table.isSplitRows() || table.isSplitLate()) && (
-                            table.getFooterRows() == 0 || table.isComplete())) {
-                        return NO_MORE_COLUMN;
+                    } else if (k == listIdx && !firstPass) {
+                        return endColumnBeforeTable(table, continued, x1, yLineWrite);
                     }
                 }
                 // or k is the number of rows in the table (for loop was done).
@@ -1621,14 +1623,6 @@ public class ColumnText {
                 groupDeferred = false;
                 // we draw the table (for real now)
                 if (!simulate) {
-                    // set the alignment
-                    switch (table.getHorizontalAlignment()) {
-                        case Element.ALIGN_LEFT -> {
-                            // nothing to do
-                        }
-                        case Element.ALIGN_RIGHT -> x1 += rectangularWidth - tableWidth;
-                        default -> x1 += (rectangularWidth - tableWidth) / 2f;
-                    }
                     // copy the rows that fit on the page in a new table nt
                     PdfPTable nt = PdfPTable.shallowCopy(table);
                     List<PdfPRow> sub = nt.getRows();
@@ -1657,6 +1651,7 @@ public class ColumnText {
                         showFooter = true;
                         newPageFollows = true;
                     }
+                    PdfPRow last = sub.get(sub.size() - 1);
                     // we add the footer rows if necessary (not for incomplete tables)
                     for (int j = 0; j < footerRows && nt.isComplete() && showFooter; ++j) {
                         sub.add(table.getRow(j + realHeaderRows));
@@ -1664,11 +1659,6 @@ public class ColumnText {
 
                     // we need a correction if the last row needs to be extended
                     float rowHeight = 0;
-                    int index = sub.size() - 1;
-                    if (showFooter) {
-                        index -= footerRows;
-                    }
-                    PdfPRow last = sub.get(index);
                     if (table.isExtendLastRow(newPageFollows)) {
                         rowHeight = last.getMaxHeights();
                         last.setMaxHeights(yTemp - minY + rowHeight);
@@ -1684,11 +1674,11 @@ public class ColumnText {
                     yTemp = minY;
                 }
                 yLine = yTemp;
-                if (!(skipHeader || table.isComplete())) {
+                if (!table.isComplete()) {
                     yLine += footerHeight;
                 }
                 if (k >= table.size()) {
-                    yLine -= table.spacingAfter();
+                    yLine -= table.isComplete() ? table.spacingAfter() : 0;
                     compositeElements.removeFirst();
                     splittedRow = false;
                     listIdx = 0;
@@ -1709,6 +1699,25 @@ public class ColumnText {
                 compositeElements.removeFirst();
             }
         }
+    }
+
+    /**
+     * Ends the column before the first row of a table. If the table continues rows that were written before, these rows
+     * still need the footer rows, and the next column starts with the header rows.
+     */
+    private int endColumnBeforeTable(PdfPTable table, boolean continued, float x, float y) {
+        if (continued) {
+            table.setSkipFirstHeader(false);
+            int footerRows = table.getFooterRows();
+            // other content between the parts can take the room of the footer rows
+            if (footerRows > 0 && y - table.getFooterHeight() > minY - 0.01f) {
+                PdfPTable footer = PdfPTable.shallowCopy(table);
+                footer.setHeaderRows(footerRows);
+                footer.getRows().addAll(table.getRows(table.getHeaderRows() - footerRows, table.getHeaderRows()));
+                footer.writePageRows(x, y, canvas, canvases);
+            }
+        }
+        return NO_MORE_COLUMN;
     }
 
     /**
