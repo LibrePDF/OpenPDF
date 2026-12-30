@@ -200,6 +200,11 @@ public class PdfDocument extends Document {
      * Holds the type of the last element, that has been added to the document.
      */
     protected int lastElementType = -1;
+
+    /**
+     * Whether more parts can follow the last table that was added.
+     */
+    private boolean tableIncomplete;
     protected Indentation indentation = new Indentation();
     /**
      * some meta information about the Document.
@@ -427,6 +432,9 @@ public class PdfDocument extends Document {
             return false;
         }
         try {
+            if (tableIncomplete && lastElementType == Element.PTABLE && element.type() != Element.PTABLE) {
+                newLine();
+            }
             switch (element.type()) {
                 // Information (headers)
                 case Element.HEADER -> info.addkey(((Meta) element).getName(), ((Meta) element).getContent());
@@ -706,7 +714,11 @@ public class PdfDocument extends Document {
 
                         addPTable(ptable);
                         pageEmpty = false;
-                        newLine();
+                        tableIncomplete = !ptable.isComplete();
+                        if (!tableIncomplete) {
+                            // otherwise it could start a new page before the footer rows are written
+                            newLine();
+                        }
                     }
 
                 }
@@ -2707,6 +2719,9 @@ public class PdfDocument extends Document {
         ptable.setHeadersInEvent(true);
         int loop = 0;
         while (true) {
+            if (currentHeight == 0 && ptable.isFlushed()) {
+                ptable.setSkipFirstHeader(false);
+            }
             ct.setSimpleColumn(indentLeft(), indentBottom(), indentRight(), indentTop() - currentHeight);
             int status = ct.go();
             if ((status & ColumnText.NO_MORE_TEXT) != 0) {
