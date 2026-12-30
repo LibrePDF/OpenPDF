@@ -280,6 +280,16 @@ public class ColumnText {
      */
     private int arabicOptions = 0;
     private boolean splittedRow;
+
+    /**
+     * Rows that are kept together were left for the next column, so they are written there in any case.
+     */
+    private boolean groupDeferred;
+
+    /**
+     * The last column ended before rows that are kept together, although more rows had fit.
+     */
+    private boolean groupMoved;
     /**
      * if true, first line height is adjusted so that the max ascender touches the top
      */
@@ -498,6 +508,8 @@ public class ColumnText {
         descender = org.descender;
         composite = org.composite;
         splittedRow = org.splittedRow;
+        groupDeferred = org.groupDeferred;
+        groupMoved = org.groupMoved;
         if (org.composite) {
             compositeElements = new LinkedList<>(org.compositeElements);
             if (splittedRow) {
@@ -574,6 +586,8 @@ public class ColumnText {
         compositeElements = null;
         listIdx = 0;
         splittedRow = false;
+        groupDeferred = false;
+        groupMoved = false;
         waitPhrase = phrase;
     }
 
@@ -1554,20 +1568,36 @@ public class ColumnText {
                     }
                     yTemp -= rowHeight;
                 }
+                // rows that are kept together move to the next column, unless they come first in this one
+                boolean continuesAfterMove = groupMoved;
+                groupMoved = false;
+                if (k < table.size() && table.isKeptTogether(k)) {
+                    int groupStart = table.getKeepTogetherStart(k, listIdx);
+                    if (groupStart > listIdx) {
+                        groupMoved = true;
+                        while (k > groupStart) {
+                            yTemp += table.getRowHeight(--k);
+                        }
+                    } else if (!firstPass && !groupDeferred) {
+                        groupDeferred = true;
+                        groupMoved = continuesAfterMove;
+                        if (!simulate) {
+                            table.repeatHeaderAfterFlush();
+                        }
+                        return NO_MORE_COLUMN;
+                    }
+                }
                 if (!table.isComplete()) {
                     yTemp += footerHeight;
                 }
                 // either k is the first row that doesn't fit on the page (break);
-                if (k < table.size()) {
+                if (k < table.size() && !groupMoved) {
                     if (table.isSplitRows() && (!table.isSplitLate() || (k == listIdx && firstPass))) {
                         if (!splittedRow) {
                             splittedRow = true;
                             table = new PdfPTable(table);
                             compositeElements.set(0, table);
-                            List<PdfPRow> rows = table.getRows();
-                            for (int i = headerRows; i < listIdx; ++i) {
-                                rows.set(i, null);
-                            }
+                            table.discardWrittenRows(headerRows, listIdx, continuesAfterMove);
                         }
                         float h = yTemp - minY;
                         PdfPRow newRow = table.getRow(k).splitRow(table, k, h);
@@ -1588,6 +1618,7 @@ public class ColumnText {
                 }
                 // or k is the number of rows in the table (for loop was done).
                 firstPass = false;
+                groupDeferred = false;
                 // we draw the table (for real now)
                 if (!simulate) {
                     // set the alignment
@@ -1663,10 +1694,7 @@ public class ColumnText {
                     listIdx = 0;
                 } else {
                     if (splittedRow) {
-                        List<PdfPRow> rows = table.getRows();
-                        for (int i = listIdx; i < k; ++i) {
-                            rows.set(i, null);
-                        }
+                        table.discardWrittenRows(listIdx, k, groupMoved);
                     }
                     listIdx = k;
                     return NO_MORE_COLUMN;
@@ -1773,6 +1801,8 @@ public class ColumnText {
         waitPhrase = null;
         listIdx = 0;
         splittedRow = false;
+        groupDeferred = false;
+        groupMoved = false;
     }
 
     /**
