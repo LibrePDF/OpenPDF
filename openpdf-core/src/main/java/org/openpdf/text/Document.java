@@ -283,8 +283,7 @@ public class Document implements DocListener {
 
     private static String getVersionNumber() {
         String releaseVersion = "UNKNOWN";
-        try (InputStream input = Document.class.getClassLoader()
-                .getResourceAsStream(VERSION_PROPERTIES)) {
+        try (InputStream input = Document.class.getResourceAsStream("/" + VERSION_PROPERTIES)) {
             if (input != null) {
                 Properties prop = new Properties();
                 prop.load(input);
