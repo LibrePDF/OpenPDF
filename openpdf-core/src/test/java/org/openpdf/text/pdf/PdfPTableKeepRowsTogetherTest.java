@@ -115,14 +115,16 @@ class PdfPTableKeepRowsTogetherTest {
                 List.of("r0", "r16", "r1"));
     }
 
-    @Test
-    void headerIsRepeatedWhenAPartOfTheTableMoves() throws Exception {
-        PdfPTable table = table(7);
-        table.setHeaderRows(1);
-        table.setComplete(false);
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void headerIsRepeatedWhenAPartOfTheTableMoves(boolean copied) throws Exception {
+        PdfPTable firstPart = table(7);
+        firstPart.setHeaderRows(1);
+        firstPart.setComplete(false);
 
         List<List<String>> pages = pages(document -> {
-            document.add(table);
+            document.add(firstPart);
+            PdfPTable table = copied ? new PdfPTable(firstPart) : firstPart;
             for (int row = 7; row < 12; row++) {
                 table.addCell(cell(row));
             }

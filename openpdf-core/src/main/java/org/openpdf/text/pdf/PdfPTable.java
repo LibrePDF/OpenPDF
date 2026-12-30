@@ -334,6 +334,7 @@ public class PdfPTable implements LargeElement {
         widthPercentage = sourceTable.widthPercentage;
         splitLate = sourceTable.splitLate;
         skipFirstHeader = sourceTable.skipFirstHeader;
+        flushed = sourceTable.flushed;
         skipLastFooter = sourceTable.skipLastFooter;
         horizontalAlignment = sourceTable.horizontalAlignment;
         keepTogether = sourceTable.keepTogether;
