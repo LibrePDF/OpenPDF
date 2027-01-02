@@ -297,6 +297,20 @@ public class PdfFormField extends PdfAnnotation {
         return parent;
     }
 
+    /**
+     * Checks whether this form field (or an ancestor field in its hierarchy) is a signature field ({@code /FT /Sig}).
+     *
+     * @return {@code true} if this field is a signature field
+     */
+    public boolean isSignatureField() {
+        for (PdfFormField current = this; current != null; current = current.parent) {
+            if (PdfName.SIG.equals(current.get(PdfName.FT))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public void addKid(PdfFormField field) {
         field.parent = this;
         if (kids == null) {

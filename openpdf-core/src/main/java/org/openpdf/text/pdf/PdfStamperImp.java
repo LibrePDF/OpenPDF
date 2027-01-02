@@ -1456,7 +1456,7 @@ class PdfStamperImp extends PdfWriter {
         return ref;
     }
 
-    void addDocumentField(PdfIndirectReference ref) {
+    void addDocumentField(PdfIndirectReference ref, boolean addDefaultAppearance) {
         PdfDictionary catalog = reader.getCatalog();
         PdfDictionary acroForm = (PdfDictionary) PdfReader.getPdfObjectNullConverting(catalog.get(PdfName.ACROFORM),
                 catalog);
@@ -1471,12 +1471,26 @@ class PdfStamperImp extends PdfWriter {
             acroForm.put(PdfName.FIELDS, fields);
             markUsed(acroForm);
         }
-        if (!acroForm.contains(PdfName.DA)) {
+        if (addDefaultAppearance && !acroForm.contains(PdfName.DA)) {
             acroForm.put(PdfName.DA, new PdfString("/Helv 0 Tf 0 g "));
             markUsed(acroForm);
         }
         fields.add(ref);
         markUsed(fields);
+    }
+
+    private void registerFormField(PdfAnnotation annotation) {
+        PdfFormField field = (PdfFormField) annotation;
+        boolean isSignatureField = field.isSignatureField();
+        if (!annotation.isUsed() && !isSignatureField) {
+            Map<PdfTemplate, Object> templates = annotation.getTemplates();
+            if (templates != null) {
+                fieldTemplates.putAll(templates);
+            }
+        }
+        if (field.getParent() == null) {
+            addDocumentField(field.getIndirectReference(), !isSignatureField);
+        }
     }
 
     void addFieldResources() throws IOException {
@@ -1557,16 +1571,7 @@ class PdfStamperImp extends PdfWriter {
                     pageN = reader.getPageN(annotation.getPlaceInPage());
                 }
                 if (annotation.isForm()) {
-                    if (!annotation.isUsed()) {
-                        Map<PdfTemplate, Object> templates = annotation.getTemplates();
-                        if (templates != null) {
-                            fieldTemplates.putAll(templates);
-                        }
-                    }
-                    PdfFormField field = (PdfFormField) annotation;
-                    if (field.getParent() == null) {
-                        addDocumentField(field.getIndirectReference());
-                    }
+                    registerFormField(annotation);
                 }
                 if (annotation.isAnnotation()) {
                     PdfObject pdfobj = PdfReader.getPdfObject(pageN.get(PdfName.ANNOTS), pageN);
@@ -1651,16 +1656,7 @@ class PdfStamperImp extends PdfWriter {
                     pageN = reader.getPageN(annot.getPlaceInPage());
                 }
                 if (annot.isForm()) {
-                    if (!annot.isUsed()) {
-                        HashMap<PdfTemplate, Object> templates = annot.getTemplates();
-                        if (templates != null) {
-                            fieldTemplates.putAll(templates);
-                        }
-                    }
-                    PdfFormField field = (PdfFormField) annot;
-                    if (field.getParent() == null) {
-                        addDocumentField(field.getIndirectReference());
-                    }
+                    registerFormField(annot);
                 }
                 if (annot.isAnnotation()) {
                     //ensure that a page has been set for the annotations (=kids of the parent)
