@@ -219,13 +219,13 @@ public class PdfAnnotationsImp {
                 continue;
             }
             if (dic.isForm()) {
-                if (!dic.isUsed()) {
+                PdfFormField field = (PdfFormField) dic;
+                if (!dic.isUsed() && !field.isSignatureField()) {
                     Map<PdfTemplate, Object> templates = dic.getTemplates();
                     if (templates != null) {
                         acroForm.addFieldTemplates(templates);
                     }
                 }
-                PdfFormField field = (PdfFormField) dic;
                 if (field.getParent() == null) {
                     acroForm.addDocumentField(field.getIndirectReference());
                 }
