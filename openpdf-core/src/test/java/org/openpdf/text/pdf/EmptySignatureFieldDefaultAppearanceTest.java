@@ -8,7 +8,10 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.util.List;
+import java.util.function.Consumer;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.openpdf.text.Document;
 import org.openpdf.text.Font;
 import org.openpdf.text.Paragraph;
@@ -30,111 +33,53 @@ class EmptySignatureFieldDefaultAppearanceTest {
 
     @Test
     void stampedEmptySignatureFieldHasAppearanceAndNoDefaultAppearanceOrResources() throws Exception {
-        byte[] base = simplePdf();
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        try (PdfReader reader = new PdfReader(base);
-                PdfStamper stamper = new PdfStamper(reader, out)) {
-            stamper.addSignature("sig1", 1, 36, 700, 200, 740);
-        }
-
-        try (PdfReader reader = new PdfReader(out.toByteArray())) {
-            PdfDictionary acroForm = reader.getCatalog().getAsDict(PdfName.ACROFORM);
-            assertThat(acroForm).isNotNull();
-            assertThat(acroForm.get(PdfName.DA)).as("signature-only AcroForm must not carry /DA").isNull();
-            assertThat(acroForm.get(PdfName.DR)).as("signature-only AcroForm must not carry /DR").isNull();
-
-            PdfDictionary field = firstField(acroForm);
-            assertThat(field.getAsName(PdfName.FT)).isEqualTo(PdfName.SIG);
-            assertThat(field.getAsDict(PdfName.AP)).isNotNull();
-            assertThat(field.getAsDict(PdfName.AP).get(PdfName.N))
-                    .as("signature field must keep its normal appearance stream")
-                    .isNotNull();
-        }
+        byte[] stamped = stampPdf(simplePdf(), stamper -> stamper.addSignature("sig1", 1, 36, 700, 200, 740));
+        assertSignatureOnlyAcroForm(stamped, true);
     }
 
     @Test
     void writtenEmptySignatureFieldHasAppearanceAndNoDefaultAppearanceOrResources() throws Exception {
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        Document document = new Document();
-        PdfWriter writer = PdfWriter.getInstance(document, out);
-        document.open();
-        document.add(new Paragraph("Unsigned document"));
-        writer.getAcroForm().addSignature("sig1", 36, 700, 200, 740);
-        document.close();
-
-        try (PdfReader reader = new PdfReader(out.toByteArray())) {
-            PdfDictionary acroForm = reader.getCatalog().getAsDict(PdfName.ACROFORM);
-            assertThat(acroForm).isNotNull();
-            assertThat(acroForm.get(PdfName.DA)).as("signature-only AcroForm must not carry /DA").isNull();
-            assertThat(acroForm.get(PdfName.DR)).as("signature-only AcroForm must not carry /DR").isNull();
-
-            PdfDictionary field = firstField(acroForm);
-            assertThat(field.getAsName(PdfName.FT)).isEqualTo(PdfName.SIG);
-            assertThat(field.getAsDict(PdfName.AP)).isNotNull();
-            assertThat(field.getAsDict(PdfName.AP).get(PdfName.N)).isNotNull();
-        }
+        byte[] written = writePdf(writer -> writer.getAcroForm().addSignature("sig1", 36, 700, 200, 740));
+        assertSignatureOnlyAcroForm(written, true);
     }
 
-    @Test
-    void stampedEmptySignatureFieldOnPdfAPreservesVeraPdfCompliance() throws Exception {
-        byte[] pdfa = createPdfA2b();
-        assertThat(validatePdfA2b(pdfa)).as("base PDF/A-2b document must be valid").isEmpty();
+    @ParameterizedTest
+    @CsvSource({
+            "1, PDFA_1_B",
+            "2, PDFA_2_B"
+    })
+    void stampedEmptySignatureFieldOnPdfAPreservesVeraPdfCompliance(int conformance, PDFAFlavour flavour)
+            throws Exception {
+        byte[] pdfa = createPdfA(conformance == 1 ? PdfWriter.PDFA1B : PdfWriter.PDFA2B);
+        assertThat(validatePdfA(pdfa, flavour)).as("base PDF/A document must be valid").isEmpty();
 
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        try (PdfReader reader = new PdfReader(pdfa);
-                PdfStamper stamper = new PdfStamper(reader, out)) {
-            stamper.addSignature("sig1", 1, 36, 700, 200, 740);
-        }
-
-        byte[] stamped = out.toByteArray();
-        assertThat(validatePdfA2b(stamped))
-                .as("adding an empty signature field must not break PDF/A-2b compliance")
+        byte[] stamped = stampPdf(pdfa, stamper -> stamper.addSignature("sig1", 1, 36, 700, 200, 740));
+        assertThat(validatePdfA(stamped, flavour))
+                .as("adding an empty signature field must not break PDF/A compliance")
                 .isEmpty();
     }
 
     @Test
     void stampedParentKidSignatureFieldAddedViaWriterHasNoDaOrDr() throws Exception {
-        byte[] base = simplePdf();
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        try (PdfReader reader = new PdfReader(base);
-                PdfStamper stamper = new PdfStamper(reader, out)) {
-            PdfWriter writer = stamper.getWriter();
-            PdfFormField parent = PdfFormField.createSignature(writer);
-            parent.setFieldName("sigParent");
-            PdfFormField kid = PdfFormField.createEmpty(writer);
-            kid.setWidget(new Rectangle(36, 700, 200, 740), PdfAnnotation.HIGHLIGHT_INVERT);
-            kid.setFlags(PdfAnnotation.FLAGS_PRINT);
-            kid.setPlaceInPage(1);
-            stamper.getWriter().getAcroForm().drawSignatureAppearences(kid, 36, 700, 200, 740);
-            parent.addKid(kid);
-            writer.addAnnotation(parent);
-        }
+        byte[] stamped = stampPdf(simplePdf(), stamper -> addParentKidSignature(stamper.getWriter(), true));
+        assertSignatureOnlyAcroForm(stamped, false);
+    }
 
-        try (PdfReader reader = new PdfReader(out.toByteArray())) {
-            PdfDictionary acroForm = reader.getCatalog().getAsDict(PdfName.ACROFORM);
-            assertThat(acroForm).isNotNull();
-            assertThat(acroForm.get(PdfName.DA)).isNull();
-            assertThat(acroForm.get(PdfName.DR)).isNull();
-            PdfDictionary field = firstField(acroForm);
-            assertThat(field.getAsName(PdfName.FT)).isEqualTo(PdfName.SIG);
-        }
+    @Test
+    void writtenParentKidSignatureFieldHasNoDaOrDr() throws Exception {
+        byte[] written = writePdf(writer -> addParentKidSignature(writer, false));
+        assertSignatureOnlyAcroForm(written, false);
     }
 
     @Test
     void stampedSignatureAlongsideTextFieldStillAddsDaAndDr() throws Exception {
-        byte[] base = simplePdf();
         BaseFont font = BaseFont.createFont(FONT_RESOURCE, BaseFont.IDENTITY_H, true);
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        try (PdfReader reader = new PdfReader(base);
-                PdfStamper stamper = new PdfStamper(reader, out)) {
+        byte[] stamped = stampPdf(simplePdf(), stamper -> {
             stamper.addSignature("sig1", 1, 36, 700, 200, 740);
-            TextField textField = new TextField(stamper.getWriter(), new Rectangle(36, 650, 200, 670), "txt1");
-            textField.setFont(font);
-            textField.setText("hello");
-            stamper.addAnnotation(textField.getTextField(), 1);
-        }
+            stamper.addAnnotation(createTextField(stamper.getWriter(), font, "txt1", "hello"), 1);
+        });
 
-        try (PdfReader reader = new PdfReader(out.toByteArray())) {
+        try (PdfReader reader = new PdfReader(stamped)) {
             PdfDictionary acroForm = reader.getCatalog().getAsDict(PdfName.ACROFORM);
             assertThat(acroForm).isNotNull();
             assertThat(acroForm.get(PdfName.DA)).isNotNull();
@@ -145,24 +90,13 @@ class EmptySignatureFieldDefaultAppearanceTest {
 
     @Test
     void stampedSignaturePreservesExistingAcroFormDaAndDr() throws Exception {
-        ByteArrayOutputStream baseOut = new ByteArrayOutputStream();
-        Document doc = new Document();
-        PdfWriter writer = PdfWriter.getInstance(doc, baseOut);
-        doc.open();
         BaseFont font = BaseFont.createFont(FONT_RESOURCE, BaseFont.IDENTITY_H, true);
-        TextField textField = new TextField(writer, new Rectangle(36, 650, 200, 670), "txt1");
-        textField.setFont(font);
-        textField.setText("existing");
-        writer.addAnnotation(textField.getTextField());
-        doc.close();
+        byte[] baseWithTextField = writePdf(
+                writer -> writer.addAnnotation(createTextField(writer, font, "txt1", "existing")));
 
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        try (PdfReader reader = new PdfReader(baseOut.toByteArray());
-                PdfStamper stamper = new PdfStamper(reader, out)) {
-            stamper.addSignature("sig1", 1, 36, 700, 200, 740);
-        }
+        byte[] stamped = stampPdf(baseWithTextField, stamper -> stamper.addSignature("sig1", 1, 36, 700, 200, 740));
 
-        try (PdfReader reader = new PdfReader(out.toByteArray())) {
+        try (PdfReader reader = new PdfReader(stamped)) {
             PdfDictionary acroForm = reader.getCatalog().getAsDict(PdfName.ACROFORM);
             assertThat(acroForm).isNotNull();
             assertThat(acroForm.get(PdfName.DA)).isNotNull();
@@ -172,88 +106,22 @@ class EmptySignatureFieldDefaultAppearanceTest {
     }
 
     @Test
-    void writtenParentKidSignatureFieldHasNoDaOrDr() throws Exception {
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        Document document = new Document();
-        PdfWriter writer = PdfWriter.getInstance(document, out);
-        document.open();
-        document.add(new Paragraph("Unsigned document with parent/kid signature"));
-        PdfFormField parent = PdfFormField.createSignature(writer);
-        parent.setFieldName("sigParent");
-        PdfFormField kid = PdfFormField.createEmpty(writer);
-        kid.setWidget(new Rectangle(36, 700, 200, 740), PdfAnnotation.HIGHLIGHT_INVERT);
-        kid.setFlags(PdfAnnotation.FLAGS_PRINT);
-        writer.getAcroForm().drawSignatureAppearences(kid, 36, 700, 200, 740);
-        parent.addKid(kid);
-        writer.addAnnotation(parent);
-        document.close();
-
-        try (PdfReader reader = new PdfReader(out.toByteArray())) {
-            PdfDictionary acroForm = reader.getCatalog().getAsDict(PdfName.ACROFORM);
-            assertThat(acroForm).isNotNull();
-            assertThat(acroForm.get(PdfName.DR)).isNull();
-            assertThat(acroForm.get(PdfName.DA)).isNull();
-            PdfDictionary field = firstField(acroForm);
-            assertThat(field.getAsName(PdfName.FT)).isEqualTo(PdfName.SIG);
-        }
-    }
-
-    @Test
-    void stampedEmptySignatureFieldOnPdfA1bPreservesVeraPdfCompliance() throws Exception {
-        byte[] pdfa = createPdfA(PdfWriter.PDFA1B);
-        assertThat(validatePdfA(pdfa, PDFAFlavour.PDFA_1_B)).as("base PDF/A-1b document must be valid").isEmpty();
-
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        try (PdfReader reader = new PdfReader(pdfa);
-                PdfStamper stamper = new PdfStamper(reader, out)) {
-            stamper.addSignature("sig1", 1, 36, 700, 200, 740);
-        }
-
-        byte[] stamped = out.toByteArray();
-        assertThat(validatePdfA(stamped, PDFAFlavour.PDFA_1_B))
-                .as("adding an empty signature field must not break PDF/A-1b compliance")
-                .isEmpty();
-    }
-
-    @Test
     void nonSignatureFieldsWithoutTemplatesOrAlreadyUsedStillWork() throws Exception {
-        byte[] base = simplePdf();
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        try (PdfReader reader = new PdfReader(base);
-                PdfStamper stamper = new PdfStamper(reader, out)) {
+        byte[] stamped = stampPdf(simplePdf(), stamper -> {
             PdfWriter writer = stamper.getWriter();
-            PdfFormField plain1 = PdfFormField.createTextField(writer, false, false, 0);
-            plain1.setFieldName("plain1");
-            plain1.setWidget(new Rectangle(36, 620, 200, 640), PdfAnnotation.HIGHLIGHT_INVERT);
-            stamper.addAnnotation(plain1, 1);
+            stamper.addAnnotation(createRawTextField(writer, "plain1", 620, false), 1);
+            stamper.addAnnotation(createRawTextField(writer, "plain2", 590, true), 1);
+        });
 
-            PdfFormField plain2 = PdfFormField.createTextField(writer, false, false, 0);
-            plain2.setFieldName("plain2");
-            plain2.setWidget(new Rectangle(36, 590, 200, 610), PdfAnnotation.HIGHLIGHT_INVERT);
-            plain2.setUsed();
-            stamper.addAnnotation(plain2, 1);
-        }
-
-        try (PdfReader reader = new PdfReader(out.toByteArray())) {
+        try (PdfReader reader = new PdfReader(stamped)) {
             PdfDictionary acroForm = reader.getCatalog().getAsDict(PdfName.ACROFORM);
             assertThat(acroForm).isNotNull();
             assertThat(acroForm.get(PdfName.DA)).isNotNull();
             assertThat(acroForm.getAsArray(PdfName.FIELDS).size()).isEqualTo(2);
         }
 
-        ByteArrayOutputStream writtenOut = new ByteArrayOutputStream();
-        Document doc = new Document();
-        PdfWriter writer = PdfWriter.getInstance(doc, writtenOut);
-        doc.open();
-        doc.add(new Paragraph("Written with used field"));
-        PdfFormField usedField = PdfFormField.createTextField(writer, false, false, 0);
-        usedField.setFieldName("used1");
-        usedField.setWidget(new Rectangle(36, 620, 200, 640), PdfAnnotation.HIGHLIGHT_INVERT);
-        usedField.setUsed();
-        writer.addAnnotation(usedField);
-        doc.close();
-
-        try (PdfReader reader = new PdfReader(writtenOut.toByteArray())) {
+        byte[] written = writePdf(writer -> writer.addAnnotation(createRawTextField(writer, "used1", 620, true)));
+        try (PdfReader reader = new PdfReader(written)) {
             PdfDictionary acroForm = reader.getCatalog().getAsDict(PdfName.ACROFORM);
             assertThat(acroForm).isNotNull();
             assertThat(acroForm.getAsArray(PdfName.FIELDS).size()).isEqualTo(1);
@@ -261,17 +129,85 @@ class EmptySignatureFieldDefaultAppearanceTest {
     }
 
     private static byte[] simplePdf() {
+        return writePdf(writer -> {
+            // plain document with no annotations
+        });
+    }
+
+    private static byte[] writePdf(Consumer<PdfWriter> writerCallback) {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         Document document = new Document();
-        PdfWriter.getInstance(document, out);
+        PdfWriter writer = PdfWriter.getInstance(document, out);
         document.open();
         document.add(new Paragraph("Hello OpenPDF"));
+        writerCallback.accept(writer);
         document.close();
         return out.toByteArray();
     }
 
-    private static byte[] createPdfA2b() throws Exception {
-        return createPdfA(PdfWriter.PDFA2B);
+    private static byte[] stampPdf(byte[] base, Consumer<PdfStamper> stamperCallback) throws Exception {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        try (PdfReader reader = new PdfReader(base);
+                PdfStamper stamper = new PdfStamper(reader, out)) {
+            stamperCallback.accept(stamper);
+        }
+        return out.toByteArray();
+    }
+
+    private static void addParentKidSignature(PdfWriter writer, boolean placeInPage) {
+        PdfFormField parent = PdfFormField.createSignature(writer);
+        parent.setFieldName("sigParent");
+        PdfFormField kid = PdfFormField.createEmpty(writer);
+        kid.setWidget(new Rectangle(36, 700, 200, 740), PdfAnnotation.HIGHLIGHT_INVERT);
+        kid.setFlags(PdfAnnotation.FLAGS_PRINT);
+        if (placeInPage) {
+            kid.setPlaceInPage(1);
+        }
+        writer.getAcroForm().drawSignatureAppearences(kid, 36, 700, 200, 740);
+        parent.addKid(kid);
+        writer.addAnnotation(parent);
+    }
+
+    private static PdfFormField createTextField(PdfWriter writer, BaseFont font, String name, String text) {
+        try {
+            TextField textField = new TextField(writer, new Rectangle(36, 650, 200, 670), name);
+            textField.setFont(font);
+            textField.setText(text);
+            return textField.getTextField();
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static PdfFormField createRawTextField(PdfWriter writer, String name, float bottomY, boolean markUsed) {
+        PdfFormField field = PdfFormField.createTextField(writer, false, false, 0);
+        field.setFieldName(name);
+        field.setWidget(new Rectangle(36, bottomY, 200, bottomY + 20), PdfAnnotation.HIGHLIGHT_INVERT);
+        if (markUsed) {
+            field.setUsed();
+        }
+        return field;
+    }
+
+    private static void assertSignatureOnlyAcroForm(byte[] pdf, boolean checkAppearance) throws Exception {
+        try (PdfReader reader = new PdfReader(pdf)) {
+            PdfDictionary acroForm = reader.getCatalog().getAsDict(PdfName.ACROFORM);
+            assertThat(acroForm).isNotNull();
+            assertThat(acroForm.get(PdfName.DA)).as("signature-only AcroForm must not carry /DA").isNull();
+            assertThat(acroForm.get(PdfName.DR)).as("signature-only AcroForm must not carry /DR").isNull();
+
+            PdfArray fields = acroForm.getAsArray(PdfName.FIELDS);
+            assertThat(fields).isNotNull();
+            assertThat(fields.size()).isGreaterThan(0);
+            PdfDictionary field = (PdfDictionary) PdfReader.getPdfObject(fields.getPdfObject(0));
+            assertThat(field.getAsName(PdfName.FT)).isEqualTo(PdfName.SIG);
+            if (checkAppearance) {
+                assertThat(field.getAsDict(PdfName.AP)).isNotNull();
+                assertThat(field.getAsDict(PdfName.AP).get(PdfName.N))
+                        .as("signature field must keep its normal appearance stream")
+                        .isNotNull();
+            }
+        }
     }
 
     private static byte[] createPdfA(int conformance) throws Exception {
@@ -297,10 +233,6 @@ class EmptySignatureFieldDefaultAppearanceTest {
         return out.toByteArray();
     }
 
-    private static List<String> validatePdfA2b(byte[] pdf) throws Exception {
-        return validatePdfA(pdf, PDFAFlavour.PDFA_2_B);
-    }
-
     private static List<String> validatePdfA(byte[] pdf, PDFAFlavour flavour) throws Exception {
         try (GFModelParser parser = GFModelParser.createModelWithFlavour(
                 new ByteArrayInputStream(pdf), flavour)) {
@@ -313,12 +245,5 @@ class EmptySignatureFieldDefaultAppearanceTest {
                     .distinct()
                     .toList();
         }
-    }
-
-    private static PdfDictionary firstField(PdfDictionary acroForm) {
-        PdfArray fields = acroForm.getAsArray(PdfName.FIELDS);
-        assertThat(fields).isNotNull();
-        assertThat(fields.size()).isGreaterThan(0);
-        return (PdfDictionary) PdfReader.getPdfObject(fields.getPdfObject(0));
     }
 }
